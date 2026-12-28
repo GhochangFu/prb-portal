@@ -64,8 +64,15 @@ for (const { code, version, at: time, step } of FILES) {
           );
         expect(lists.length, at).toBeGreaterThan(0);
         for (const { name, choices, share } of lists) {
-          if (choices > 4 || viewport.width < 768) {
+          // R1-141: a list that shows more fields has the full row; a question with a long help text
+          // has 2 columns, which is the full row below 1200 px.
+          const longHelp = version === 2 && name === 'nco';
+          const full = choices > 4 || name === 'service_group';
+          if (full || viewport.width < 768 || (longHelp && viewport.width < 1200)) {
             expect(share, `${at} ${name}`).toBeGreaterThan(0.99);
+          } else if (longHelp) {
+            expect(share, `${at} ${name}`).toBeGreaterThan(0.6);
+            expect(share, `${at} ${name}`).toBeLessThan(0.7);
           } else {
             expect(share, `${at} ${name}`).toBeLessThan(viewport.width < 1200 ? 0.5 : 0.34);
           }

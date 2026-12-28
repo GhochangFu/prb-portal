@@ -274,7 +274,7 @@ describe('runApplicationPdf with the lines of the drive file', () => {
     if (row === undefined) throw new Error('no row');
     expect(row).toMatchObject({
       template_code: 'application_pdf_legacy',
-      template_version: 5,
+      template_version: 6,
       language: 'en',
     });
     expect(row.object_key).toMatch(/^documents\/drive_a\/[a-z2-7]{26}$/);
@@ -298,7 +298,7 @@ describe('runApplicationPdf with the lines of the drive file', () => {
     expect(event?.new_value).toEqual({
       applicationId,
       templateCode: 'application_pdf_legacy',
-      templateVersion: 5,
+      templateVersion: 6,
       language: 'en',
       sizeBytes: row.size_bytes,
     });
@@ -409,7 +409,7 @@ describe('runApplicationPdf with the lines of the drive file', () => {
     expect(failed[0]?.fields).toMatchObject({
       applicationId,
       templateCode: 'application_pdf_legacy',
-      templateVersion: 5,
+      templateVersion: 6,
       errorCode: 'legacy_layout_overflow',
     });
     for (const key of Object.keys(failed[0]?.fields ?? {})) {
@@ -503,7 +503,7 @@ describe('runApplicationPdf with the lines of the drive file', () => {
       runApplicationPdf(deps, { driveCode: DRIVE, applicationId, editNo: 1 }, run()),
     ).resolves.toEqual({ status: 'made' });
     const rows = await w.documents(applicationId);
-    expect(rows.map((row) => row.template_version)).toEqual([5, 5]);
+    expect(rows.map((row) => row.template_version)).toEqual([6, 6]);
     expect(await w.objectAt(rows[0]?.object_key ?? '')).toBeDefined();
     const html = renderer.calls[1] ?? '';
     expect(html).toContain('Driving Licence : <b>No</b>');

@@ -108,7 +108,7 @@ describe('the rules of the portal forms', () => {
       return imports.flatMap((match) => (match[1] ?? '').split(',').map((n) => n.trim()));
     };
     expect(imported('components/profile/PersonalForm.tsx')).toEqual(
-      expect.arrayContaining(['checkPersonal', 'RELIGIONS', 'COMMUNITIES', 'MARITAL_STATUSES']),
+      expect.arrayContaining(['checkPersonal', 'RELIGIONS', 'MARITAL_STATUSES']),
     );
     expect(imported('components/profile/AddressForm.tsx')).toContain('checkAddress');
     expect(imported('components/profile/EducationForm.tsx')).toContain('checkEducation');

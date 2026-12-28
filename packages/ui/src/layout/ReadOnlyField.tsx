@@ -10,7 +10,7 @@ export interface ReadOnlyFieldProps {
   lang: Lang;
   label: string;
   value?: string | undefined;
-  /** The help text of the field (R1-61 TC-R1-61-114): under the label; the group is described by it. */
+  /** The help text of the field (R1-61 TC-R1-61-114): under the value (R1-141); the group is described by it. */
   hint?: string | undefined;
   /** The type of the content, at the left side of the value (R1-96). */
   icon?: IconName | undefined;
@@ -36,8 +36,13 @@ export function ReadOnlyField({
       <span className="rb-label" id={id}>
         {label}
       </span>
-      {/* A space before the hint: the text of the group does not run the label into the hint
-          (R1-61 final review; the profile form of R1-78 shows the name hint here). */}
+      <span className={empty ? 'rb-rofield-value rb-muted' : 'rb-rofield-value'}>
+        {icon === undefined ? null : <BoxSign name={icon} />}
+        <span className="rb-rofield-text">{empty ? t(lang, 'profile.notGiven') : value}</span>
+        <BoxSign end name="lock" />
+      </span>
+      {/* After the value (R1-141): the boxes of a row agree, with and without a hint. A space before
+          the hint: the text of the group does not run the value into the hint (R1-61 final review). */}
       {hint === undefined ? null : (
         <>
           {' '}
@@ -46,11 +51,6 @@ export function ReadOnlyField({
           </p>
         </>
       )}
-      <span className={empty ? 'rb-rofield-value rb-muted' : 'rb-rofield-value'}>
-        {icon === undefined ? null : <BoxSign name={icon} />}
-        <span className="rb-rofield-text">{empty ? t(lang, 'profile.notGiven') : value}</span>
-        <BoxSign end name="lock" />
-      </span>
     </div>
   );
 }

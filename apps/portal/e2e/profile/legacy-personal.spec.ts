@@ -125,52 +125,40 @@ test.describe('the legacy fields of the personal details', () => {
     await expect(rowValue(page, 'personal', 'Religion')).toHaveText('Others (Sarna)');
   });
 
-  test('TC-R1-61-102 the community rule in the browser and on the server', async ({
+  test('TC-R1-61-102 the profile does not ask the community (R1-141); the server keeps its rule', async ({
     page,
-    context,
     world,
   }) => {
     const account = await world.seedAccount(A1);
     await world.seedFull(account.id, {
-      category: 'UR',
+      category: 'SC',
       maritalStatus: 'unmarried',
       husbandName: null,
       religion: null,
+      community: 'rajbansi',
     });
     await world.logIn(page, A1);
-    const rule = en('profile.error.community.community_category');
-    expect(rule).toBe(
-      'Rajbansi is allowed only with the category Scheduled Caste (SC). Clear the community, or select SC.',
-    );
+
+    // (1) No row and no field, also with a stored community.
+    await page.goto('/profile');
+    await expect(rowValue(page, 'personal', 'Religion')).toHaveText('Not given');
+    await expect(page.locator('#personal')).not.toContainText('Community');
     await page.goto('/profile?edit=personal');
+    await expect(page.locator('#religion')).toBeVisible();
+    await expect(page.locator('#community')).toHaveCount(0);
 
-    // (1) Rajbansi with the category UR: the text on the field, 0 PUT, the focus on the summary.
-    const puts = personalPuts(page);
-    await page.getByLabel('Community').selectOption({ label: 'Rajbansi' });
-    await save(page).click();
-    await expect(page.locator('#community-error')).toHaveText(rule);
-    expect(puts.count()).toBe(0);
-    await expect(page.getByRole('main').getByRole('alert')).toBeFocused();
-
-    // (2) The category SC: saved.
-    await page.getByLabel('Category').selectOption('SC');
+    // (2) The category UR: the hidden Rajbansi does not stop the save, and the save clears it.
+    await page.getByLabel('Category').selectOption('UR');
     const answer = page.waitForResponse(
       (r) => r.request().method() === 'PUT' && new URL(r.url()).pathname === PERSONAL_PUT,
     );
     await save(page).click();
     expect((await answer).status()).toBe(200);
-    await expect(rowValue(page, 'personal', 'Community')).toHaveText('Rajbansi');
     const stored = await world.profileRow(account.id);
-    expect(stored).toMatchObject({ category: 'SC', community: 'rajbansi' });
+    expect(stored).toMatchObject({ category: 'UR', community: null });
 
-    // (3) A second tab: the category UR with the community kept. The browser check gives the
-    // text on the field; the same body sent straight to the API gives 422 and changes nothing.
-    const second = await context.newPage();
-    await second.goto('/profile?edit=personal');
-    await second.getByLabel('Category').selectOption('UR');
-    await second.getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(second.locator('#community-error')).toHaveText(rule);
-    const refused = await world.api(second).put('personal', {
+    // (3) A body with Rajbansi and UR sent straight to the API gives 422 and changes nothing.
+    const refused = await world.api(page).put('personal', {
       version: Number(stored?.version),
       fatherName: 'Subrata Mondal',
       motherName: 'Mita Mondal',
@@ -187,7 +175,8 @@ test.describe('the legacy fields of the personal details', () => {
       fields: [{ path: 'community', code: 'community_category' }],
     });
     expect(await world.profileRow(account.id)).toMatchObject({
-      category: 'SC',
+      category: 'UR',
+      community: null,
       version: stored?.version,
     });
   });
@@ -272,7 +261,6 @@ test.describe('the legacy fields of the personal details', () => {
       codePoints(husbandName.normalize('NFC')),
     );
     await expect(rowValue(page, 'personal', 'Religion')).toHaveText('Others (Sarna)');
-    await expect(rowValue(page, 'personal', 'Community')).toHaveText('Not given');
     await expect(rowValue(page, 'education', 'Madhyamik')).toContainText('78.25%');
     await expect(rowValue(page, 'education', 'Higher Secondary')).toContainText('A+');
     // No notice of rule D5 and no pending section.

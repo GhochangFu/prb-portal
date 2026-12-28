@@ -41,7 +41,6 @@ import { LanguagesForm } from './LanguagesForm';
 import {
   ABILITY_KEYS,
   CATEGORY_KEYS,
-  COMMUNITY_KEYS,
   GENDER_KEYS,
   LANGUAGE_KEYS,
   LEVEL_KEYS,
@@ -186,9 +185,6 @@ export function ProfileScreen({
   const digits = (value: number): string =>
     lang === 'bn' ? toBengaliDigits(String(value)) : String(value);
   const { personal, contact } = profile;
-  // The names of the religions and the communities are English on the Bengali page too (P17).
-  const english = (value: string): ReactNode =>
-    lang === 'bn' ? <span lang="en">{value}</span> : value;
   const religion = (): ReactNode =>
     personal.religion === null
       ? notGiven
@@ -211,13 +207,6 @@ export function ProfileScreen({
       ? [{ label: t(lang, 'profile.field.husbandName'), value: text(personal.husbandName) }]
       : []),
     { label: t(lang, 'profile.field.religion'), value: religion() },
-    {
-      label: t(lang, 'profile.field.community'),
-      value:
-        personal.community === null
-          ? notGiven
-          : english(choice(lang, COMMUNITY_KEYS, personal.community)),
-    },
   ];
 
   const aadhaarLabel = t(lang, 'profile.field.aadhaar');

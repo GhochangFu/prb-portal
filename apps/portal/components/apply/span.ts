@@ -2,7 +2,7 @@
 // field type, the length of a text, the options that the view permits and the control give the
 // span through fieldSpan of @prb/ui. No layout code reads a field ID of a drive, and a `span` key
 // of the configuration is not read.
-import { isOptionAllowed, type DraftView } from '@prb/application/form';
+import { conditionFields, isOptionAllowed, type DraftView } from '@prb/application/form';
 import { fieldSpan, type FieldSpan } from '@prb/ui';
 import type { FieldConfig } from './display';
 
@@ -34,9 +34,17 @@ export function controlOf(field: FieldConfig, view: DraftView): 'radios' | 'sele
     : 'select';
 }
 
+/** true when an answer of the field shows or hides another field of its section (R1-141). */
+function leadsOthers(field: FieldConfig, view: DraftView): boolean {
+  return view.form.fields.some(
+    (other) => other.section === field.section && conditionFields(other.showIf).includes(field.id),
+  );
+}
+
 /**
  * fieldSpan of @prb/ui with the type, the maxLength of a text, the shown options and the control.
- * A field of `view.fromProfile` has the control 'select' (it shows as 1 line of text).
+ * R1-141: also the length of the English label and help text (1 layout for the 2 languages), and if the radios show
+ * more fields. A field of `view.fromProfile` has the control 'select' (it shows as 1 line of text).
  */
 export function spanOf(field: FieldConfig, view: DraftView): FieldSpan {
   const fromProfile = view.fromProfile.includes(field.id);
@@ -45,6 +53,10 @@ export function spanOf(field: FieldConfig, view: DraftView): FieldSpan {
     maxLength: field.type === 'text' ? field.maxLength : undefined,
     options: shownOptions(field, view),
     control: fromProfile ? 'select' : controlOf(field, view),
+    labelLength: field.label.en.length,
+    // The help text of a profile value is under the value and moves no box.
+    helpLength: fromProfile ? undefined : field.help?.en.length,
+    leads: leadsOthers(field, view),
   });
 }
 

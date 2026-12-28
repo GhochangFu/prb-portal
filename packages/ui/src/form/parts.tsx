@@ -4,8 +4,17 @@ import type { ReactElement } from 'react';
 import { Icon, type IconName } from '../primitives/Icon.js';
 import { t, type Lang } from '../text/i18n.js';
 
-/** `*` for a required field, `(optional)` for a field that is not required. */
-export function RequiredMark({ required, lang }: { required: boolean; lang: Lang }): ReactElement {
+/** `*` for a required field, `(optional)` for a field that is not required, no mark for `oneOf`. */
+export function RequiredMark({
+  required,
+  oneOf = false,
+  lang,
+}: {
+  required: boolean;
+  oneOf?: boolean | undefined;
+  lang: Lang;
+}): ReactElement | null {
+  if (oneOf) return null;
   if (required) {
     return (
       <span className="rb-req" aria-hidden="true">

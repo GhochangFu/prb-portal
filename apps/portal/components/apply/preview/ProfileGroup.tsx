@@ -149,16 +149,16 @@ function rowsOf(profile: DraftProfile, lang: Lang): Row[] {
       value: personal.husbandName,
     });
   }
-  rows.push(
-    { key: 'religion', label: t(lang, 'profile.field.religion'), value: religion },
-    {
+  rows.push({ key: 'religion', label: t(lang, 'profile.field.religion'), value: religion });
+  // R1-141: the profile does not ask the community. Only an older snapshot has a value and a row.
+  if (personal.community !== null) {
+    rows.push({
       key: 'community',
       label: t(lang, 'profile.field.community'),
-      value:
-        personal.community === null
-          ? ''
-          : english(lang, choiceOf(lang, 'profile.community', personal.community)),
-    },
+      value: english(lang, choiceOf(lang, 'profile.community', personal.community)),
+    });
+  }
+  rows.push(
     { key: 'mobile', label: t(lang, 'profile.field.mobile'), value: formatMobile(contact.mobile) },
     { key: 'email', label: t(lang, 'profile.field.email'), value: emailOf(contact.email) },
   );

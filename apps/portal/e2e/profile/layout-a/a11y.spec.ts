@@ -426,7 +426,6 @@ test.describe('the accessibility of the profile in layout A', () => {
             'category',
             'maritalStatus',
             'religion',
-            'community',
             'Save',
             'Cancel',
           ]);

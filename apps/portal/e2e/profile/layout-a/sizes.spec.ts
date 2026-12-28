@@ -229,7 +229,6 @@ test.describe('the text sizes, the phone and the Bengali page of the profile in 
         'profile.field.maritalStatus',
         'profile.field.husbandName',
         'profile.field.religion',
-        'profile.field.community',
         'profile.field.aadhaar',
       ],
       contact: ['profile.field.mobile', 'profile.field.email'],
@@ -246,7 +245,6 @@ test.describe('the text sizes, the phone and the Bengali page of the profile in 
       ['husbandName', 'profile.field.husbandName'],
       ['religion', 'profile.field.religion'],
       ['religionOther', 'profile.field.religionOther'],
-      ['community', 'profile.field.community'],
     ];
     const ADDRESS_LABELS: readonly [string, MessageKey][] = [
       ['permanent-line', 'profile.field.line'],
@@ -336,7 +334,7 @@ test.describe('the text sizes, the phone and the Bengali page of the profile in 
         await expect(page.locator('#husbandName'), at).toHaveValue(HUSBAND);
         await expect(page.locator('#motherName'), at).toHaveValue(MOTHER);
         await expect(page.locator('#religionOther'), at).toHaveValue(OTHER);
-        for (const id of ['religion', 'community']) {
+        for (const id of ['religion']) {
           const langs = await page
             .locator(`#${id} option`)
             .evaluateAll((all) => all.slice(1).map((o) => o.getAttribute('lang')));

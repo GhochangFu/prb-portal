@@ -71,7 +71,8 @@ describe('the template application_pdf_legacy', () => {
     // R1-88: version 3 of application_pdf_legacy (the lines of the drive file).
     // R1-94: version 4 of application_pdf_legacy (no EWS line) and version 5 (the lines, with the
     // R1-94 model).
-    expect(LIBRARY).toHaveLength(7);
+    // R1-141: version 6 (the lines, without the row of the profile community).
+    expect(LIBRARY).toHaveLength(8);
     for (const template of LIBRARY) {
       expect(template.kind).toBe('application_pdf');
       for (const language of ['en', 'bn'] as const) {

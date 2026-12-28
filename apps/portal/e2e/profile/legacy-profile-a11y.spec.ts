@@ -4,7 +4,7 @@
 import { findReflowProblems } from '@prb/ui/testing';
 import type { Locator, Page } from '@playwright/test';
 import { axeViolations, setDisplayCookies, V320, V390 } from '../helpers';
-import { COMMUNITY_NAMES, RELIGION_NAMES, bn, codePoints, en } from './legacy-texts';
+import { RELIGION_NAMES, bn, codePoints, en } from './legacy-texts';
 import { rowValue } from './page-helpers';
 import { A1, ORIGIN } from './world';
 import { expect, test } from './fixtures';
@@ -277,10 +277,11 @@ test.describe('the accessibility of the legacy fields', () => {
       'profile.field.maritalStatus',
       'profile.field.husbandName',
       'profile.field.religion',
-      'profile.field.community',
     ]) {
       expect(labels, key).toContain(bn(key));
     }
+    // R1-141: the profile does not show the community, also not a stored one.
+    expect(labels).not.toContain(bn('profile.field.community'));
     const husband = rowValue(page, 'personal', bn('profile.field.husbandName'));
     await expect(husband).toHaveText('রাহুল দাস'.normalize('NFC'));
     expect(codePoints((await husband.textContent()) ?? '')).toEqual(
@@ -290,10 +291,6 @@ test.describe('the accessibility of the legacy fields', () => {
     await expect(
       rowValue(page, 'personal', bn('profile.field.religion')).locator('[lang="en"]'),
     ).toHaveText('Hinduism');
-    // The name of the community is English too, with the attribute lang="en".
-    await expect(
-      rowValue(page, 'personal', bn('profile.field.community')).locator('[lang="en"]'),
-    ).toHaveText('Garwali');
 
     // The personal form: the Bengali labels, the English names of the options with lang="en".
     await page.goto('/bn/profile?edit=personal');
@@ -302,22 +299,17 @@ test.describe('the accessibility of the legacy fields', () => {
       ['maritalStatus', 'profile.field.maritalStatus'],
       ['husbandName', 'profile.field.husbandName'],
       ['religion', 'profile.field.religion'],
-      ['community', 'profile.field.community'],
     ] as const) {
       await expect(page.locator(`label[for="${id}"]`), id).toContainText(bn(key));
     }
-    for (const [id, names] of [
-      ['religion', RELIGION_NAMES],
-      ['community', COMMUNITY_NAMES],
-    ] as const) {
-      const options = page.locator(`#${id} option`);
-      await expect(options).toHaveCount(names.length + 1);
-      // The first option is the Bengali "Select ...": it has no lang of its own.
-      await expect(options.first()).not.toHaveAttribute('lang', /.*/);
-      for (const [index, name] of names.entries()) {
-        await expect(options.nth(index + 1), name).toHaveText(name);
-        await expect(options.nth(index + 1), name).toHaveAttribute('lang', 'en');
-      }
+    await expect(page.locator('#community')).toHaveCount(0);
+    const options = page.locator('#religion option');
+    await expect(options).toHaveCount(RELIGION_NAMES.length + 1);
+    // The first option is the Bengali "Select ...": it has no lang of its own.
+    await expect(options.first()).not.toHaveAttribute('lang', /.*/);
+    for (const [index, name] of RELIGION_NAMES.entries()) {
+      await expect(options.nth(index + 1), name).toHaveText(name);
+      await expect(options.nth(index + 1), name).toHaveAttribute('lang', 'en');
     }
     await expect(page.locator('#husbandName')).toHaveValue('রাহুল দাস'.normalize('NFC'));
   });

@@ -118,7 +118,6 @@ describe('personalBodyOf', () => {
         husbandName: 'Rahul Das',
         religion: 'other',
         religionOther: 'Sarna',
-        community: 'rajbansi',
       }),
       5,
     );
@@ -132,8 +131,14 @@ describe('personalBodyOf', () => {
       husbandName: 'Rahul Das',
       religion: 'other',
       religionOther: 'Sarna',
-      community: 'rajbansi',
+      community: null,
     });
+  });
+
+  it('R1-141 the body has always the community null: the form does not ask it', () => {
+    // A community that was saved before R1-141 is cleared by the next save: the candidate cannot
+    // see it, so it must not cause the refusal community_category.
+    expect(personalBodyOf(formData({ ...BASE, community: 'rajbansi' }), 5).community).toBeNull();
   });
 
   it('R1-61 P17 an empty text of an optional field is null', () => {
@@ -144,7 +149,6 @@ describe('personalBodyOf', () => {
         husbandName: '',
         religion: '',
         religionOther: '',
-        community: '',
       }),
       2,
     );
@@ -203,7 +207,6 @@ describe('the personal form', () => {
       'category',
       'maritalStatus',
       'religion',
-      'community',
     ]);
     const marital = select(container, 'maritalStatus');
     expect(marital.required).toBe(true);
@@ -225,7 +228,8 @@ describe('the personal form', () => {
       'Jewish',
       'Others',
     ]);
-    expect(select(container, 'community').required).toBe(false);
+    // R1-141: the drive asks the community in its form, the profile does not.
+    expect(container.querySelector('#community')).toBeNull();
 
     fireEvent.change(marital, { target: { value: 'married' } });
     fireEvent.change(religion, { target: { value: 'other' } });
@@ -238,7 +242,6 @@ describe('the personal form', () => {
       'husbandName',
       'religion',
       'religionOther',
-      'community',
     ]);
     const husband = input(container, 'husbandName');
     expect(husband.maxLength).toBe(45);
@@ -256,7 +259,7 @@ describe('the personal form', () => {
     expect(container.querySelector('#religionOther')).toBeNull();
   });
 
-  it('R1-61 P17 the stored values show; the religion and community options of bn have lang en', () => {
+  it('R1-61 P17 the stored values show; the religion options of bn have lang en', () => {
     const { container } = render(
       createElement(PersonalForm, {
         lang: 'bn',
@@ -276,12 +279,9 @@ describe('the personal form', () => {
     expect(input(container, 'husbandName').value).toBe('RAHUL DAS');
     expect(select(container, 'religion').value).toBe('other');
     expect(input(container, 'religionOther').value).toBe('Sarna');
-    expect(select(container, 'community').value).toBe('rajbansi');
-    for (const id of ['religion', 'community']) {
-      const options = [...select(container, id).options].slice(1);
-      expect(options.length).toBeGreaterThan(0);
-      for (const option of options) expect(option.getAttribute('lang'), id).toBe('en');
-    }
+    const options = [...select(container, 'religion').options].slice(1);
+    expect(options.length).toBeGreaterThan(0);
+    for (const option of options) expect(option.getAttribute('lang')).toBe('en');
     for (const option of [...select(container, 'maritalStatus').options]) {
       expect(option.hasAttribute('lang')).toBe(false);
     }
@@ -291,24 +291,28 @@ describe('the personal form', () => {
     expect(container.textContent).toContain(` ${t('bn', 'profile.hint.name')}`);
   });
 
-  it('TC-R1-61-86 the browser rule refuses Rajbansi with OBC and sends no request', async () => {
+  it('R1-141 a stored Rajbansi does not stop a save with OBC', async () => {
+    api.saveSection.mockResolvedValueOnce({ status: 'saved' });
     const { container } = render(
       createElement(PersonalForm, {
         lang: 'en',
         version: 5,
-        personal: PERSONAL,
+        personal: {
+          ...PERSONAL,
+          category: 'OBC',
+          maritalStatus: 'unmarried',
+          community: 'rajbansi',
+        },
         permanentState: WB,
       }),
     );
-    fireEvent.change(select(container, 'maritalStatus'), { target: { value: 'unmarried' } });
-    fireEvent.change(select(container, 'community'), { target: { value: 'rajbansi' } });
     const form = container.querySelector('form');
     if (form === null) throw new Error('no form');
     fireEvent.submit(form);
     await settle();
-    expect(api.saveSection).not.toHaveBeenCalled();
-    expect(container.querySelector('#community-error')?.textContent).toBe(
-      t('en', 'profile.error.community.community_category'),
+    expect(api.saveSection).toHaveBeenCalledWith(
+      'personal',
+      expect.objectContaining({ category: 'OBC', community: null }),
     );
   });
 
