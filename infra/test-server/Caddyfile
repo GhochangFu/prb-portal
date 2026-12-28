@@ -1,0 +1,38 @@
+# The web server of the test server (R1-140). It gets the HTTPS certificates itself, through port 80,
+# so port 443 can stay closed to unknown addresses.
+(certificate) {
+	tls {
+		issuer acme {
+			disable_tlsalpn_challenge
+		}
+	}
+}
+
+{$PORTAL_HOST} {
+	import certificate
+	handle /health {
+		respond 404
+	}
+	handle /candidate/v1/otp/* {
+		reverse_proxy otp:3100
+	}
+	handle /candidate/v1/* {
+		reverse_proxy api-candidate:3000
+	}
+	handle {
+		reverse_proxy portal:3000
+	}
+}
+
+{$CONSOLE_HOST} {
+	import certificate
+	handle /health {
+		respond 404
+	}
+	handle /admin/v1/* {
+		reverse_proxy api-admin:3000
+	}
+	handle {
+		reverse_proxy console:3000
+	}
+}

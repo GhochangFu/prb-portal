@@ -8,7 +8,7 @@ import type { Redis } from 'ioredis';
 import type { OtpConfig } from '../config.js';
 import type { EnqueueInput } from '../notifier.js';
 import type { Channel } from '../recipient.js';
-import { generateOtpCode, otpHash, otpHashMatches } from './code.js';
+import { otpCodeFor, otpHash, otpHashMatches } from './code.js';
 import { windowNumber } from './keys.js';
 import { pairAccountCounterKey, pairKeys } from './pair.keys.js';
 import { PAIR_FINISH_LUA, PAIR_ISSUE_LUA, PAIR_TAKE_LUA } from './pair.scripts.js';
@@ -126,7 +126,7 @@ export function createPairedCodeService(deps: {
       const keys = pairKeys(hmacKey, key);
       // Also for a decoy: 2 codes, their 2 hashes and 2 random hashes. The hashes of a decoy are
       // random values, not hashes of codes: no code can match them.
-      const codes = { mobile: generateOtpCode(), email: generateOtpCode() };
+      const codes = { mobile: otpCodeFor(config, PURPOSE), email: otpCodeFor(config, PURPOSE) };
       const hashed = {
         mobile: codeHash(target ?? DECOY_TARGET, 'sms', codes.mobile).toString('hex'),
         email: codeHash(target ?? DECOY_TARGET, 'email', codes.email).toString('hex'),

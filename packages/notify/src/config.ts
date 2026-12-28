@@ -1,6 +1,7 @@
 // The settings of the OTP and notification code (design 16, 18). A bad setting gives a ConfigError
 // that names the variables in the order of the schema, never a value: a value can be a key. No
-// setting chooses or fixes a code, and no setting changes the length of a code.
+// setting changes the length of a code. Only TEST_SERVER_OTP_CODE fixes a code, and only on a test
+// server (R1-139, owner decision of 2026-12-28).
 import { ConfigError, isExampleSecret } from '@prb/config';
 import { z } from 'zod';
 import { normalEmail } from './recipient.js';
@@ -22,6 +23,8 @@ export interface OtpConfig {
   backoffMs: number;
   otpHmacKey: string;
   notifyJobKey: Buffer; // 32 bytes
+  // R1-139: the fixed code of a test server. Not there: each code is random.
+  testServerCode?: string;
 }
 
 // The settings of the worker: all settings.
@@ -102,6 +105,11 @@ const otpSchema = z.object({
     .string()
     .regex(/^[A-Za-z0-9+/]{43}=$/)
     .transform((value) => Buffer.from(value, 'base64')),
+  // loadOtpConfig also checks the host of PORTAL_ORIGIN.
+  TEST_SERVER_OTP_CODE: z
+    .string()
+    .regex(/^[0-9]{6}$/)
+    .optional(),
 });
 
 const notifySchema = otpSchema.extend({
@@ -140,6 +148,33 @@ function addExampleKeys(env: NodeJS.ProcessEnv, bad: Set<string>): void {
   for (const name of ['OTP_HMAC_KEY', 'NOTIFY_JOB_KEY']) {
     if (isExampleSecret(env, env[name])) bad.add(name);
   }
+}
+
+// R1-139: the host of a test server has the word `test` or `demo` between dots or hyphens, for
+// example test.prb.example. The last label does not count.
+function isTestServer(portalOrigin: string | undefined): boolean {
+  if (portalOrigin === undefined || !URL.canParse(portalOrigin)) return false;
+  const words = new URL(portalOrigin).hostname
+    .split('.')
+    .slice(0, -1)
+    .flatMap((label) => label.split('-'));
+  return words.includes('test') || words.includes('demo');
+}
+
+function isLocalPortal(portalOrigin: string | undefined): boolean {
+  if (portalOrigin === undefined) return true;
+  if (!URL.canParse(portalOrigin)) return false;
+  return ['localhost', '127.0.0.1', '[::1]'].includes(new URL(portalOrigin).hostname);
+}
+
+// The fixed code is refused when the portal is not a test server, so that a copy of the settings of
+// the test server does not start in production. Development and test also accept no address and an
+// address of the same computer. A wrong NODE_ENV alone does not open another host.
+function addTestServerCode(env: NodeJS.ProcessEnv, bad: Set<string>): void {
+  if (env.TEST_SERVER_OTP_CODE === undefined) return;
+  const local = env.NODE_ENV === 'development' || env.NODE_ENV === 'test';
+  if (local && isLocalPortal(env.PORTAL_ORIGIN)) return;
+  if (!isTestServer(env.PORTAL_ORIGIN)) bad.add('TEST_SERVER_OTP_CODE');
 }
 
 // The 2 ZeptoMail settings. With another email adapter they are ignored: the result is empty. A
@@ -189,6 +224,7 @@ function otpValues(s: z.output<typeof otpSchema>): OtpConfig {
     backoffMs: s.NOTIFY_BACKOFF_MS,
     otpHmacKey: s.OTP_HMAC_KEY,
     notifyJobKey: s.NOTIFY_JOB_KEY,
+    ...(s.TEST_SERVER_OTP_CODE === undefined ? {} : { testServerCode: s.TEST_SERVER_OTP_CODE }),
   };
 }
 
@@ -197,6 +233,7 @@ export function loadOtpConfig(env: NodeJS.ProcessEnv): OtpConfig {
   const result = otpSchema.safeParse(env);
   const bad = result.success ? new Set<string>() : badVariables(result.error.issues);
   addExampleKeys(env, bad);
+  addTestServerCode(env, bad);
   if (!result.success || bad.size > 0) throw configError(Object.keys(otpSchema.shape), bad);
   return otpValues(result.data);
 }

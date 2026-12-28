@@ -45,6 +45,7 @@ console.
 | `packages/testing`          | `startPostgres()`, `startRedis()` for integration tests.                                                                                                                        |
 | `packages/repo-tests`       | Checks of the repository files, the images and the dev stack.                                                                                                                   |
 | `infra/dev`                 | Local development stack (Docker Compose).                                                                                                                                       |
+| `infra/test-server`         | The portal on 1 AWS test server (Docker Compose), with its steps. Not for production.                                                                                           |
 | `drives/`                   | The drive configuration files, their test candidates and runner reports, and the open point list (see "Drive configuration").                                                   |
 
 ## Commands
@@ -1262,6 +1263,7 @@ uses all settings when `SMS_ADAPTER` or `EMAIL_ADAPTER` is set, and none when bo
 | `OTP_VERIFY_IP_LIMIT`          | 1 to 10000. Default 240. Verifies from 1 IP address in 1 window.                                                                                                                                                                    |
 | `OTP_VERIFY_IP_WINDOW_SECONDS` | 60 to 86400. Default 600.                                                                                                                                                                                                           |
 | `OTP_VERIFICATION_TTL_SECONDS` | 60 to 1800. Default 600. Life of a verification token.                                                                                                                                                                              |
+| `TEST_SERVER_OTP_CODE`         | Only for a test server (R1-139). Not set: each code is random. 6 digits that replace each OTP of the candidates, not of the staff. See "The fixed code of a test server".                                                           |
 | `NOTIFY_ATTEMPTS`              | 1 to 10. Default 4. Attempts of 1 job.                                                                                                                                                                                              |
 | `NOTIFY_BACKOFF_MS`            | 100 to 60000. Default 2000. First wait before a retry (exponential).                                                                                                                                                                |
 | `NOTIFY_CONCURRENCY`           | 1 to 100. Default 20. Jobs at the same time in 1 worker. Worker only.                                                                                                                                                               |
@@ -1285,6 +1287,22 @@ A change of a key has these results (there is no rotation with 2 keys):
   start again).
 - A new `NOTIFY_JOB_KEY` makes each waiting job fail with `invalid_job_payload`. Those persons
   must ask again after the cooldown.
+
+### The fixed code of a test server
+
+`TEST_SERVER_OTP_CODE` (R1-139, owner decision of 2026-12-28) is for a demonstration with invented
+candidates, when no SMS and no e-mail goes out. The OTP service and the candidate group must have
+the same value. Do not give it to the admin group.
+
+- With `NODE_ENV=production`, the 2 services start with it only when the host of `PORTAL_ORIGIN` has
+  the word `test` or `demo` between dots or hyphens (for example `test.prb.example`). With another
+  host they stop at the start. So the production portal must not have such a host. With
+  `NODE_ENV=development` or `test`, a portal on the same computer is accepted too.
+- Each start writes 1 log line `test_server_code_enabled` (`warn`), without the code.
+- The other rules stay: the life of a code, the tries, the waits and the limits.
+- The staff password reset always uses a random code.
+- A person who knows the code can pass each OTP step of each candidate. Keep real personal data off
+  this server, and let only known addresses open it.
 
 ### Limits and Redis keys
 

@@ -186,6 +186,9 @@ const KEY_VALUES = [
 ];
 const YAML_KEY_VALUE = new RegExp(`${KEY_NAME}\\s*:\\s*([^\\s'"#]+)`, 'g');
 
+/** Only `$name` or `${name}`, with no other text (`${name:-value}` is refused). */
+const SHELL_VARIABLE = /^(?:\$[a-z_]+|\$\{[a-z_]+\})$/;
+
 // The 2 test keys of the plan (K1, K2). The text is made from parts, so that this file does not
 // match itself.
 const TEST_KEY = new RegExp(['fake', 'application-pdf-checksum-key-000[12]'].join('-'));
@@ -211,8 +214,10 @@ describe('the checksum key of R1-76 in the repository', () => {
       for (const pattern of patterns) {
         for (const match of source.matchAll(pattern)) {
           const value = match[1] ?? '';
-          // An empty value is "not set".
-          if (value !== '') values.push(`${file} ${value.startsWith('fake-') ? 'fake-' : 'other'}`);
+          // An empty value is "not set". A shell variable has no value in the repository:
+          // infra/test-server/make-settings.sh makes the key on the server.
+          if (value !== '' && !SHELL_VARIABLE.test(value))
+            values.push(`${file} ${value.startsWith('fake-') ? 'fake-' : 'other'}`);
         }
       }
     }

@@ -261,6 +261,7 @@ function dockerCommandImages(script: string): string[] {
   return images;
 }
 
+const OWN_IMAGE = /^ghcr\.io\/ghochangfu\/prb-portal-[a-z]+:\$\{IMAGE_TAG:\?\}$/;
 const HOW_TO_PIN = 'Give the tag and the digest: <name>:<tag>@sha256:<64 hex digits>.';
 
 describe('the images', () => {
@@ -294,12 +295,18 @@ describe('the images', () => {
     const composeFiles = repoFiles('apps', 'packages', 'infra').filter((file) =>
       /compose[^/]*\.ya?ml$/.test(file),
     );
-    expect(composeFiles).toEqual(['infra/dev/docker-compose.yml']);
+    expect(composeFiles).toEqual([
+      'infra/dev/docker-compose.yml',
+      'infra/test-server/docker-compose.yml',
+    ]);
     for (const file of composeFiles) {
       const compose = parse(text(file)) as { services: Record<string, { image?: string }> };
       found.set(
         file,
-        Object.entries(compose.services).map(([name, { image }]) => image ?? `${name}: no image`),
+        Object.entries(compose.services)
+          .map(([name, { image }]) => image ?? `${name}: no image`)
+          // The images of this repository on the test server: the tag is the commit (R1-140).
+          .filter((image) => !OWN_IMAGE.test(image)),
       );
     }
 

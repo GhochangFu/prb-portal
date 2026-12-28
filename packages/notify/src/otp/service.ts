@@ -10,7 +10,7 @@ import { NotifyError } from '../errors.js';
 import type { Notifier } from '../notifier.js';
 import { CHANNELS, PURPOSES, normalizeRecipient, recipientHash } from '../recipient.js';
 import type { Channel, Purpose } from '../recipient.js';
-import { generateOtpCode, otpHash, otpHashMatches } from './code.js';
+import { otpCodeFor, otpHash, otpHashMatches } from './code.js';
 import {
   indianDay,
   otpCooldownKey,
@@ -152,7 +152,7 @@ export function createOtpService(deps: {
           ? await directory.hasAccount({ channel: target.channel, recipient: target.recipient })
           : true;
       // Also for a decoy: the work of the 2 cases stays the same.
-      const code = generateOtpCode();
+      const code = otpCodeFor(config, target.purpose);
       const time = now();
       const nowMs = time.getTime();
       const expiresAt = nowMs + config.otpTtlSeconds * MS;
