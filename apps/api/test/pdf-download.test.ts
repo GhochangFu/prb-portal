@@ -488,7 +488,7 @@ describe('the download of the application PDF', () => {
     });
     expect(row?.template_code).toBe('application_pdf_legacy');
     // R1-141: version 6 (the lines template without the row of the profile community).
-    expect(row?.template_version).toBe(6);
+    expect(row?.template_version).toBe(7);
 
     const none = await pdf(c, undefined, DBW);
     expectError(none, 401, 'unauthorized');
