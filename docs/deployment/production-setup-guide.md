@@ -32,7 +32,9 @@ We checked whether the project can create its database on Amazon RDS, the manage
 | How staff reach the console                                                | Board         | Through a VPN, not the public internet                                    |
 | How much data loss and downtime is acceptable                              | Board         | Propose 5 minutes of data and 1 hour of downtime, then prove it in a test |
 | Second region                                                              | Project owner | Not for the first drive. Copy backups to a second Indian region           |
-| Independent security test                                                  | Project owner | Recommended                                                               |
+
+**Already decided by the project owner:** the internal security test is sufficient for EFR, and the project team
+tests the hosting points.
 
 ### People needed
 
@@ -77,13 +79,17 @@ Use these values when you create the production database. A dagger (†) marks a
 
 Make a new parameter group for PostgreSQL 16. The default group cannot be edited.
 
-| Parameter                             | Value                  | Why                                                      |
-| ------------------------------------- | ---------------------- | -------------------------------------------------------- |
-| `rds.force_ssl`                       | `1`                    | Only encrypted connections                               |
-| `log_parameter_max_length`            | `0`                    | Keeps personal data out of the logs                      |
-| `log_parameter_max_length_on_error`   | `0`                    | The same                                                 |
-| `shared_preload_libraries`            | Must include `pgaudit` | Records direct database access by staff. Needs a restart |
-| `auto_explain` with parameter logging | Off                    | Keeps personal data out of the logs                      |
+| Parameter                             | Value                  | Why                                                                        |
+| ------------------------------------- | ---------------------- | -------------------------------------------------------------------------- |
+| `rds.force_ssl`                       | `1`                    | Only encrypted connections                                                 |
+| `log_parameter_max_length`            | `0`                    | Keeps personal data out of the logs                                        |
+| `log_parameter_max_length_on_error`   | `0`                    | The same                                                                   |
+| `shared_preload_libraries`            | Must include `pgaudit` | Loads the audit tool. It records nothing by itself. Needs a restart        |
+| `pgaudit.log`                         | `ddl,role`             | Records changes of tables, roles and rights. Set it in step 10, not before |
+| `pgaudit.log_parameter`               | `0`                    | Keeps personal data out of the logs                                        |
+| `auto_explain` with parameter logging | Off                    | Keeps personal data out of the logs                                        |
+
+Use the same values for the read replica.
 
 ### 3.4 Backup and monitoring
 
@@ -125,7 +131,7 @@ Do the whole section on a small trial database first, then on staging, then on p
 
 ### Step 5. Run the setup script
 
-Copy the script from Appendix A into a file named `setup-roles.sql`. Replace the parts in angle brackets and run:
+Copy the script from the [deployment plan, step 3a](aws-production-deployment.md#3a-make-the-roles-and-the-database) into a file named `setup-roles.sql`. Replace the parts in angle brackets and run:
 
 ```sh
 psql "host=<RDS endpoint> dbname=postgres user=<administrator> sslmode=verify-full sslrootcert=<certificate file>" -f setup-roles.sql
@@ -173,7 +179,7 @@ The script makes seven roles:
 
 ### Step 7. Check the result
 
-Run the queries in Appendix B. All of these must be true:
+Run the queries in the [deployment plan, step 3c](aws-production-deployment.md#3c-check-the-result). All of these must be true:
 
 - There are seven roles, and `too_strong` is `f` (false) for all of them.
 - Only `prb_owner` and `prb_read` have `login` = `f`.
@@ -204,7 +210,20 @@ node node_modules/@prb/profile/dist/cli.js masters load --file <path> --reason "
 
 The first command must end without an error. The second must show `masters_loaded`. These commands have not been tried inside the API image yet, so test them in the trial.
 
-### Step 10. Close the setup access
+### Step 10. Turn on the audit of direct database access
+
+Follow the [deployment plan, step 4a](aws-production-deployment.md#4a-turn-on-the-sql-audit):
+
+- Create the audit extension in `prb_central`, and later in each new drive database.
+- Set `pgaudit.log` and `pgaudit.log_parameter` from section 3.3, and restart the database.
+- Give each person with database access a personal login, and turn on full audit for that login.
+- **Test on staging:** a person reads one table directly, and the read must show in the log. Do this on the main
+  database and on the read replica.
+
+These steps have not been tested on RDS yet. Nobody gets direct access in production before the staging test passes.
+Limit who can read the logs, because values that a person types in a query show there.
+
+### Step 11. Close the setup access
 
 - Change the RDS administrator password, or rotate it in Secrets Manager.
 - Delete any temporary task or computer that was used for the setup.
@@ -283,7 +302,9 @@ Do this after section 4. The [deployment plan](aws-production-deployment.md) has
 - [ ] The setup script passed on real RDS
 - [ ] G2 to G7 and G11 are finished, and G9 and G10 are decided
 - [ ] The Bengali texts, policies and helpline details are approved
-- [ ] The official drive file is approved
+- [ ] The official drive file is approved, and each category that an edit can change to has its own document ID
+- [ ] The company team has compared the approved SMS texts with the DLT portal, letter by letter
+- [ ] On staging, a direct database read by a person shows in the audit log
 - [ ] All SMS texts are approved, or the owner accepts the missing one in writing
 - [ ] One real SMS and one real email arrived
 - [ ] No database, Redis, storage or load balancer can be reached from the internet
@@ -323,13 +344,3 @@ The budget PDF gives ₹1,42,166 for 30 days, or ₹1,63,490 with a 15% reserve,
 | Any of this on real RDS                                              | **Not tested yet**         |
 
 The technical details are in [rds-setup-findings.md](rds-setup-findings.md).
-
-## Appendix A. Setup script
-
-Save the script as `setup-roles.sql`. Lines that start with `--` are comments.
-
-See [the deployment plan](aws-production-deployment.md#8-runbook-first-installation), step 3a.
-
-## Appendix B. Check queries
-
-See [the deployment plan](aws-production-deployment.md#8-runbook-first-installation), step 3c.

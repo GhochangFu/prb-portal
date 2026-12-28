@@ -15,7 +15,7 @@
 - There are **five** blockers, all in `packages/db/src/roles.ts`. The command stops at the first one, so a
   single run shows only one.
 - `migrate` and `create-drive` have **no** blocker. They run as `prb_migrator`, not as the master user.
-- The SQL in section 4 replaces `bootstrap` with no code change. Its result matches `bootstrap` run as a
+- The SQL in the [deployment plan, step 3a](aws-production-deployment.md#3a-make-the-roles-and-the-database) replaces `bootstrap` with no code change. Its result matches `bootstrap` run as a
   superuser.
 
 ## 2. The five blockers
@@ -79,69 +79,12 @@ therefore grant itself any of these roles again. Keep its password away from ser
 
 ## 4. The replacement SQL
 
-Run it once on each RDS instance that will hold `prb_central` or a drive database. The runbook has the full
-procedure and the recovery steps. If you change this SQL, change it there too.
+The SQL is only in the [deployment plan, step 3a](aws-production-deployment.md#3a-make-the-roles-and-the-database), so that there is one copy. Run it once on each RDS instance that will hold
+`prb_central` or a drive database.
 
-```sql
--- Replaces "cli bootstrap" for a new server. Run as the RDS master user, in the database "postgres".
-\set ON_ERROR_STOP on
-
-begin;
--- New roles have no superuser, replication or bypassrls attribute.
-create role prb_owner nologin;
-create role prb_read nologin;
-create role prb_migrator login createdb;
-create role prb_app login;
-create role prb_admin login;
-create role prb_otp_dir login;
-create role prb_recorder login;
-
-grant prb_owner to prb_migrator;
-grant prb_app to prb_admin with inherit true, set false, admin false;
-
--- Temporary: the master user must be able to act as prb_owner to make its database.
-grant prb_owner to current_user with inherit true, set true;
-commit;
-
-create database prb_central owner prb_owner encoding 'UTF8' template template0;
-
-begin;
-revoke all on database prb_central from public;
-grant connect on database prb_central to prb_app;
-grant connect on database prb_central to prb_otp_dir;
-grant connect on database prb_central to prb_recorder;
-
--- End of the temporary right.
-revoke prb_owner from current_user granted by current_user;
-commit;
-```
-
-Then set the passwords in an interactive `psql` session. `\password` encrypts on the client, so blocker 4 does
-not apply:
-
-```text
-\password prb_migrator
-\password prb_app
-\password prb_admin
-\password prb_otp_dir
-\password prb_recorder
-```
-
-Check the result:
-
-```sql
-select rolname, rolcanlogin as login, rolcreatedb as createdb,
-       rolsuper or rolcreaterole or rolreplication or rolbypassrls as too_strong
-  from pg_roles where rolname like 'prb\_%' order by rolname;
-
-select r.rolname as role, m.rolname as member, a.inherit_option, a.set_option
-  from pg_auth_members a
-  join pg_roles r on r.oid = a.roleid
-  join pg_roles m on m.oid = a.member
- where m.rolname like 'prb\_%' order by 1, 2;
-
-select pg_get_userbyid(datdba) as owner, datacl from pg_database where datname = 'prb_central';
-```
+- [Step 3b](aws-production-deployment.md#3b-set-the-five-passwords) sets the passwords with `\password`, which
+  encrypts on the client. Blocker 4 then does not apply.
+- [Step 3c](aws-production-deployment.md#3c-check-the-result) checks the result.
 
 ## 5. Suggested code change (not made)
 

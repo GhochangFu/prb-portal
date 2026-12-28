@@ -117,7 +117,9 @@ The roadmap also requires R1-130 (Bengali texts) before the EFR go-live.
 | Console access                                | Board         | VPN, with no public console                                                                                                           |
 | Data loss and downtime targets (RPO and RTO)  | Board         | Propose 5 minutes and 1 hour, then prove them in the restore test                                                                     |
 | Second region                                 | Project owner | Not for the first drive. Copy backups to a second Indian region                                                                       |
-| Independent penetration test                  | Project owner | The owner accepted an internal test for EFR. I still recommend an independent one                                                     |
+
+**Decided by the project owner:** the internal security test is sufficient for EFR, and the project team tests
+the hosting points. No independent test is needed for EFR.
 
 ### 2.5 People and access
 
@@ -297,13 +299,36 @@ No server has a public address or an open SSH port. Use SSM Session Manager or E
 
 ### 5.3 PostgreSQL parameters
 
-| Parameter                           | Value              | Reason                                |
-| ----------------------------------- | ------------------ | ------------------------------------- |
-| `rds.force_ssl`                     | `1`                | TLS only                              |
-| `log_parameter_max_length`          | `0`                | No personal data or passwords in logs |
-| `log_parameter_max_length_on_error` | `0`                | The same                              |
-| `shared_preload_libraries`          | Includes `pgaudit` | Logs direct SQL by staff              |
-| `auto_explain` with parameters      | Off                | The same as above                     |
+| Parameter                           | Value              | Reason                                                                                    |
+| ----------------------------------- | ------------------ | ----------------------------------------------------------------------------------------- |
+| `rds.force_ssl`                     | `1`                | TLS only                                                                                  |
+| `log_parameter_max_length`          | `0`                | No personal data or passwords in logs                                                     |
+| `log_parameter_max_length_on_error` | `0`                | The same                                                                                  |
+| `shared_preload_libraries`          | Includes `pgaudit` | Only loads the extension. Needs a restart                                                 |
+| `pgaudit.log`                       | `ddl,role`         | Changes of tables, roles and rights, by every login. Personal logins get `all`: see below |
+| `pgaudit.log_parameter`             | `0`                | No personal data in the logs                                                              |
+| `pgaudit.role`                      | Not set            | Only for object audit, which this plan does not use                                       |
+| `auto_explain` with parameters      | Off                | The same as above                                                                         |
+
+**How `pgaudit` is used.** The design asks for a log of each statement of the SQL logins. Loading the library
+does not log anything: `pgaudit.log` is `none` by default.
+
+- **Personal logins:** `pgaudit.log = 'all'`, set on each login. A login does not inherit this setting from
+  `prb_read`, so every new person needs it.
+- **Services:** only `ddl,role`, from the parameter group. With `read` or `write` there, each query of the API
+  would go to the log, which costs storage and speed at peak.
+- **Read replica:** the SQL team works there. Give its parameter group the same values. Its statements go to
+  its own log.
+- **Values that a person types** in a statement stay in the log text, also when `pgaudit.log_parameter` is off.
+  Limit who can read these logs, and set how long they are kept.
+
+Set it up in [step 4a](#4a-turn-on-the-sql-audit). **Not tested:** the AWS pages describe `pgaudit.log` for the
+parameter group only, not for one login. If RDS refuses it for a login, stop and choose another way: `read,write`
+for the whole server needs a load test first.
+
+Sources: [AWS set-up](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Appendix.PostgreSQL.CommonDBATasks.pgaudit.basic-setup.html),
+[AWS settings](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Appendix.PostgreSQL.CommonDBATasks.pgaudit.reference.html),
+[pgaudit for PostgreSQL 16](https://github.com/pgaudit/pgaudit/blob/REL_16_STABLE/README.md).
 
 ### 5.4 Redis
 
@@ -430,7 +455,8 @@ Each command starts in `/app`.
 
 **Step 1. Check the data stores**
 
-- RDS is available in Multi-AZ, with the parameters of section 5.3.
+- RDS is available in Multi-AZ, with the parameters of section 5.3. The `pgaudit.log` value comes later, in
+  step 4a.
 - Both Redis instances show `maxmemory-policy = noeviction` and cluster mode off.
 - The audit bucket shows Object Lock enabled.
 
@@ -446,7 +472,9 @@ drive database, before any other step on that instance.
 You need `psql` 16 on a machine or task inside the private network, the RDS certificate bundle, and the
 master user. The API image does not contain `psql`.
 
-_3a. Make the roles and the database._ Save this as `setup-roles.sql`:
+#### 3a. Make the roles and the database
+
+Save this as `setup-roles.sql`:
 
 ```sql
 -- Replaces "cli bootstrap" for a new server. Run as the RDS master user, in the database "postgres".
@@ -492,7 +520,9 @@ It stops at the first error. If it stops before the first `COMMIT`, nothing has 
 and run it again. If it stops later, the roles exist: run only the part from `create database` (or, when the
 database exists, from the second `begin`).
 
-_3b. Set the five passwords._ Make each one with `openssl rand -hex 32`, so that it needs no escaping in a
+#### 3b. Set the five passwords
+
+Make each one with `openssl rand -hex 32`, so that it needs no escaping in a
 database URL. Connect with the same `psql` command without `-f`, then enter these lines one at a time. Each
 one asks for the password twice:
 
@@ -508,7 +538,9 @@ one asks for the password twice:
 Never use `alter role ... password '<text>'`. Store each password only in the database URL secret that uses
 it (section 6.1).
 
-_3c. Check the result._ In the same session:
+#### 3c. Check the result
+
+In the same session:
 
 ```sql
 select rolname, rolcanlogin as login, rolcreatedb as createdb,
@@ -539,6 +571,49 @@ that role on each RDS instance, then update its secret and restart its services.
 ```sh
 node node_modules/@prb/db/dist/cli.js migrate
 ```
+
+#### 4a. Turn on the SQL audit
+
+Do this after `migrate`, and again for each new drive database (section 9). The settings are explained in
+[section 5.3](#53-postgresql-parameters).
+
+1. Check that the library is loaded. `show shared_preload_libraries;` must contain `pgaudit`. If not, correct the
+   parameter group and restart the database.
+2. As the RDS master user, in the database `postgres`, create the extension in `prb_central` and in every drive
+   database. The temporary right is needed because the set-up SQL closes these databases to everyone else:
+
+   ```sql
+   grant prb_owner to current_user with inherit true, set true;
+
+   \connect prb_central
+   create extension if not exists pgaudit;
+
+   -- The same for each drive database, for example:
+   -- \connect prb_drive_<code>
+   -- create extension if not exists pgaudit;
+
+   \connect postgres
+   revoke prb_owner from current_user granted by current_user;
+   ```
+
+3. In the parameter group, set `pgaudit.log` to `ddl,role` and `pgaudit.log_parameter` to `0`. Restart the
+   database. Do this after the extension exists.
+4. For each person with SQL access, make a personal login with only the rights that the person needs. Then set
+   its audit, and check it:
+
+   ```sql
+   alter role <login> set pgaudit.log = 'all';
+   select rolname, rolconfig from pg_roles where rolname = '<login>';
+   ```
+
+5. **Test it on staging, on the main database and on the read replica.** With a personal login, run a direct read,
+   for example `select count(*) from candidate_account;` in `prb_central`. In the RDS log of that server, find:
+   - a line with `AUDIT: SESSION`, `READ`, the login and the statement;
+   - `<not logged>` in place of the parameters.
+
+   Then use the portal, and check that the reads of `prb_app` do **not** show.
+
+Do not give anyone SQL access in production before this test passes on staging.
 
 **Step 5. Load the master data.** Put the approved file where the task can read it.
 
@@ -622,11 +697,12 @@ can start the migration task.
      node node_modules/@prb/db/dist/cli.js create-drive <code>
      ```
 
-4. **Publish.** One super admin prepares the version, a **different** super admin approves it, and then a
+4. **Turn on the SQL audit** for the new drive database: [step 4a](#4a-turn-on-the-sql-audit), item 2.
+5. **Publish.** One super admin prepares the version, a **different** super admin approves it, and then a
    super admin publishes it. Until then candidates do not see the drive.
-5. **Test the full journey** on staging with the same file: sign up, OTP, profile, uploads, submit, PDF,
+6. **Test the full journey** on staging with the same file: sign up, OTP, profile, uploads, submit, PDF,
    confirmation SMS and email.
-6. **Freeze changes.** From the opening until the closing date, run no database migration on this drive.
+7. **Freeze changes.** From the opening until the closing date, run no database migration on this drive.
 
 If `create-drive` stops halfway and leaves the state `creating`, do not edit the row by hand. See README
 "Database operations", entry 6.
@@ -809,6 +885,8 @@ compare it with the RTO.
 - [ ] AWS, CDN data rule, console access, RPO and RTO are approved
 - [ ] Helpline details, policies and Bengali texts are approved
 - [ ] The official drive file is approved, including the edit window
+- [ ] Each category that an edit can change to has its own document ID in the drive file, for example an SC and
+      an ST certificate
 
 **Code**
 
@@ -819,6 +897,7 @@ compare it with the RTO.
 
 - [ ] `check-sms-templates` gives exit code 0, or the owner accepts in writing that `WBPRB_ACC_ALERT` SMS do
       not go out and that staff do not use the lost-contact change
+- [ ] The company team has compared the 4 approved SMS texts with the DLT portal, letter by letter
 - [ ] The relay lists both NAT addresses
 - [ ] One real SMS and one real email arrived from staging and from production
 
@@ -828,7 +907,10 @@ compare it with the RTO.
 - [ ] No public access to S3, PostgreSQL, Redis, the load balancer or `/health`
 - [ ] The security headers are also on the `308` answers
 - [ ] The backups of the two encryption keys can be read
-- [ ] `pgaudit` is on, and database users have personal logins
+- [ ] Database users have personal logins, each with `pgaudit.log = 'all'`
+- [ ] The `pgaudit` extension is in `prb_central` and in every drive database, and `pgaudit.log_parameter` is off
+- [ ] On staging, a direct read by a personal login shows in the log of the main database and of the read replica
+      ([step 4a](#4a-turn-on-the-sql-audit))
 
 **Tests on staging at production size**
 
