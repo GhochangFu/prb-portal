@@ -76,9 +76,10 @@ test.describe('the profile read view', () => {
     // The name has the hint under it (R1-61).
     await expect(rowValue(personal, "Candidate's name")).toContainText('ANANYA MONDAL');
     await expect(rowValue(personal, 'Aadhaar number (optional)')).toContainText('XXXX XXXX 2346');
-    // The 6 rows of R1-12 and the name, the 3 legacy rows (the husband's name only for Married).
+    // The 6 rows of R1-12 and the name, the 2 legacy rows (the husband's name only for Married; no
+    // community since R1-141).
     // R1-93: and the row of the state of permanent residence.
-    await expect(personal.locator('.rb-review-row')).toHaveCount(11);
+    await expect(personal.locator('.rb-review-row')).toHaveCount(10);
 
     const contact = section(page, 'contact');
     await expect(rowValue(contact, 'Mobile number')).toHaveText('+91 98765 00001 For SMS alerts');
