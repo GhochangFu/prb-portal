@@ -49,7 +49,7 @@ describe('the OTP services with TEST_SERVER_OTP_CODE', () => {
   it('TC-R1-139-10 the 2 codes of a contact change request are the code', async () => {
     const w = world();
     w.configure({ TEST_SERVER_OTP_CODE: CODE });
-    const pairs = createPairedCodeService({ redis: w.redis, config: w.config, now: w.now });
+    const pairs = createPairedCodeService({ redis: w.redis, config: w.config, now: () => w.now() });
     const { jobs } = await pairs.issue({
       key: 'request-1',
       accountKey: pairAccountKey(w.config.otpHmacKey, 'WBPRB26R0000001', '2003-08-14'),
