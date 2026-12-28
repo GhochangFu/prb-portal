@@ -3,7 +3,7 @@
 import type { DraftView } from '@prb/application/form';
 import { ReviewList, t, type Lang } from '@prb/ui';
 import type { ReactElement } from 'react';
-import { profileFieldsShown, profileLineText } from './display';
+import { profileLineText, readFieldsOf } from './display';
 
 export function ReadOnlyAnswers({
   lang,
@@ -27,7 +27,7 @@ export function ReadOnlyAnswers({
         .map((section) => ({
           section,
           // R1-93: no EWS line for a profile category EWS; its category says EWS.
-          fields: profileFieldsShown(view.form.fields, view).filter(
+          fields: readFieldsOf(view).filter(
             (field) =>
               field.section === section.id && visible.has(field.id) && !omit.includes(field.id),
           ),

@@ -7,7 +7,7 @@ import {
   type DraftView,
   type FormModel,
 } from '@prb/application/form';
-import { OBC_CATEGORY, obcCommunityName } from '@prb/profile/rules';
+import { obcCommunityName } from '@prb/profile/rules';
 import { formatDate, formatDateTime, t, toBengaliDigits, type Lang } from '@prb/ui';
 
 /** A field of the form of the configuration. */
@@ -54,16 +54,20 @@ export function profileValueText(field: FieldConfig, view: DraftView, lang: Lang
   return displayValue(field, view.values[field.id], lang);
 }
 
+/** The code of the category OBC in a drive (CATEGORY_CODES of @prb/eligibility). */
+const OBC_CODE = 'O';
+
 /**
  * R1-142: profileValueText for a line of the form: the category OBC has the OBC community of the
  * profile in brackets, for example `OBC (Kurmi)`. The summary strip shows only the category.
  */
 export function profileLineText(field: FieldConfig, view: DraftView, lang: Lang): string {
   const text = profileValueText(field, view, lang);
-  if (field.id !== PROFILE_DISPLAY_FIELDS.category || text === '') return text;
-  const { category, obcCommunity } = view.profile.personal;
-  if (category !== OBC_CATEGORY) return text;
-  const name = obcCommunityName(obcCommunity);
+  // The category of the application, which the edit window can change (not the one of the profile).
+  if (field.id !== PROFILE_DISPLAY_FIELDS.category || view.values[field.id] !== OBC_CODE) {
+    return text;
+  }
+  const name = obcCommunityName(view.profile.personal.obcCommunity);
   return name === null ? text : `${text} (${name})`;
 }
 
@@ -86,6 +90,23 @@ export function sectionGroupsOf<T extends { id: string }>(
     profile: profile.filter((field) => field !== category),
     answers: [category, community, ...answers.filter((field) => field !== community)],
   };
+}
+
+/**
+ * R1-142: the fields of the read views (the preview, the stored answers) in their order: without the
+ * profile fields that do not show, and with the category and the community of the drive first in their section: side by side, also in
+ * a grid of 6 columns, where the category would end a row.
+ */
+export function readFieldsOf(view: DraftView): FormModel['fields'] {
+  const fields = profileFieldsShown(view.form.fields, view);
+  const community = fields.find((field) => field.id === communityFieldOf(view.form.fields));
+  const category = fields.find((field) => field.id === PROFILE_DISPLAY_FIELDS.category);
+  if (community === undefined || category?.section !== community.section) return fields;
+  return [
+    category,
+    community,
+    ...fields.filter((field) => field !== category && field !== community),
+  ];
 }
 
 /** R1-93: the fields without the profile fields that do not show (the EWS line of profile EWS). */

@@ -207,7 +207,7 @@ export function PersonalForm({
           )}
         </FieldGridItem>
         {shownCategory === OBC_CATEGORY ? (
-          <FieldGridItem span={2}>
+          <FieldGridItem>
             <SelectField
               id="obcCommunity"
               name="obcCommunity"
@@ -215,6 +215,7 @@ export function PersonalForm({
               required
               label={t(lang, 'profile.field.obcCommunity')}
               hint={t(lang, 'profile.hint.obcCommunity')}
+              hintBelow
               placeholder={t(lang, 'profile.select.obcCommunity')}
               options={OBC_COMMUNITIES.map((item) => ({
                 value: item.code,

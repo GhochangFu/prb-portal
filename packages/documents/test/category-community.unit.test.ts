@@ -55,7 +55,7 @@ describe('R1-142 the category and the community of the PDF', () => {
     expect(field).toBeDefined();
     const model = modelOf(E1);
     expect(model.community_rows).toHaveLength(1);
-    expect(model.community_rows?.[0]?.text).not.toBe('');
+    expect(model.community_rows[0]?.text).not.toBe('');
     const line = PDF.lines.find((item) => item.field === field?.id);
     expect(model.pdf_lines.map((item) => item.label)).not.toContain(line?.label.en);
   });

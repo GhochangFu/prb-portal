@@ -424,6 +424,7 @@ test.describe('the accessibility of the profile in layout A', () => {
             'motherName',
             'gender',
             'category',
+            'obcCommunity',
             'maritalStatus',
             'religion',
             'Save',

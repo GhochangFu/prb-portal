@@ -2,7 +2,7 @@
 // answer and for a short list, a select for a long list, the 3 boxes of a date, a number box and a
 // text box. No answer is selected before the candidate selects it (L4). A value of the profile is
 // a read-only field with no name, so it is never sent.
-import type { DraftView } from '@prb/application/form';
+import { communityFieldOf, type DraftView } from '@prb/application/form';
 import { ChoiceGroup, DateOfBirth, SelectField, TextField, t, type Lang } from '@prb/ui';
 import type { ReactElement } from 'react';
 import type { FieldConfig } from './display';
@@ -58,6 +58,8 @@ export function FieldControl({
         />
       );
     case 'pick_list': {
+      // R1-142: the community of the drive is beside the category, so the 2 boxes are level.
+      const hintBelow = field.id === communityFieldOf(view.form.fields);
       const shown = new Set(shownOptions(field, view).map((option) => option.code));
       const options = field.options
         .filter((option) => shown.has(option.code))
@@ -71,6 +73,7 @@ export function FieldControl({
             lang={lang}
             legend={label}
             hint={hint}
+            hintBelow={hintBelow}
             error={error}
             required={field.required}
             inline={inlineChoices(field, view)}
@@ -86,6 +89,7 @@ export function FieldControl({
           lang={lang}
           label={label}
           hint={hint}
+          hintBelow={hintBelow}
           error={error}
           required={field.required}
           placeholder={t(lang, 'apply.select')}

@@ -179,7 +179,7 @@ test.describe('the legacy fields of the personal details', () => {
     expect(await world.profileRow(account.id)).toMatchObject({
       category: 'UR',
       community: null,
-      obcCommunity: null,
+      obc_community: null,
       version: stored?.version,
     });
   });

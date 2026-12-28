@@ -180,6 +180,7 @@ describe('the personal details of the profile', () => {
       gender: null,
       category: null,
       maritalStatus: null,
+      obcCommunity: null,
     });
     expect(event.new_value).toStrictEqual({
       fatherName: 'SUBRATA MONDAL',
@@ -187,6 +188,7 @@ describe('the personal details of the profile', () => {
       gender: 'female',
       category: 'OBC',
       maritalStatus: 'unmarried',
+      obcCommunity: 'kurmi',
     });
     const changes = await w.auditChanges('candidate_profile');
     expect(changes).toHaveLength(1);

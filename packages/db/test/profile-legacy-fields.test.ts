@@ -239,6 +239,15 @@ describe('R1-61 central migration 0024 (the legacy profile fields)', () => {
         '(4) religion hinduism with religion_other',
         (c) => c.query("update candidate_profile set religion = 'hinduism', religion_other = 'x'"),
       ],
+      // TC-R1-142-41 (0041): the OBC community needs the category OBC and the form of a code.
+      [
+        '(5) obc_community that is not a code',
+        (c) => c.query("update candidate_profile set obc_community = 'Kurmi 1'"),
+      ],
+      [
+        '(6) obc_community with the category SC',
+        (c) => c.query("update candidate_profile set category = 'SC', obc_community = 'kurmi'"),
+      ],
     ];
     for (const [label, statement] of refused) {
       const state = await sqlStateOf(asMigrator(statement));

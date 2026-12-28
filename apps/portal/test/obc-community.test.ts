@@ -16,7 +16,8 @@ vi.mock('next/navigation', () => ({
 
 const { PersonalForm } = await import('../components/profile/PersonalForm.js');
 const { personalBodyOf } = await import('../components/profile/personalBody.js');
-const { profileLineText, sectionGroupsOf } = await import('../components/apply/display.js');
+const { profileLineText, readFieldsOf, sectionGroupsOf } =
+  await import('../components/apply/display.js');
 
 afterEach(cleanup);
 
@@ -143,6 +144,9 @@ describe('R1-142 the community beside the category in the application form', () 
     if (category === undefined) throw new Error('no category');
     expect(profileLineText(category, view, 'en')).toMatch(/ \(Kurmi\)$/);
     expect(profileLineText(category, withCommunity(null), 'en')).not.toContain('(');
+    // The candidate changed the category of the application in the edit window: no OBC community.
+    const edited: DraftView = { ...view, values: { ...view.values, category: 'G' } };
+    expect(profileLineText(category, edited, 'en')).not.toContain('Kurmi');
   });
 
   it('TC-R1-142-15 the category and the community start the questions, side by side', () => {
@@ -155,6 +159,12 @@ describe('R1-142 the community beside the category in the application form', () 
       'drive_community',
     ]);
     expect(groups.profile.map((field) => field.id)).not.toContain('category');
+  });
+
+  it('TC-R1-142-17 the read views start with the category and the community', () => {
+    const ids = readFieldsOf(withCommunity('kurmi')).map((field) => field.id);
+    expect(ids.slice(0, 2)).toStrictEqual(['category', 'drive_community']);
+    expect(new Set(ids).size).toBe(ids.length);
   });
 
   it('TC-R1-142-16 a drive with no community keeps the category in the profile card', () => {

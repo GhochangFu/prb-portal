@@ -226,6 +226,8 @@ test.describe('the text sizes, the phone and the Bengali page of the profile in 
         // R1-93: the locked state of permanent residence.
         'profile.field.permanentState',
         'frame.category',
+        // R1-142: the OBC community of the category OBC.
+        'profile.field.obcCommunity',
         'profile.field.maritalStatus',
         'profile.field.husbandName',
         'profile.field.religion',
@@ -241,6 +243,7 @@ test.describe('the text sizes, the phone and the Bengali page of the profile in 
       ['motherName', 'profile.field.motherName'],
       ['gender', 'profile.field.gender'],
       ['category', 'frame.category'],
+      ['obcCommunity', 'profile.field.obcCommunity'],
       ['maritalStatus', 'profile.field.maritalStatus'],
       ['husbandName', 'profile.field.husbandName'],
       ['religion', 'profile.field.religion'],
