@@ -63,6 +63,10 @@ export async function createApp(
     { logLevel: config.logLevel, base: { service: 'otp' } },
     options.logStream,
   );
+  // R1-139: a fixed code is only for a test server. The line does not show the code.
+  if (config.otp.testServerCode !== undefined) {
+    logger.warn({ event: 'test_server_code_enabled' }, 'test_server_code_enabled');
+  }
   const telemetry = options.telemetry;
   const runtime: OtpRuntime = {
     config: config.otp,

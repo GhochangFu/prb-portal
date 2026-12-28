@@ -4,7 +4,7 @@ export type { NotifyConfig, OtpConfig } from './config.js';
 export { NotifyError, PermanentSendError, TransientSendError } from './errors.js';
 export type { NotifyErrorCode } from './errors.js';
 export { ipLimitKey } from './ip.js';
-export { generateOtpCode, otpHash, otpHashMatches } from './otp/code.js';
+export { generateOtpCode, otpCodeFor, otpHash, otpHashMatches } from './otp/code.js';
 export type { OtpHashInput } from './otp/code.js';
 export {
   CHANNELS,
