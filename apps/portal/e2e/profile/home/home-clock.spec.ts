@@ -25,7 +25,7 @@ async function expectLastMinute(page: Page): Promise<void> {
   await expect(panel.getByText('Open now', { exact: true })).toBeVisible();
   await expect(tile(panel, 'Time left')).toHaveText('less than 1 minute');
   await expect(panel.locator('time')).toHaveText('29 March 2024, 11:59 pm');
-  await expect(page.locator('.rb-home-notice').filter({ hasText: KP })).toHaveCount(2);
+  await expect(page.locator('.rb-home-notice').filter({ hasText: KP })).toHaveCount(1);
 }
 
 test('TC-R1-97-31 the last minute', async ({ page, browser, drives }) => {
@@ -77,8 +77,7 @@ test('TC-R1-97-32 an advertisement that closes while the page is open', async ({
   await expect(page.locator('main .rb-home-hero-actions')).toHaveCount(0);
 
   // The log-in and the list of the advertisements, which does not have the drive.
-  await page.goto('/drives');
-  await expect(page).toHaveURL(`${ORIGIN}/log-in?returnTo=%2Fdrives`);
+  await page.goto('/log-in?returnTo=%2Fdrives');
   await logInOnPage(page, candidate.mobile, candidate.password);
   await expect(page).toHaveURL(`${ORIGIN}/drives`);
   const list = page.locator('main');

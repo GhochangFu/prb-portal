@@ -98,7 +98,6 @@ test.describe('the dashboard frame', () => {
       const cases: readonly (readonly [string, string])[] = [
         ['/dashboard', '/log-in?returnTo=%2Fdashboard'],
         ['/bn/dashboard', '/bn/log-in?returnTo=%2Fbn%2Fdashboard'],
-        ['/drives', '/log-in?returnTo=%2Fdrives'],
         ['/applications', '/log-in?returnTo=%2Fapplications'],
       ];
       for (const [path, location] of cases) {

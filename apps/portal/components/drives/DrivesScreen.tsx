@@ -17,11 +17,11 @@ import {
 } from '@prb/ui';
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
-import { redirect } from 'next/navigation';
 import type { ReactElement } from 'react';
 import { SESSION_COOKIE, loadDrives } from '../../lib/candidate-api.server';
-import { drivesLogInHref } from '../../lib/drive-paths';
 import { loadOwnApplications } from '../../lib/own-applications.server';
+import { loadAdvertisements } from '../../lib/public-drives.server';
+import { PublicList } from './PublicList';
 import { DriveCard, sectionNames } from './DriveCard';
 
 /** The title of the page: `Advertisements – WBPRB` (TC-R1-62-36). */
@@ -29,12 +29,21 @@ export function drivesMetadata(lang: Lang): Metadata {
   return { title: pageTitle([t(lang, 'drives.title')]) };
 }
 
-/** The page /drives or /bn/drives. No session: redirect(drivesLogInHref(lang)). */
+/**
+ * The page /drives or /bn/drives. A visitor, and a session that ended, get the public list (R1-132).
+ */
 export async function drivesPage(lang: Lang): Promise<ReactElement> {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
-  const [loaded, applications] = await Promise.all([loadDrives(token), loadOwnApplications(token)]);
-  if (loaded.status !== 'ok' || applications === 'unauthorized') redirect(drivesLogInHref(lang));
-  return <DrivesScreen lang={lang} drives={loaded.value.drives} applications={applications} />;
+  if (token !== undefined) {
+    const [loaded, applications] = await Promise.all([
+      loadDrives(token),
+      loadOwnApplications(token),
+    ]);
+    if (loaded.status === 'ok' && applications !== 'unauthorized') {
+      return <DrivesScreen lang={lang} drives={loaded.value.drives} applications={applications} />;
+    }
+  }
+  return <PublicList lang={lang} data={await loadAdvertisements()} />;
 }
 
 export function DrivesScreen({

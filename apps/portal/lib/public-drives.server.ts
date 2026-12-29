@@ -28,6 +28,10 @@ export type AdvertisementView =
   | { status: 'not_found' }
   | { status: 'unavailable' };
 
+/** The published advertisements, also the closed ones (R1-132). */
+export type AdvertisementsView =
+  { status: 'ok'; advertisements: PublicAdvertisement[] } | { status: 'unavailable' };
+
 /** After a failed request the copy serves up to this age. */
 const COPY_MAX_AGE_MS = 120_000;
 
@@ -115,3 +119,14 @@ export const loadAdvertisement: (driveCode: string) => Promise<AdvertisementView
     return { status: 'ok', nowMs, advertisement: publicAdvertisementAt(facts, new Date(nowMs)) };
   },
 );
+
+/** R1-132: each published advertisement at the time of the service clock. Never throws. */
+export async function loadAdvertisements(): Promise<AdvertisementsView> {
+  const current = await currentAdvertisements();
+  if (current === undefined) return { status: 'unavailable' };
+  const now = new Date(current.nowMs);
+  return {
+    status: 'ok',
+    advertisements: current.answer.advertisements.map((facts) => publicAdvertisementAt(facts, now)),
+  };
+}
