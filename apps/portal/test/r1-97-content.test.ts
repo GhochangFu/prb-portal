@@ -638,6 +638,19 @@ function withR1141(page: string, lang: Lang, name: string, list: readonly string
   return out;
 }
 
+/**
+ * R1-151 (a request of the Board): the card of an open drive with no known fee (the profile is not
+ * complete) has the last date with no "pay". The recorded list keeps the old text.
+ */
+function withR1151(page: string, lang: Lang, name: string, list: readonly string[]): string[] {
+  const label = (key: 'drives.lastDate' | 'drives.lastDateNoFee'): string =>
+    t(lang, key).split('{date}')[0] ?? '';
+  if (page !== 'advertisements' || name !== 'profile not complete') return [...list];
+  const old = `text ${label('drives.lastDate')}`;
+  expect(list.filter((entry) => entry.startsWith(old))).toHaveLength(1);
+  return list.map((entry) => entry.replace(old, `text ${label('drives.lastDateNoFee')}`));
+}
+
 type Lists = Record<string, Record<string, string[]>>;
 
 async function listOf(state: PageState, lang: Lang): Promise<string[]> {
@@ -748,7 +761,12 @@ describe('the content of the inner pages', () => {
                     page,
                     lang,
                     name,
-                    withoutUntrue(page, lang, name, before[lang]?.[name] ?? []),
+                    withoutUntrue(
+                      page,
+                      lang,
+                      name,
+                      withR1151(page, lang, name, before[lang]?.[name] ?? []),
+                    ),
                   ),
                 ),
               ),

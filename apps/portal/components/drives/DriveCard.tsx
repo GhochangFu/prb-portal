@@ -1,6 +1,6 @@
 // 1 drive of the list (R1-13, ux p09 and p10): the name, the advertisement number, the date line,
-// the fee for the category (R1-69: "No fee for your category" for a fee of 0), the result of each
-// eligibility rule, and the action. React writes each value as text. R1-62 (revamp §6.5): a
+// the fee for the category (R1-151: only a known fee above 0), the result of each eligibility
+// rule, and the action. React writes each value as text. R1-62 (revamp §6.5): a
 // compact card of layout A with 1 overall eligibility badge under the name. R1-97: the card has the
 // full width, with a head, a strip of facts (last date, fee, category), the rules and the action.
 // R1-143: a drive with an application of the candidate shows the state of the application, its number
@@ -131,8 +131,10 @@ export function DriveCard({
   // The number is in the mono font, so the text of the line is split at its placeholder.
   const [before = '', after = ''] = t(lang, 'drives.advertisementNo').split('{number}');
   const open = drive.window === 'open';
-  // R1-69 (owner answer Q5 of 2026-12-16): a zero-fee drive has no payment step.
-  const lastDateKey = drive.fee?.onlinePaise === 0 ? 'drives.lastDateNoFee' : 'drives.lastDate';
+  // R1-151: only a known fee above 0 gives a fee text and "pay" in the date line. With no fee value
+  // (a profile that is not complete), the card cannot tell that there is something to pay.
+  const feePaise = drive.fee === null || drive.fee.onlinePaise === 0 ? null : drive.fee.onlinePaise;
+  const lastDateKey = feePaise === null ? 'drives.lastDateNoFee' : 'drives.lastDate';
   const rows = rowsOf(incomplete ? [] : rules, lang).map((row) => ({
     ...row,
     rule: ruleText(row.rule),
@@ -158,13 +160,9 @@ export function DriveCard({
           <ApplicationNumber lang={lang} item={application} className="rb-card-meta" />
         )}
       </div>
-      {sent || drive.fee === null ? null : (
+      {sent || feePaise === null ? null : (
         <p className="rb-drive-fact">
-          {drive.fee.onlinePaise === 0 ? (
-            <strong className="rb-drive-value">{t(lang, 'drives.noFee')}</strong>
-          ) : (
-            <Fact text={t(lang, 'drives.fee')} value={formatPaise(drive.fee.onlinePaise, lang)} />
-          )}
+          <Fact text={t(lang, 'drives.fee')} value={formatPaise(feePaise, lang)} />
         </p>
       )}
       {sent || drive.categoryLabel === null ? null : (

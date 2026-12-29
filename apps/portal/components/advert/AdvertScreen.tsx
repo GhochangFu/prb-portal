@@ -257,7 +257,8 @@ function OfficialPdf({
 
 function Dates({ lang, advertisement }: PartProps): ReactElement {
   const { editWindow, ageOn, newVersionAt, fees } = advertisement;
-  const pays = fees.some(({ paise }) => paise !== 0);
+  // A line with no amount (not paid online) does not make this a date to pay (R1-151).
+  const pays = fees.some(({ paise }) => paise !== null && paise > 0);
   const rows: Row[] = [
     {
       name: t(lang, 'advert.opens'),
