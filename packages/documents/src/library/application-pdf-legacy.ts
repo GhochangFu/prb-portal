@@ -416,3 +416,50 @@ export const LEGACY_LINES_APPLICATION_PDF_V7: DocumentTemplate = Object.freeze({
     bn: Object.freeze({ html: HTML_V7, css: LEGACY_LINES_APPLICATION_PDF.texts.bn.css }),
   }),
 });
+
+// Versions 8 and 9 (R1-151, owner decision of 2026-12-29): the 4 fee lines print only for an
+// application that has a fee. The model gives the list `fee_block` 1 item then, and no item for
+// the payment state `not_required`. The block tags touch the rows, so no empty line stays, and the
+// HTML of an application with a fee is the HTML of the version before.
+const FEE_ROWS = `  <div class="cols c2">
+    <p>Application Fees : <b>{{fee_application}}</b></p>
+    <p>Bank Charge : <b>{{fee_bank}}</b></p>
+  </div>
+  <div class="cols c2">
+    <p>Processing Charge : <b>{{fee_processing}}</b></p>
+    <p>Total Fees paid : <b>{{fee_total}}</b></p>
+  </div>
+`;
+const FEE_BLOCK = `{{#each fee_block}}  <div class="cols c2">
+    <p>Application Fees : <b>{{application}}</b></p>
+    <p>Bank Charge : <b>{{bank}}</b></p>
+  </div>
+  <div class="cols c2">
+    <p>Processing Charge : <b>{{processing}}</b></p>
+    <p>Total Fees paid : <b>{{total}}</b></p>
+  </div>
+{{/each}}`;
+const HTML_V8 = withBlockReplaced(HTML_V4, FEE_ROWS, FEE_BLOCK);
+const HTML_V9 = withBlockReplaced(HTML_V7, FEE_ROWS, FEE_BLOCK);
+
+/** Version 8 (R1-151): version 4 with the fee lines only for an application that has a fee. Each
+ * new PDF of a drive with no `pdf` block gets it. */
+export const LEGACY_APPLICATION_PDF_V8: DocumentTemplate = Object.freeze({
+  ...LEGACY_APPLICATION_PDF_V4,
+  version: 8,
+  texts: Object.freeze({
+    en: Object.freeze({ html: HTML_V8, css: LEGACY_APPLICATION_PDF_V4.texts.en.css }),
+    bn: Object.freeze({ html: HTML_V8, css: LEGACY_APPLICATION_PDF_V4.texts.bn.css }),
+  }),
+});
+
+/** Version 9 (R1-151): version 7 with the fee lines only for an application that has a fee. Each
+ * new PDF of a drive with a `pdf` block gets it. */
+export const LEGACY_LINES_APPLICATION_PDF_V9: DocumentTemplate = Object.freeze({
+  ...LEGACY_LINES_APPLICATION_PDF_V7,
+  version: 9,
+  texts: Object.freeze({
+    en: Object.freeze({ html: HTML_V9, css: LEGACY_LINES_APPLICATION_PDF_V7.texts.en.css }),
+    bn: Object.freeze({ html: HTML_V9, css: LEGACY_LINES_APPLICATION_PDF_V7.texts.bn.css }),
+  }),
+});

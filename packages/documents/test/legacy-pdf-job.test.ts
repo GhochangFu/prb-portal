@@ -212,7 +212,7 @@ describe('runApplicationPdf with the legacy template', () => {
     expect(row).toMatchObject({
       kind: 'application_pdf',
       template_code: 'application_pdf_legacy',
-      template_version: 4,
+      template_version: 8,
       language: 'en',
     });
     expect(row.object_key).toMatch(/^documents\/drive_a\/[a-z2-7]{26}$/);
@@ -244,7 +244,7 @@ describe('runApplicationPdf with the legacy template', () => {
     expect(event?.new_value).toEqual({
       applicationId,
       templateCode: 'application_pdf_legacy',
-      templateVersion: 4,
+      templateVersion: 8,
       language: 'en',
       sizeBytes: row.size_bytes,
     });
@@ -258,7 +258,7 @@ describe('runApplicationPdf with the legacy template', () => {
     }
   });
 
-  it('TC-R1-94-10 the job makes version 4 for an EWS candidate: Category : EWS and no EWS line', async () => {
+  it('TC-R1-94-10 the job makes version 8 (R1-151) for an EWS candidate: Category : EWS and no EWS line', async () => {
     const w = world();
     const ews: LegacyCandidate = {
       ...F1,
@@ -272,7 +272,7 @@ describe('runApplicationPdf with the legacy template', () => {
     const [row] = await w.documents(applicationId);
     expect(row).toMatchObject({
       template_code: 'application_pdf_legacy',
-      template_version: 4,
+      template_version: 8,
       language: 'en',
     });
     expect(renderer.calls).toHaveLength(1);

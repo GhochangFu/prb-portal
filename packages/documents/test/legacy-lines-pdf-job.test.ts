@@ -9,6 +9,7 @@ import { DocumentJobError, isPermanentDocumentError } from '../src/jobs/errors.j
 import { runApplicationPdf, type PdfJobDeps } from '../src/jobs/pdf-job.js';
 import type { DocumentJobData } from '../src/jobs/queue.js';
 import { runDocumentsSweep } from '../src/jobs/sweep-job.js';
+import { LIBRARY } from '../src/library/index.js';
 import { escapeHtml } from '../src/template/render.js';
 import {
   E1,
@@ -226,11 +227,13 @@ function editWindowEdit(config: Record<string, unknown>): void {
 }
 
 describe('runApplicationPdf with the lines of the drive file', () => {
-  it('TC-R1-88-34 a drive with no pdf block gets the legacy model (version 4 since R1-94); the PDF is not made again', async () => {
+  it('TC-R1-88-34 a drive with no pdf block gets the legacy model (the output of version 4 does not change); the PDF is not made again', async () => {
     const w = world();
     const { applicationId } = await seedLegacy(w, F1);
     const objects = await w.documentObjectCount();
-    const { deps, renderer, store } = setup(w, { checksumKey: K1 });
+    // R1-151: the library of main. Version 8 has its own test (fee-block-job.test.ts).
+    const library = LIBRARY.filter((template) => template.version < 8);
+    const { deps, renderer, store } = setup(w, { checksumKey: K1, library });
     await expect(
       runApplicationPdf(deps, job(applicationId), run('pdf-drive_a-34')),
     ).resolves.toEqual({ status: 'made' });
@@ -274,7 +277,7 @@ describe('runApplicationPdf with the lines of the drive file', () => {
     if (row === undefined) throw new Error('no row');
     expect(row).toMatchObject({
       template_code: 'application_pdf_legacy',
-      template_version: 7,
+      template_version: 9,
       language: 'en',
     });
     expect(row.object_key).toMatch(/^documents\/drive_a\/[a-z2-7]{26}$/);
@@ -298,7 +301,7 @@ describe('runApplicationPdf with the lines of the drive file', () => {
     expect(event?.new_value).toEqual({
       applicationId,
       templateCode: 'application_pdf_legacy',
-      templateVersion: 7,
+      templateVersion: 9,
       language: 'en',
       sizeBytes: row.size_bytes,
     });
@@ -409,7 +412,7 @@ describe('runApplicationPdf with the lines of the drive file', () => {
     expect(failed[0]?.fields).toMatchObject({
       applicationId,
       templateCode: 'application_pdf_legacy',
-      templateVersion: 7,
+      templateVersion: 9,
       errorCode: 'legacy_layout_overflow',
     });
     for (const key of Object.keys(failed[0]?.fields ?? {})) {
@@ -503,7 +506,7 @@ describe('runApplicationPdf with the lines of the drive file', () => {
       runApplicationPdf(deps, { driveCode: DRIVE, applicationId, editNo: 1 }, run()),
     ).resolves.toEqual({ status: 'made' });
     const rows = await w.documents(applicationId);
-    expect(rows.map((row) => row.template_version)).toEqual([7, 7]);
+    expect(rows.map((row) => row.template_version)).toEqual([9, 9]);
     expect(await w.objectAt(rows[0]?.object_key ?? '')).toBeDefined();
     const html = renderer.calls[1] ?? '';
     expect(html).toContain('Driving Licence : <b>No</b>');

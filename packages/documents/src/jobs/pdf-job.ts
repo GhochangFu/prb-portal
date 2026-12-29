@@ -230,7 +230,8 @@ function viewOf(
       applicationNo: row.applicationNo,
       submittedAt,
       place: row.place ?? '',
-      // The template shows no payment state (R1-69 added it to the view).
+      // The template shows no payment state (R1-69 added it to the view); `not_required` prints no
+      // fee line (R1-151).
       paymentState: isPaymentState(row.paymentState) ? row.paymentState : 'pending',
     },
   });

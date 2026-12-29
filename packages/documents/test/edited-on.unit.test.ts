@@ -9,7 +9,7 @@ import { legacyDocumentModelOf } from '../src/legacy/model.js';
 import {
   LEGACY_APPLICATION_PDF,
   LEGACY_APPLICATION_PDF_V2,
-  LEGACY_APPLICATION_PDF_V4,
+  LEGACY_APPLICATION_PDF_V8,
 } from '../src/library/application-pdf-legacy.js';
 import {
   STANDARD_APPLICATION_PDF,
@@ -72,9 +72,10 @@ function count(text: string, part: string): number {
 describe('R1-22 Q13 (b): the line "Edited on" in version 2 of the application PDF templates', () => {
   it('TC-R1-22-92 (a) the library has version 2 of each code; findTemplate gives version 2; version 1 stays', () => {
     // R1-88: version 3 of application_pdf_legacy (the lines of the drive file).
-    // R1-94: version 4 of application_pdf_legacy (version 2 without the EWS line) is found first.
+    // R1-94: version 4 of application_pdf_legacy (version 2 without the EWS line).
     // R1-141: version 6 (the lines, without the row of the profile community).
-    expect(LIBRARY).toHaveLength(9);
+    // R1-151: versions 8 and 9 (the fee lines only with a fee); version 8 is found first.
+    expect(LIBRARY).toHaveLength(11);
     expect(LIBRARY).toContain(STANDARD_APPLICATION_PDF);
     expect(LIBRARY).toContain(LEGACY_APPLICATION_PDF);
     expect(STANDARD_APPLICATION_PDF.version).toBe(1);
@@ -83,7 +84,7 @@ describe('R1-22 Q13 (b): the line "Edited on" in version 2 of the application PD
       STANDARD_APPLICATION_PDF_V2,
     );
     expect(findTemplate('application_pdf', 'application_pdf_legacy')).toBe(
-      LEGACY_APPLICATION_PDF_V4,
+      LEGACY_APPLICATION_PDF_V8,
     );
     expect(STANDARD_APPLICATION_PDF_V2).toMatchObject({
       code: 'application_pdf_standard',

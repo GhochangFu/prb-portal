@@ -356,10 +356,6 @@ describe('the legacy model with the lines of the drive file', () => {
       ...L_E1.map(lineHtml),
       'Able to Speak, Read &amp; Write :',
       'Religion :',
-      'Application Fees :',
-      'Bank Charge :',
-      'Processing Charge :',
-      'Total Fees paid :',
       'Declaration :',
       'Place :',
       'Date :',
@@ -378,6 +374,11 @@ describe('the legacy model with the lines of the drive file', () => {
       'Have you ever been subjected to a criminal investigation',
       'Higher Secondary (10+2)',
       'Graduation',
+      // R1-151: E1 has no fee.
+      'Application Fees',
+      'Bank Charge',
+      'Processing Charge',
+      'Total Fees paid',
     ]) {
       expect(count(body, absent), absent).toBe(0);
     }

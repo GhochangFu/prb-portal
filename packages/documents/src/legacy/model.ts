@@ -112,6 +112,8 @@ export interface LegacyApplicationDocumentModel {
   fee_bank: string;
   fee_processing: string;
   fee_total: string;
+  /** R1-151: the 4 fee lines, 1 item; absent for the payment state `not_required`. */
+  fee_block?: { application: string; bank: string; processing: string; total: string }[];
   submitted_at: string;
   fit_page_1: LegacyFit;
   fit_page_2: LegacyFit;
@@ -429,11 +431,15 @@ function addressesOf(view: DraftView): LegacyAddressItem[] {
   ];
 }
 
+/**
+ * The fees. `fee_application` to `fee_total` stay for versions 1 to 7 of the template; versions 8
+ * and 9 use `fee_block` (R1-151), which is absent when no fee applies.
+ */
 function feesOf(
   view: DraftView,
 ): Pick<
   LegacyApplicationDocumentModel,
-  'fee_application' | 'fee_bank' | 'fee_processing' | 'fee_total'
+  'fee_application' | 'fee_bank' | 'fee_processing' | 'fee_total' | 'fee_block'
 > {
   if (view.paymentState === 'not_required') {
     return {
@@ -444,7 +450,13 @@ function feesOf(
     };
   }
   const fee = view.fee === null ? '' : `Rs. ${(view.fee.onlinePaise / 100).toFixed(2)}`;
-  return { fee_application: fee, fee_bank: '', fee_processing: '', fee_total: fee };
+  return {
+    fee_application: fee,
+    fee_bank: '',
+    fee_processing: '',
+    fee_total: fee,
+    fee_block: [{ application: fee, bank: '', processing: '', total: fee }],
+  };
 }
 
 function fitOf(load: number, limits: { f0: number; f1: number }): LegacyFit {

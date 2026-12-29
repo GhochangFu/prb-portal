@@ -6,10 +6,12 @@ import {
   LEGACY_APPLICATION_PDF,
   LEGACY_APPLICATION_PDF_V2,
   LEGACY_APPLICATION_PDF_V4,
+  LEGACY_APPLICATION_PDF_V8,
   LEGACY_LINES_APPLICATION_PDF,
   LEGACY_LINES_APPLICATION_PDF_V5,
   LEGACY_LINES_APPLICATION_PDF_V6,
   LEGACY_LINES_APPLICATION_PDF_V7,
+  LEGACY_LINES_APPLICATION_PDF_V9,
 } from './application-pdf-legacy.js';
 import {
   STANDARD_APPLICATION_PDF,
@@ -62,6 +64,9 @@ export const LIBRARY: readonly DocumentTemplate[] = Object.freeze([
   LEGACY_LINES_APPLICATION_PDF_V6,
   // R1-142: the community of the drive beside the category.
   LEGACY_LINES_APPLICATION_PDF_V7,
+  // R1-151: versions 4 and 7 with the fee lines only for an application that has a fee.
+  LEGACY_APPLICATION_PDF_V8,
+  LEGACY_LINES_APPLICATION_PDF_V9,
 ]);
 
 validateLibrary(LIBRARY);
