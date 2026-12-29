@@ -141,20 +141,20 @@ describe('a text with "pay" only for a known fee above 0', () => {
   it('TC-R1-151-18 (guard) the dates of the dashboard', () => {
     const view = viewAt(C3, D4_FACTS);
     if (view.status !== 'ok') throw new Error('no view');
-    const textWith = (paymentState: ApplicationListItem['paymentState'] | 'none'): string => {
+    const textWith = (paymentState?: ApplicationListItem['paymentState']): string => {
       cleanup();
       const item: ApplicationListItem = {
         driveCode: CODE,
         names: driveItem(CODE).names,
         applicationNo: 'TN24000001',
         state: 'submitted',
-        paymentState: paymentState === 'none' ? null : paymentState,
+        paymentState: paymentState ?? null,
         changedAt: '2024-03-09T05:50:00.000Z',
         nextAction: { kind: 'pay', inactive: true },
       };
       const data: DashboardData = {
         profile: { status: 'failed' },
-        applications: { status: 'ok', value: paymentState === 'none' ? [] : [item] },
+        applications: { status: 'ok', value: paymentState === undefined ? [] : [item] },
         drives: { status: 'ok', value: [driveItem(CODE, { fee: null })] },
         clock: { status: 'ok', value: { nowMs: view.nowMs, drives: view.drives } },
         draft: null,
@@ -162,8 +162,8 @@ describe('a text with "pay" only for a known fee above 0', () => {
       return textOf(render(createElement(Dates, { lang: 'en', data })).container);
     };
     const name = driveItem(CODE).names.en;
-    expect(textWith('none')).toContain(`Last date to apply: ${name}`);
-    expect(textWith('none')).not.toMatch(/\bpay\b/);
+    expect(textWith()).toContain(`Last date to apply: ${name}`);
+    expect(textWith()).not.toMatch(/\bpay\b/);
     expect(textWith('not_required')).not.toMatch(/\bpay\b/);
     expect(textWith('pending')).toContain(`Last date to pay the fee: ${name}`);
   });

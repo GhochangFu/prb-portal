@@ -30,11 +30,11 @@ tests and the fee code stay in the repository.
 
 ## Tasks
 
-- [ ] **Task 1:** the OTP field (`packages/ui`). TC 01 to 10.
-- [ ] **Task 2:** the last date and the fee texts. TC 14 to 18, 36 to 38.
-- [ ] **Task 3:** the setting, the header, the proxy and the return paths. TC 20 to 30.
-- [ ] **Task 4:** the PDF templates. TC 39 to 44.
-- [ ] **Task 5:** the browser tests. TC 11 to 13, 19, 31 to 35, 45, 46.
+- [x] **Task 1:** the OTP field (`packages/ui`). TC 01 to 10.
+- [x] **Task 2:** the last date and the fee texts. TC 14 to 18, 36 to 38.
+- [x] **Task 3:** the setting, the header, the proxy and the return paths. TC 20 to 30.
+- [x] **Task 4:** the PDF templates. TC 39 to 44.
+- [x] **Task 5:** the browser tests. TC 11 to 13, 19, 31 to 35, 45, 46.
 - [ ] **Task 6:** README, `.env.example`, test server, go-live list, item gate, pull request.
 
 Each task has its `test(red)` commit first.

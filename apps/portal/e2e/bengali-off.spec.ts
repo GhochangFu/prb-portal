@@ -30,7 +30,7 @@ interface Answer {
 }
 
 /** The answer of 1 raw path, with the Host header of the public site. */
-function raw(path: string, method = 'GET'): Promise<Answer> {
+function answerTo(path: string, method = 'GET'): Promise<Answer> {
   return new Promise((resolve, reject) => {
     const req = httpRequest(
       {
@@ -87,7 +87,7 @@ test('TC-R1-151-34 the redirect is temporary and stays on the portal', async () 
     ['/bn/no-such-page', '/no-such-page'],
   ] as const) {
     for (const method of ['GET', 'HEAD']) {
-      const answer = await raw(path, method);
+      const answer = await answerTo(path, method);
       expect(answer.status, `${method} ${path}`).toBe(307);
       expect(answer.location, `${method} ${path}`).toBe(location);
       expect(answer.headers, `${method} ${path}`).not.toMatch(/127\.0\.0\.1|localhost|3114/);
@@ -98,7 +98,7 @@ test('TC-R1-151-34 the redirect is temporary and stays on the portal', async () 
   for (const start of ['/bn//evil.example', '/bn/\\evil.example', '//bn/help', '/bn/help/']) {
     let path = start;
     for (let step = 0; step < 5; step += 1) {
-      const answer = await raw(path);
+      const answer = await answerTo(path);
       if (answer.location === undefined) break;
       const target = new URL(answer.location, 'https://portal.example');
       expect(target.origin, `${start} step ${String(step + 1)}`).toBe('https://portal.example');
