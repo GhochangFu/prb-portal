@@ -121,7 +121,7 @@ export interface Drive {
 // The row of a draft that the view needs.
 export type ViewRow = Pick<
   DraftRow,
-  'version' | 'fieldValues' | 'savedSections' | 'updatedAt' | 'declarations'
+  'version' | 'fieldValues' | 'savedSections' | 'createdAt' | 'updatedAt' | 'declarations'
 >;
 
 /** The names of the applicant for the preview (R1-16 P14), and the profile of the view (R1-61
@@ -131,6 +131,8 @@ export interface Applicant {
   fatherName: string | null;
   motherName: string | null;
   profile: DraftProfile;
+  /** R1-147: the last write of the current profile. None for a submitted application. */
+  profileChangedAt?: Date | undefined;
 }
 
 // R1-61 P12: the profile snapshot without profileVersion is a DraftProfile (the typed copy in
@@ -173,13 +175,14 @@ function objectOf(value: unknown): Record<string, unknown> {
 }
 
 // The names of the personal section and the profile of 1 profile snapshot.
-function applicantOf(snapshot: ProfileSnapshot): Applicant {
+function applicantOf(snapshot: ProfileSnapshot, profileChangedAt?: Date): Applicant {
   const { personal } = snapshot;
   return {
     name: personal.name,
     fatherName: personal.fatherName,
     motherName: personal.motherName,
     profile: draftProfileOf(snapshot),
+    profileChangedAt,
   };
 }
 
@@ -357,8 +360,8 @@ export class ApplicationDraftService {
       }
       const db = await this.driveDb(driveCode);
       const { account } = await sessionAccountOf(this.runtime, req);
-      const { input, snapshot } = await profileOf(this.runtime.db, account);
-      const applicant = applicantOf(snapshot);
+      const { input, snapshot, changedAt } = await profileOf(this.runtime.db, account);
+      const applicant = applicantOf(snapshot, changedAt);
       const existing = await readDraft(db, account.id);
       if (existing?.submittedAt != null) {
         // R1-16: the view of the submitted application.
@@ -421,6 +424,7 @@ export class ApplicationDraftService {
         version: 1,
         fieldValues: values,
         savedSections: [],
+        createdAt: now,
         updatedAt: now,
         declarations: {},
       };
@@ -479,12 +483,12 @@ export class ApplicationDraftService {
     // The draft keeps the version it started with (design §8.4): a new version changes the draft
     // only through the corrigendum re-check, after the approval of a PRB admin.
     const drive = await this.versionDrive(req, current, row.configVersion);
-    const { input, snapshot } = await profileOf(this.runtime.db, account);
+    const { input, snapshot, changedAt } = await profileOf(this.runtime.db, account);
     const facts = profileFactsOf(input);
     const profile = profileFormValues(facts, drive.rules);
     const now = this.runtime.now();
     const window = windowOf(drive.facts, now);
-    const applicant = applicantOf(snapshot);
+    const applicant = applicantOf(snapshot, changedAt);
     return { account, db, drive, row, window, facts, profile, applicant, now, state: 'draft' };
   }
 
@@ -594,6 +598,7 @@ export class ApplicationDraftService {
         version,
         fieldValues: check.stored,
         savedSections,
+        createdAt: row.createdAt,
         updatedAt: now,
         declarations: row.declarations,
       };
@@ -704,6 +709,7 @@ export class ApplicationDraftService {
         version,
         fieldValues: row.fieldValues,
         savedSections: row.savedSections,
+        createdAt: row.createdAt,
         updatedAt: context.now,
         declarations: { ...change.next },
       };
@@ -746,6 +752,7 @@ export class ApplicationDraftService {
       version: draftVersion,
       fieldValues,
       savedSections: drive.rules.form.sections.map((section) => section.id),
+      createdAt: application.submittedAt,
       updatedAt: application.submittedAt,
       // The copy of the upload declarations in the application row (R1-60 column of the draft).
       declarations: objectOf(application.declarations),
@@ -902,6 +909,9 @@ export class ApplicationDraftService {
       draftProfile: applicant.profile,
       applicantName: account.name,
       now: this.runtime.now(),
+      // R1-147: strictly later, so a draft that starts at the time of the save has no message.
+      profileChanged:
+        applicant.profileChangedAt !== undefined && applicant.profileChangedAt > row.createdAt,
       ...(submitted === undefined ? {} : { submitted }),
       ...(areaNames === undefined ? {} : { areaNames }),
       onTextError: (ruleId) => {

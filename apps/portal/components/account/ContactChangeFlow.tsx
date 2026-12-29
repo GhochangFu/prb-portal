@@ -12,7 +12,10 @@ import {
   type ReactNode,
   type SyntheticEvent,
 } from 'react';
+import { NO_APPLICATIONS, type ProfileApplications } from '../profile/applications';
+import { ChangeNotice } from '../profile/ChangeNotice';
 import { formatMobile } from '../profile/format';
+import { SavedText } from '../profile/SavedText';
 import { changeContact, requestContactOtp, verifyContactOtp } from '../../lib/account-api.client';
 import { maskEmail, maskMobile } from '../../lib/account-format';
 import { ACCOUNT_ROUTES, logInHrefFor } from '../../lib/account-paths';
@@ -127,8 +130,10 @@ export function ContactChangeFlow(props: {
   /** The mobile number (10 digits) or the email ID of the account. */
   current: string;
   maxTries: number;
+  /** R1-147: the candidate's own applications. null: the list did not load. */
+  applications?: ProfileApplications | null;
 }): ReactElement {
-  const { lang, channel, current, maxTries } = props;
+  const { lang, channel, current, maxTries, applications = NO_APPLICATIONS } = props;
   const texts = TEXTS[channel];
   const action = languageHref(contactPath(channel), lang);
   const router = useRouter();
@@ -319,6 +324,7 @@ export function ContactChangeFlow(props: {
               }
             : { type: 'email' as const, autoComplete: 'email', spellCheck: false })}
         />
+        <ChangeNotice lang={lang} applications={applications} />
         <Button variant="primary" type="submit" disabled={!hydrated}>
           {at(lang, 'account.action.continue')}
         </Button>
@@ -361,7 +367,9 @@ export function ContactChangeFlow(props: {
   } else {
     body = (
       <>
-        <StatusLine>{at(lang, texts.done)}</StatusLine>
+        <StatusLine>
+          <SavedText lang={lang} text={at(lang, texts.done)} applications={applications} />
+        </StatusLine>
         <p>
           <a href={languageHref(PORTAL_ROUTES.profile, lang)}>{at(lang, 'account.contact.back')}</a>
         </p>

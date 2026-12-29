@@ -208,6 +208,8 @@ const draftView = z.object({
   }),
   documents: z.array(draftDocument),
   applicantName: z.string(),
+  // R1-147: an API of before it does not send the key.
+  profileChanged: z.boolean().exactOptional(),
 });
 
 /** The form, when the rule engine accepts it; else null. */

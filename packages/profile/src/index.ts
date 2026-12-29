@@ -75,6 +75,7 @@ export type {
   ParentNames,
   ProfileRow,
   SectionChange,
+  StoredProfileRow,
 } from './profile/store.js';
 export { sectionDiff } from './profile/changes.js';
 export type { SectionDiff } from './profile/changes.js';

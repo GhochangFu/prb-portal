@@ -11,6 +11,7 @@ class Redirect extends Error {
 }
 
 const cookieValue = vi.hoisted(() => ({ token: undefined as string | undefined }));
+const applications = vi.hoisted(() => vi.fn());
 const server = vi.hoisted(() => ({ loadAccountView: vi.fn(), loadSessionUser: vi.fn() }));
 
 vi.mock('next/headers', () => ({
@@ -29,6 +30,8 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
 }));
 vi.mock('../lib/account-api.server', () => server);
+// R1-147: the list of the applications for the notice of the contact pages.
+vi.mock('../lib/own-applications.server', () => ({ loadProfileApplications: applications }));
 
 const { contactMetadata, contactPage } = await import('../components/account/contact-page.js');
 const { logInMetadata, logInPage, logOutPage } =
@@ -97,6 +100,7 @@ const searchParams = (params: Record<string, string>) => Promise.resolve(params)
 beforeEach(() => {
   cookieValue.token = TOKEN;
   server.loadAccountView.mockResolvedValue(OK);
+  applications.mockResolvedValue(null);
   server.loadSessionUser.mockResolvedValue({
     name: VIEW.name,
     registrationNo: VIEW.registrationNumber,
@@ -132,7 +136,9 @@ describe('the server pages of the account screens', () => {
       channel: 'sms',
       current: '9876500001',
       maxTries: 3,
+      applications: null,
     });
+    expect(applications).toHaveBeenCalledWith(TOKEN, 'en');
     const warning = mobile.find((part) => part.type === SessionWarning);
     expect(propsOf(warning)).toStrictEqual({ lang: 'en', returnTo: '/account/change-mobile' });
 

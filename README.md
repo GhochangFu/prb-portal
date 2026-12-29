@@ -5093,6 +5093,12 @@ ends.
   the public list of the drives fails, the log line is `public_drives_failed`, as for the home page.
 - When the profile page cannot read the contact change request, it shows a notice and the profile. The
   log line is `profile_part_failed` with the part `contact_request` and a code.
+- A form of the profile, the text after a save and the 2 pages that change the mobile number or the
+  email ID say what a change does to the applications of the candidate (R1-147). When the list of the
+  applications does not load, they show a general text and the save works. The log line is
+  `own_applications_failed` with a code, as for the advertisements.
+- The draft view has the key `profileChanged` when the last write of the profile is later than the
+  start of the draft (R1-147). The 2 times come from the clock of the API.
 
 ### The corrigendum re-check
 

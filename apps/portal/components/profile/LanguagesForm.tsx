@@ -5,6 +5,8 @@
 import { ABILITIES, LANGUAGES, checkLanguages, type LanguageItem } from '@prb/profile/rules';
 import { ChoiceGroup, FieldGrid, FieldGridItem, t, type Lang } from '@prb/ui';
 import { useRef, type ReactElement } from 'react';
+import { NO_APPLICATIONS, type ProfileApplications } from './applications';
+import { ChangeNotice } from './ChangeNotice';
 import { textOf } from './formData';
 import { ABILITY_KEYS, LANGUAGE_KEYS } from './messages';
 import { SectionForm } from './SectionForm';
@@ -14,6 +16,8 @@ export interface LanguagesFormProps {
   lang: Lang;
   version: number;
   items: readonly LanguageItem[];
+  /** R1-147: the candidate's own applications for the notice. null: the list did not load. */
+  applications?: ProfileApplications | null;
 }
 
 // The name of the radio group of a language; the first radio has this id.
@@ -21,7 +25,12 @@ function groupOf(language: string): string {
   return `ability-${language}`;
 }
 
-export function LanguagesForm({ lang, version, items }: LanguagesFormProps): ReactElement {
+export function LanguagesForm({
+  lang,
+  version,
+  items,
+  applications = NO_APPLICATIONS,
+}: LanguagesFormProps): ReactElement {
   // The languages of the last body, in the order of its items: an error path items.<n>.<field>
   // goes to the group of the item n.
   const sent = useRef<readonly string[]>([]);
@@ -44,7 +53,12 @@ export function LanguagesForm({ lang, version, items }: LanguagesFormProps): Rea
   });
   const stored = new Map(items.map((item) => [item.language, item.ability]));
   return (
-    <SectionForm lang={lang} title={t(lang, 'shell.language')} save={save}>
+    <SectionForm
+      lang={lang}
+      title={t(lang, 'shell.language')}
+      save={save}
+      changeNotice={<ChangeNotice lang={lang} applications={applications} />}
+    >
       <FieldGrid>
         {LANGUAGES.map((language) => {
           const ability = stored.get(language);

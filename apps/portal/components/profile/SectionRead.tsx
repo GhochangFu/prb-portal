@@ -15,7 +15,7 @@ export interface SectionReadProps {
   rows: readonly { label: string; value: ReactNode }[];
   edit?: EditableSection;
   /** The saved text of this section (?saved=): 1 p.rb-profile-saved[role="status"] in the head. */
-  status?: string | undefined;
+  status?: ReactNode;
   /** The actions under the rows (the contact section: the 2 change links). */
   foot?: ReactNode;
 }

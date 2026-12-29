@@ -11,7 +11,7 @@ import type { DraftDocument, DraftFile, DraftView } from '@prb/application/form'
 import type { DriveListItem } from '@prb/eligibility';
 import type { ProfileView } from '@prb/profile';
 import type { ApplicationListItem } from '@prb/summary/applications-response';
-import { formatNumber, t, type Lang, type MessageKey } from '@prb/ui';
+import { formatDate, formatNumber, t, type Lang, type MessageKey } from '@prb/ui';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { createElement, type ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -471,7 +471,31 @@ function withoutAdded(page: string, lang: Lang, list: readonly string[]): string
   }
   if (page === 'advertisements') withoutCategory(lang, out);
   if (page === 'profile') withoutObcCommunity(lang, out);
+  if (page === 'profile') withoutChangeNotice(lang, out);
+  if (page === 'submitted') withoutDetailsDate(lang, out);
   return out;
+}
+
+/**
+ * R1-147 (owner decision of 2026-12-29, message 1): each form has 1 text on the applications, directly
+ * before its submit button. The candidate of these states has no application.
+ */
+function withoutChangeNotice(lang: Lang, out: string[]): void {
+  const permitted = (['profile.change.new', 'profile.change.aadhaar'] as const).map(
+    (key) => `text ${t(lang, key)}`,
+  );
+  const submit = out.findIndex((entry) => entry.startsWith('button submit '));
+  const at = out.findIndex((entry) => permitted.includes(entry));
+  expect(at, `${lang} the text on the applications`).toBe(submit === -1 ? -1 : submit - 1);
+  if (at !== -1) out.splice(at, 1);
+}
+
+/** R1-147 (message 3): the date of the details is on the page of a submitted application, 1 time. */
+function withoutDetailsDate(lang: Lang, out: string[]): void {
+  const date = formatDate('2024-03-10T06:30:00.000Z', lang);
+  const at = out.indexOf(`text ${t(lang, 'submitted.asOn', { date })}`);
+  expect(at, `${lang} the date of the details`).toBeGreaterThan(0);
+  out.splice(at, 1);
 }
 
 /** R1-142 (owner decision of 2026-12-28): the OBC community is directly after the category OBC. */

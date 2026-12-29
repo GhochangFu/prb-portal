@@ -8,6 +8,7 @@ import type { ReactElement } from 'react';
 import { loadAccountView } from '../../lib/account-api.server';
 import { ACCOUNT_ROUTES, logInHrefFor } from '../../lib/account-paths';
 import { SESSION_COOKIE } from '../../lib/candidate-api.server';
+import { loadProfileApplications } from '../../lib/own-applications.server';
 import { otpMaxTries } from '../../lib/portal-env';
 import { AccountFrame } from './AccountFrame';
 import { ContactChangeFlow } from './ContactChangeFlow';
@@ -33,7 +34,11 @@ export async function contactPage(lang: Lang, channel: Channel): Promise<ReactEl
   const route = channel === 'sms' ? ACCOUNT_ROUTES.changeMobile : ACCOUNT_ROUTES.changeEmail;
   const path = languageHref(route, lang);
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
-  const account = await loadAccountView(token);
+  const [account, applications] = await Promise.all([
+    loadAccountView(token),
+    // R1-147: an application stores the mobile number and the email ID at the submit.
+    loadProfileApplications(token, lang),
+  ]);
   if (account.status !== 'ok') redirect(logInHrefFor(lang, { returnTo: path }));
   const current = channel === 'sms' ? account.value.mobile : account.value.email;
   return (
@@ -44,6 +49,7 @@ export async function contactPage(lang: Lang, channel: Channel): Promise<ReactEl
           channel={channel}
           current={current}
           maxTries={otpMaxTries()}
+          applications={applications}
         />
       </AccountFrame>
       <SessionWarning lang={lang} returnTo={path} />

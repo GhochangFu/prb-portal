@@ -230,6 +230,8 @@ export function buildDraftView(input: {
   areaNames?: AreaNames;
   /** The time of the read: an edit window that is over gives no `editWindow`. */
   now?: Date;
+  /** R1-147: the profile changed after the start of the draft (not used with `submitted`). */
+  profileChanged?: boolean;
 }): DraftView {
   const { facts, rules, draft, profile, birthDate, onTextError, files, applicant, submitted } =
     input;
@@ -291,5 +293,6 @@ export function buildDraftView(input: {
     declarations: storedDeclarationsOf(draft.declarations),
     documents: documentRowsOf(facts, rules, effective),
     applicantName: input.applicantName,
+    ...(submitted === undefined && input.profileChanged === true ? { profileChanged: true } : {}),
   };
 }
