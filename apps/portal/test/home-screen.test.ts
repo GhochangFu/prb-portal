@@ -112,7 +112,8 @@ describe('the home page', () => {
 
   it('TC-R1-97-29 the fee of the panel', () => {
     for (const [facts, en, bn] of [
-      [T_FREE, 'No fee', 'ফি নেই'],
+      // R1-151 (owner answer of 2026-12-30): a fee of 0 has no tile.
+      [T_FREE, undefined, undefined],
       [T_ONE, '₹170', '₹১৭০'],
       [publicFacts('kp_cons_2024'), '₹20 to ₹170, by category', '₹২০ থেকে ₹১৭০, শ্রেণি অনুযায়ী'],
     ] as const) {
@@ -120,7 +121,7 @@ describe('the home page', () => {
       for (const lang of LANGS) {
         const root = show(lang, viewAt(C3, [facts]));
         expect(tile(one(root, 'article'), t(lang, 'home.open.fee'))).toBe(shown[lang]);
-        expect(root.textContent).not.toContain(t(lang, 'drives.noFee'));
+        expect(root.textContent).not.toContain(t(lang, 'home.fee.none'));
       }
     }
     // No row with the online channel: the fee is not known, so the panel does not say "No fee".

@@ -40,8 +40,8 @@ const { DriveCard } = await import('../components/drives/DriveCard.js');
 
 const loadFileLink = vi.mocked(client.loadFileLink);
 const CODE = 'wbp_cons_2024';
-const COMPLETE_EN = 'Your application is complete. No fee is required for this application.';
-const COMPLETE_BN = 'আপনার আবেদন সম্পূর্ণ হয়েছে। এই আবেদনের জন্য কোনো ফি লাগবে না।';
+const COMPLETE_EN = 'Your application is complete.';
+const COMPLETE_BN = 'আপনার আবেদন সম্পূর্ণ হয়েছে।';
 
 function shown(changes: Partial<DraftView> = {}): DraftView {
   const view = draftView(CODE);

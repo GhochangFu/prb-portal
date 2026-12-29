@@ -219,14 +219,26 @@ describe('no fee text for a fee of 0', () => {
     }
   });
 
-  it('TC-R1-151-38 (guard) the texts of a zero fee stay in the 2 language files', () => {
-    const keys = ['frame.noFee', 'drives.noFee', 'home.fee.none', 'submitted.complete'] as const;
-    expect(keys.map((key) => t('en', key))).toEqual([
-      'No fee',
-      'No fee for your category',
-      'No fee',
-      'Your application is complete. No fee is required for this application.',
-    ]);
-    for (const key of keys) expect(t('bn', key), key).toContain('ফি');
+  it('TC-R1-151-38 no other page names a fee when each fee of the drive is 0', () => {
+    const ad = (paise: readonly (number | null)[]): string => {
+      cleanup();
+      const known = paise.filter((value) => value !== null);
+      const facts = testAd({
+        fees: paise.map((value) => ({ who: null, paise: value })),
+        fee:
+          known.length === 0
+            ? null
+            : { minPaise: Math.min(...known), maxPaise: Math.max(...known) },
+      });
+      const props = { lang: 'en' as const, advertisement: adAt(facts, C2), signedIn: false };
+      const page = render(createElement(AdvertScreen, { ...props, now: new Date(C2) }));
+      return textOf(page.container);
+    };
+    for (const paise of [[], [0], [0, 0]]) expect(ad(paise)).not.toMatch(/\bfee\b|₹/i);
+    // A drive with a fee for some candidates keeps each line of its table.
+    expect(ad([0, 17_000])).toMatch(/No fee.*₹170/);
+    expect(ad([null])).toContain('Not paid online');
+    expect(t('en', 'submitted.complete')).toBe('Your application is complete.');
+    expect(t('bn', 'submitted.complete')).not.toContain('ফি');
   });
 });
