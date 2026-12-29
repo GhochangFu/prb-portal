@@ -16,7 +16,6 @@ const STEPS = ['personal', 'service', 'education', 'uploads', 'preview', 'submit
 /** Each page of package C, and the path of its returnTo. */
 const PAGES: readonly (readonly [string, string])[] = [
   ...[...PROFILE, '?edit=aadhaar'].map((query) => [`/profile${query}`, '/profile'] as const),
-  ['/drives', '/drives'],
   [W, W],
   ...STEPS.map((step) => [`${W}?section=${step}`, W] as const),
   ['/applications', '/applications'],

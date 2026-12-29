@@ -104,7 +104,7 @@ test('TC-R1-97-42 the date of a notice is on the text line of its link', async (
       await page.setViewportSize({ width, height: 800 });
       await page.goto(path);
       const gaps = await baselineGaps(page);
-      expect(gaps).toHaveLength(4);
+      expect(gaps).toHaveLength(2);
       for (const gap of gaps) expect.soft(gap, `${path} ${String(width)}`).toBeLessThan(0.6);
     }
   }

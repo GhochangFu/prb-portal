@@ -1,5 +1,5 @@
 // The notices of the home page (R1-97 D-4). They come only from the public facts and the clock: no
-// person writes them.
+// person writes them. R1-132 (owner decision of 2026-12-29): each drive has only its newest notice.
 import { LAST_SECOND_MS } from '../window.js';
 import { publicDrivesAt } from './drive.js';
 import type { NoticeType, PublicDrive, PublicNotice } from './types.js';
@@ -9,8 +9,8 @@ export const NEAR_DAYS = 7;
 
 const NEAR_MS = NEAR_DAYS * 86_400_000;
 
-/** The order of 2 notices with the same date and the same drive. */
-const TYPE_ORDER: Record<NoticeType, number> = { open: 0, near: 1, edit: 2, version: 3 };
+/** Of 2 notices of a drive with the same date, the lower number is the newest one. */
+const TYPE_ORDER: Record<NoticeType, number> = { version: 0, edit: 1, near: 2, open: 3 };
 
 function noticesOfDrive(drive: PublicDrive): PublicNotice[] {
   const notice = (type: NoticeType, atMs: number): PublicNotice => ({
@@ -46,7 +46,7 @@ function compareNotices(left: PublicNotice, right: PublicNotice): number {
 }
 
 /**
- * The notices, newest first; then by drive code, then by type. The state of each drive is made
+ * The newest notice of each drive, newest first; then by drive code. The state of each drive is made
  * again from `now`. A notice with a date after `now` is not made: thus "near" starts 7 days before
  * the end.
  */
@@ -54,5 +54,9 @@ export function noticesOf(drives: readonly PublicDrive[], now: Date): PublicNoti
   return publicDrivesAt(drives, now)
     .flatMap(noticesOfDrive)
     .filter((notice) => notice.atMs <= now.getTime())
-    .sort(compareNotices);
+    .sort(compareNotices)
+    .filter(
+      ({ driveCode }, index, all) =>
+        all.findIndex((notice) => notice.driveCode === driveCode) === index,
+    );
 }

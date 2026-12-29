@@ -1,18 +1,19 @@
 // The search in the notices of the home page (R1-97 Task A9), and the page with no JavaScript.
 import { ORIGIN } from '../world';
-import { C2, expect, NAMES, panels, test } from './home-world';
+import { C2, expect, panels, test } from './home-world';
+import { publishCopies, T_COPIES } from './drive-copies';
 
-const SI = [
-  `The last date is near: ${NAMES.wbp_si_2024}. Apply by 7 April 2024, 11:59 pm.`,
-  `Applications are open: ${NAMES.wbp_si_2024}`,
-];
+// R1-132: 1 notice for each drive. The search starts at 4 notices, so the test has 4 drives of 2020.
+const ALPHA = ['Applications are open: Alpha drive 1', 'Applications are open: Alpha drive 2'];
 
 test('TC-R1-97-33 search, no match, clear', async ({ page, drives }) => {
-  // A replaced version of wbp_cons_2024 exists. Its new version is live at the real time, which is
-  // after the clock: it gives no notice.
-  await drives.publishV2('wbp_cons_2024');
-  await drives.seedD4();
-  await drives.setClock(C2);
+  await publishCopies([
+    { code: 't_notice_1', names: { en: 'Alpha drive 1', bn: 'পরীক্ষামূলক নিয়োগ ক ১' } },
+    { code: 't_notice_2', names: { en: 'Alpha drive 2', bn: 'পরীক্ষামূলক নিয়োগ ক ২' } },
+    { code: 't_notice_3', names: { en: 'Beta drive 1', bn: 'পরীক্ষামূলক নিয়োগ খ ১' } },
+    { code: 't_notice_4', names: { en: 'Beta drive 2', bn: 'পরীক্ষামূলক নিয়োগ খ ২' } },
+  ]);
+  await drives.setClock(T_COPIES);
   await page.goto('/');
   const notices = page.locator('.rb-home-notice:visible');
   const box = page.getByLabel('Search in the notices');
@@ -23,8 +24,8 @@ test('TC-R1-97-33 search, no match, clear', async ({ page, drives }) => {
   const requests: string[] = [];
   page.on('request', (request) => requests.push(request.url()));
 
-  await box.pressSequentially(' wbp si');
-  await expect(notices.getByRole('link')).toHaveText(SI);
+  await box.pressSequentially(' alpha');
+  await expect(notices.getByRole('link')).toHaveText(ALPHA);
   await expect(status).toHaveText('2 notices');
 
   await box.fill('zzz');
@@ -75,7 +76,7 @@ test('TC-R1-97-36 no JavaScript', async ({ browser, drives }) => {
     await expect(page.locator('ol.rb-home-steps > li:visible')).toHaveCount(4);
     await expect(page.locator('.rb-home-ready li:visible')).toHaveCount(2);
     const links = page.locator('.rb-home-notice:visible a');
-    await expect(links).toHaveCount(4);
+    await expect(links).toHaveCount(2);
     for (const link of await links.all())
       await expect(link).toHaveAttribute('href', new RegExp(`^${base}/drives/wbp_(si|cons)_2024$`));
     await expect(page.locator('.rb-home-search:visible')).toHaveCount(0);

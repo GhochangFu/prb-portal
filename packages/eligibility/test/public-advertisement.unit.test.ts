@@ -1,6 +1,6 @@
 // The public facts of 1 advertisement (R1-103): the age limits, the fee rows, the rules, the
 // documents, the posts, the state at a time and the check of the answer.
-import type { Condition, LocalText, RuleConfig } from '@prb/rules';
+import type { AgeBand, Condition, LocalText, RuleConfig } from '@prb/rules';
 import { describe, expect, it } from 'vitest';
 import {
   GENERIC_GROUP_TEXT,
@@ -210,6 +210,87 @@ describe('the public facts of an advertisement', () => {
     const drive = repoDrive('kp_si_2023');
     const rules = { ...drive.rules, form: { ...drive.rules.form, fields: [] } };
     expect(publicAdvertisementOf(drive.facts, rules, null).advertisement.choices).toEqual([]);
+  });
+
+  it('TC-R1-145-01 an option that a rule refuses for each candidate does not show', () => {
+    const genders = (rules: object[]): (string | undefined)[] | undefined =>
+      ad(
+        withRules((config) => {
+          config.eligibility = { rules };
+        }),
+      ).choices[0]?.options.map((option) => option.en);
+    const male = { op: 'eq', field: 'gender', value: 'M' };
+    expect(genders([{ id: 'male_only', kind: 'condition', check: male }])).toEqual(['Male']);
+    // A rule for some candidates only hides nothing.
+    const all = ['Male', 'Female', 'Transgender'];
+    expect(genders([{ id: 'some', kind: 'condition', when: SC_ST, check: male }])).toEqual(all);
+  });
+
+  it('TC-R1-145-02 no categories in brackets when a rule has the exact condition', () => {
+    const optionsWith = (allowedFor: string[]): (string | undefined)[] | undefined =>
+      ad(
+        efr((config) => {
+          const field = fieldOf(config, 'efr_community') as {
+            required: boolean;
+            options: { code: string; allowedFor?: string[] }[];
+          };
+          field.required = true;
+          for (const option of field.options) {
+            if (option.code === 'rabha') option.allowedFor = allowedFor;
+          }
+        }),
+        AREAS,
+      ).choices[2]?.options.map((option) => option.en);
+    // The rule community_st of the drive asks for ST: "(General, ST)" says something different.
+    expect(optionsWith(['T', 'G'])?.slice(0, 2)).toEqual(['Gorkha', 'Rabha']);
+    expect(optionsWith(['T'])?.slice(0, 2)).toEqual(['Gorkha', 'Rabha (ST)']);
+  });
+
+  it('TC-R1-146-01 1 short row for the years of service, with an example', () => {
+    const drive = repoDrive('wbp_cons_2024');
+    const years = {
+      id: 'service_years',
+      section: 'personal',
+      type: 'number',
+      label: { en: 'Completed service: years', bn: 'সম্পূর্ণ পরিষেবা: বছর' },
+      required: false,
+      min: 0,
+      max: 40,
+      decimals: 0,
+    } as const;
+    const band = (n: number, maxYears: number, op: 'eq' | 'gte' = 'eq'): AgeBand => ({
+      id: `s_${String(n)}`,
+      when: { op: 'all', of: [SC_ST, { op, field: 'service_years', value: n }] },
+      minYears: 18,
+      maxYears,
+    });
+    const agesOf = (bands: AgeBand[]): PublicAdvertisementFacts['ages'] =>
+      publicAdvertisementOf(
+        drive.facts,
+        {
+          ...drive.rules,
+          form: { ...drive.rules.form, fields: [...drive.rules.form.fields, years] },
+          age: { birthDateField: 'birth_date', referenceDate: '2027-01-01', bands },
+        },
+        null,
+      ).advertisement.ages;
+    const normal: AgeBand = { id: 'n', minYears: 18, maxYears: 40 };
+    const run = [band(0, 40), band(1, 41), band(2, 42), band(3, 43), band(4, 44)];
+    const short = agesOf([...run, band(5, 45, 'gte'), normal]);
+    expect(short).toHaveLength(2);
+    expect(short[0]).toMatchObject({ minYears: 18, maxYears: 45 });
+    expect(short[0]?.who?.en).toBe('Category is SC or ST');
+    expect(short[0]?.note).toEqual({
+      en: 'The highest age is 40 years, plus 1 year for each completed year of service, but not more than 45 years. Example: with 3 years of service, up to 43 years.',
+      bn: 'সর্বোচ্চ বয়স ৪০ বছর, তার সঙ্গে সম্পূর্ণ পরিষেবার প্রতি বছরের জন্য ১ বছর, তবে ৪৫ বছরের বেশি নয়। উদাহরণ: ৩ বছরের পরিষেবা থাকলে সর্বোচ্চ ৪৩ বছর।',
+    });
+    expect(short[1]).not.toHaveProperty('note');
+    // A run that is not exactly this rule keeps each of its rows.
+    expect(agesOf([...run, normal])).toHaveLength(6);
+    expect(agesOf([...run, band(5, 50, 'gte'), normal])).toHaveLength(7);
+    expect(agesOf([...run.slice(1), band(5, 45, 'gte'), normal])).toHaveLength(6);
+    const other = [band(0, 40), band(1, 43), band(2, 44, 'gte'), normal];
+    expect(agesOf(other)).toHaveLength(4);
   });
 
   it('TC-R1-103-05 the documents', () => {

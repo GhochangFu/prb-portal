@@ -10,14 +10,16 @@ import { feeText, keepTogether, timeLeftText } from './texts';
 export function AdvertisementNo({
   lang,
   drive,
+  className = 'rb-home-adv',
 }: {
   lang: Lang;
   drive: Pick<PublicDrive, 'advertisementNo'>;
+  className?: string;
 }): ReactElement {
   // The number is in the mono font, so the text of the line is split at its placeholder.
   const [before = '', after = ''] = t(lang, 'drives.advertisementNo').split('{number}');
   return (
-    <p className="rb-home-adv">
+    <p className={className}>
       {before}
       <span className="rb-id" lang="en">
         {drive.advertisementNo}

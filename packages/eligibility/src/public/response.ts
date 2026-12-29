@@ -52,6 +52,7 @@ const publicAdvertisement = driveFacts.extend({
       maxYears: count,
       minServiceYears: count.nullable(),
       minAgeAfterService: count.nullable(),
+      note: localText.optional(),
     }),
   ),
   fees: z.array(z.object({ who: localText.nullable(), paise: count.nullable() })),

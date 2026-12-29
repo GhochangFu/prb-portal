@@ -22,9 +22,9 @@ vi.mock('next/navigation', () => ({
   },
 }));
 
-const { DrivesScreen, drivesPage } = await import('../components/drives/DrivesScreen.js');
+const { DrivesScreen } = await import('../components/drives/DrivesScreen.js');
 const { rowsOf } = await import('../components/drives/rows.js');
-const { drivesLogInHref, startHref } = await import('../lib/drive-paths.js');
+const { startHref } = await import('../lib/drive-paths.js');
 
 const AGE: DriveRuleItem = {
   ruleId: 'age',
@@ -275,16 +275,8 @@ describe('the rows and the paths of the drive list', () => {
     expect(rowsOf([AGE], 'en')[0]?.value).toBe('You are 28 years 6 months 17 days');
   });
 
-  it('R1-13 (support) the log-in path and the start path in each language', () => {
-    expect(drivesLogInHref('en')).toBe('/log-in?returnTo=%2Fdrives');
-    expect(drivesLogInHref('bn')).toBe('/bn/log-in?returnTo=%2Fbn%2Fdrives');
+  it('R1-13 (support) the start path in each language', () => {
     expect(startHref('kp_x', 'en')).toBe('/drives/kp_x/apply');
     expect(startHref('kp_x', 'bn')).toBe('/bn/drives/kp_x/apply');
-  });
-
-  it('R1-13 (support) the page with no session goes to the log-in page', async () => {
-    cookieJar.token = undefined;
-    await expect(drivesPage('en')).rejects.toThrow('redirect /log-in?returnTo=%2Fdrives');
-    await expect(drivesPage('bn')).rejects.toThrow('redirect /bn/log-in?returnTo=%2Fbn%2Fdrives');
   });
 });

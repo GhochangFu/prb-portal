@@ -3,11 +3,13 @@
 // of the drive file does not become public by accident.
 import { documentUploadRule } from '@prb/drives';
 import type { DriveFacts } from '@prb/drives';
+import { conditionFields, evaluateCondition } from '@prb/rules';
 import type { AgeBand, Condition, FieldConfig, LocalText, RuleConfig } from '@prb/rules';
 import { EWS_LABEL, PROFILE_FIELDS, fieldOf, hasOption } from '../mapping.js';
-import { RuleTextError, conditionText, ruleText } from '../texts.js';
+import { RuleTextError, conditionText, ruleText, serviceRunText } from '../texts.js';
 import type { AreaNames, RuleTextCause } from '../texts.js';
 import { windowOf } from '../window.js';
+import { shortBands } from './ages.js';
 import { documentRuleOf, editDatesOf, publicFactsOf } from './drive.js';
 import type {
   PublicAdvertisement,
@@ -66,10 +68,54 @@ function reachableBands(bands: readonly AgeBand[]): AgeBand[] {
   return reachable;
 }
 
-/** The options of a list. An option of a limited list has the values that permit it in brackets. */
-function optionsOf(field: PickList, limit: FieldConfig | undefined): LocalText[] {
-  return field.options.map(({ label, allowedFor }) => {
-    if (allowedFor === undefined || limit?.type !== 'pick_list') return textOf(label);
+/** True when the condition reads only this field and refuses its value (R1-145). */
+function refuses(check: Condition, fieldId: string, code: string): boolean {
+  return (
+    conditionFields(check).every((id) => id === fieldId) &&
+    evaluateCondition(check, new Map([[fieldId, code]])) === false
+  );
+}
+
+/** A rule on this option refuses 1 of the codes of the limit: the rule has the exact condition. */
+function hasExactRule(
+  rules: RuleConfig,
+  field: PickList,
+  limit: PickList,
+  option: string,
+  codes: readonly string[],
+): boolean {
+  return rules.eligibility.rules.some(
+    ({ when, check }) =>
+      conditionFields(when).includes(field.id) &&
+      evaluateCondition(when, new Map([[field.id, option]])) !== false &&
+      codes.some((code) => refuses(check, limit.id, code)),
+  );
+}
+
+/**
+ * The options of a list that a candidate can have: not those that a rule refuses for each candidate
+ * (R1-145). An option of a limited list has the values that permit it in brackets, but not when a
+ * rule has the exact condition: the page shows that rule.
+ */
+function optionsOf(
+  rules: RuleConfig,
+  field: PickList,
+  limit: FieldConfig | undefined,
+): LocalText[] {
+  const shown = field.options.filter(
+    ({ code }) =>
+      !rules.eligibility.rules.some(
+        ({ when, check }) => when === undefined && refuses(check, field.id, code),
+      ),
+  );
+  return shown.map(({ code, label, allowedFor }) => {
+    if (
+      allowedFor === undefined ||
+      limit?.type !== 'pick_list' ||
+      hasExactRule(rules, field, limit, code, allowedFor)
+    ) {
+      return textOf(label);
+    }
     const labels = limit.options.filter((option) => allowedFor.includes(option.code));
     const named = (lang: 'en' | 'bn'): string =>
       `${label[lang]} (${labels.map((option) => option.label[lang]).join(', ')})`;
@@ -83,7 +129,7 @@ function choicesOf(rules: RuleConfig): PublicChoice[] {
   for (const id of [PROFILE_FIELDS.gender, PROFILE_FIELDS.category]) {
     const field = fieldOf(rules, id);
     if (field?.type !== 'pick_list') continue;
-    const options = optionsOf(field, undefined);
+    const options = optionsOf(rules, field, undefined);
     // A drive with the yes/no field ews has no option for it (as categoryLabelOf).
     if (
       id === PROFILE_FIELDS.category &&
@@ -96,7 +142,7 @@ function choicesOf(rules: RuleConfig): PublicChoice[] {
   }
   for (const field of rules.form.fields) {
     if (field.type === 'pick_list' && field.required && field.limitBy !== undefined) {
-      const options = optionsOf(field, fieldOf(rules, field.limitBy));
+      const options = optionsOf(rules, field, fieldOf(rules, field.limitBy));
       choices.push({ label: textOf(field.label), options });
     }
   }
@@ -132,12 +178,13 @@ export function publicAdvertisementOf(
       : (tryText(id, () => conditionText(rules, id, when, areaNames)) ??
         textOf(GENERIC_GROUP_TEXT));
 
-  const ages = reachableBands(rules.age?.bands ?? []).map((band) => ({
+  const ages = shortBands(reachableBands(rules.age?.bands ?? [])).map(({ band, run }) => ({
     who: groupOf(band.id, band.when),
     minYears: band.minYears,
     maxYears: band.maxYears,
     minServiceYears: band.minService?.years ?? null,
     minAgeAfterService: band.minAgeAfterService ?? null,
+    ...(run === undefined ? {} : { note: serviceRunText(run) }),
   }));
   const fees = reachableFees(rules.fee.rows).map((row) => {
     const { online } = row.channels;

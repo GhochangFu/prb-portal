@@ -83,6 +83,8 @@ export interface PublicAgeRow {
   minServiceYears: number | null;
   /** The lowest age after the years of service are taken off. null: no such rule. */
   minAgeAfterService: number | null;
+  /** R1-146: the rule and an example, when the highest age depends on the years of service. */
+  note?: LocalText | undefined;
 }
 
 /** 1 fee row. `paise`: the total to pay online; null: this group cannot pay online. */

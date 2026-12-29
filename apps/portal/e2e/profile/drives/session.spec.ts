@@ -1,8 +1,11 @@
-// The drive list page with no session (R1-13, TC-R1-13-37). Lead decision C2: the log-in page of
-// R1-44 is not on this branch, so the test checks the redirect and its returnTo value, then logs in
-// through POST /candidate/v1/session and opens the returnTo path.
+// The drive list page with no session (R1-132, before it TC-R1-13-37): the menu item
+// "Advertisements" opens the public list with no log-in. It has no value of a candidate.
+import AxeBuilder from '@axe-core/playwright';
+import { V390, allowAxeTime } from '../../helpers';
 import { ORIGIN } from '../world';
 import { P1, T1, expect, test } from './drives-world';
+
+const D4 = ['kp_cons_2024', 'wbp_cons_2024', 'wbp_si_2024'];
 
 test.describe('the drive list page with no session', () => {
   test.beforeEach(async ({ drives }) => {
@@ -10,37 +13,49 @@ test.describe('the drive list page with no session', () => {
     await drives.setClock(T1);
   });
 
-  test('TC-R1-13-37 no session goes to the log-in page', async ({ page, browser, drives }) => {
-    // (b) /bn/drives, in a context of its own with no cookie.
-    const other = await browser.newContext({ baseURL: ORIGIN });
-    const bnPage = await other.newPage();
-    await bnPage.goto('/bn/drives');
-    await expect(bnPage).toHaveURL(`${ORIGIN}/bn/log-in?returnTo=%2Fbn%2Fdrives`);
-    // The redirect answer itself (not followed) carries no drive and no result. The log-in page of
-    // R1-44 is not on this branch, so its content proves nothing here.
-    for (const path of ['/drives', '/bn/drives']) {
-      const answer = await other.request.get(path, { maxRedirects: 0 });
-      expect(answer.status(), path).toBeGreaterThanOrEqual(300);
-      expect(answer.status(), path).toBeLessThan(400);
-      const body = await answer.text();
-      for (const word of ['Constable', 'কনস্টেবল', 'Meets the rule', 'শর্ত পূরণ হয়েছে']) {
-        expect(body, `${path} ${word}`).not.toContain(word);
-      }
-    }
-    await other.close();
-
-    // (a) /drives.
-    await page.goto('/drives');
-    const url = new URL(page.url());
-    expect(url.pathname).toBe('/log-in');
-    expect(url.search).toBe('?returnTo=%2Fdrives');
-
-    // After the log-in, the returnTo path shows the drives.
-    await drives.cand(page, P1);
-    const back = url.searchParams.get('returnTo') ?? '';
-    expect(back).toBe('/drives');
-    await page.goto(back);
+  test('TC-R1-132-06 a visitor goes from the menu to the list and to 1 advertisement', async ({
+    page,
+    drives,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/');
+    await page
+      .getByRole('navigation', { name: 'Main' })
+      .getByRole('link', { name: 'Advertisements', exact: true })
+      .click();
     await expect(page).toHaveURL(`${ORIGIN}/drives`);
-    await expect(page.locator('main article')).toHaveCount(3);
+    await expect(page.locator('h1')).toHaveText('Advertisements');
+    const main = page.locator('main');
+    // Other tests can leave closed drives: only the 3 open drives are fixed.
+    await expect(main.locator('article').filter({ hasText: 'Open now' })).toHaveCount(3);
+    for (const [index, code] of D4.entries()) {
+      await expect(main.locator('article').nth(index).getByRole('link')).toHaveAttribute(
+        'href',
+        `/drives/${code}`,
+      );
+    }
+    await expect(main.locator('article').filter({ hasText: 'Closed' }).first()).toBeVisible();
+    for (const word of ['Meets the rule', 'Start application', 'Reg. no.']) {
+      await expect(page.locator('body')).not.toContainText(word);
+    }
+    allowAxeTime();
+    const axe = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+      .analyze();
+    expect(axe.violations).toStrictEqual([]);
+    await page.setViewportSize(V390);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      390,
+    );
+
+    await main.locator('article').first().getByRole('link').click();
+    await expect(page).toHaveURL(`${ORIGIN}/drives/kp_cons_2024`);
+    await expect(page.getByRole('link', { name: 'Log in to apply' })).toBeVisible();
+
+    // After the log-in, the same address has the list of the candidate.
+    await drives.cand(page, P1);
+    await page.goto('/drives');
+    await expect(main.locator('article')).toHaveCount(3);
+    await expect(page.getByRole('link', { name: /Start application/ })).toHaveCount(3);
   });
 });

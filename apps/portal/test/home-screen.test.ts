@@ -258,7 +258,7 @@ describe('the home page', () => {
     expect(all(root, 'b')).toHaveLength(0);
     expect(one(root, 'article h2').textContent).toBe(name);
     const notices = all(root, '.rb-home-notice');
-    expect(notices).toHaveLength(2);
+    expect(notices).toHaveLength(1);
     for (const notice of notices) {
       expect(one(notice, 'a').textContent).toContain(name);
       const time = one(notice, 'time').getAttribute('datetime') ?? '';
@@ -304,7 +304,7 @@ describe('the home page', () => {
         const noticed = viewAt(C2, [...D4_FACTS, version]);
         if (noticed.status !== 'ok') throw new Error('no view');
         expect(new Set(noticed.notices.map(({ type }) => type))).toEqual(
-          new Set(['open', 'near', 'version']),
+          new Set(['near', 'version']),
         );
         const links = all(show(lang, noticed, signedIn), '.rb-home-notice a');
         expect(links).toHaveLength(noticed.notices.length);

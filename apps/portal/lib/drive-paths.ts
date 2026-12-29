@@ -11,12 +11,6 @@ export const PREVIEW_STEP = 'preview';
 /** The query value of the confirmation after the final submit (R1-16). */
 export const SUBMITTED_STEP = 'submitted';
 
-/** `/log-in?returnTo=%2Fdrives`, `/bn/log-in?returnTo=%2Fbn%2Fdrives`. */
-export function drivesLogInHref(lang: Lang): string {
-  const back = languageHref(PORTAL_ROUTES.adverts, lang);
-  return `${languageHref(PORTAL_ROUTES.logIn, lang)}?returnTo=${encodeURIComponent(back)}`;
-}
-
 /** `/drives/<driveCode>` in the language: the public page of the advertisement (R1-103). */
 export function advertHref(driveCode: string, lang: Lang): string {
   return languageHref(`${PORTAL_ROUTES.adverts}/${encodeURIComponent(driveCode)}`, lang);
