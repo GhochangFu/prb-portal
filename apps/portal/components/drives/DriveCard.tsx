@@ -3,7 +3,11 @@
 // eligibility rule, and the action. React writes each value as text. R1-62 (revamp §6.5): a
 // compact card of layout A with 1 overall eligibility badge under the name. R1-97: the card has the
 // full width, with a head, a strip of facts (last date, fee, category), the rules and the action.
+// R1-143: a drive with an application of the candidate shows the state of the application, its number
+// and its link. After the submit, the fee, the category and the rules do not show: they come from the
+// profile of today, not from the application.
 import type { DriveListItem, Overall, ProfileSection } from '@prb/eligibility';
+import type { ApplicationListItem } from '@prb/summary/applications-response';
 import {
   Button,
   EligibilityList,
@@ -21,6 +25,9 @@ import {
 } from '@prb/ui';
 import { Fragment, type ReactElement } from 'react';
 import { startHref } from '../../lib/drive-paths';
+import { ApplicationNumber } from '../applications/ApplicationNumber';
+import { ownApplicationLink } from '../applications/own-application';
+import { stateKeyOf, stateToneOf, type StateTone } from '../applications/state-text';
 import { keepTogether, ruleText } from '../home/texts';
 import { rowsOf } from './rows';
 
@@ -83,11 +90,38 @@ function Fact({ text, value }: { text: string; value: string }): ReactElement {
   );
 }
 
-export function DriveCard({ lang, drive }: { lang: Lang; drive: DriveListItem }): ReactElement {
+/** The badge of an application: only a complete one has an icon, as on My applications. */
+function stateBadge({ state, paymentState }: ApplicationListItem): {
+  key: MessageKey;
+  tone: StateTone;
+  icon?: IconName;
+} {
+  const tone = stateToneOf(state, paymentState);
+  return {
+    key: stateKeyOf(state, paymentState),
+    tone,
+    ...(tone === 'success' ? { icon: 'check' } : {}),
+  };
+}
+
+export function DriveCard({
+  lang,
+  drive,
+  application,
+}: {
+  lang: Lang;
+  drive: DriveListItem;
+  application?: ApplicationListItem | undefined;
+}): ReactElement {
   const name = drive.names[lang];
   const { overall, missingSections, rules } = drive.eligibility;
   const incomplete = overall === 'profile_incomplete';
-  const badge = BADGES[overall];
+  const badge = application === undefined ? BADGES[overall] : stateBadge(application);
+  const sent = application !== undefined && application.state !== 'draft';
+  const startLink = drive.canStart
+    ? { key: 'drives.start' as const, href: startHref(drive.driveCode, lang) }
+    : null;
+  const link = application === undefined ? startLink : ownApplicationLink(application, lang);
   const profileHref = languageHref(PORTAL_ROUTES.profile, lang);
   // The number is in the mono font, so the text of the line is split at its placeholder.
   const [before = '', after = ''] = t(lang, 'drives.advertisementNo').split('{number}');
@@ -106,7 +140,7 @@ export function DriveCard({ lang, drive }: { lang: Lang; drive: DriveListItem })
         <h2 className="rb-h3 rb-h3-first">{keepTogether(name)}</h2>
         <p className="rb-drive-badge">
           <span className={`rb-badge rb-badge-${badge.tone}`}>
-            <Icon name={badge.icon} />
+            {badge.icon === undefined ? null : <Icon name={badge.icon} />}
             {t(lang, badge.key)}
           </span>
         </p>
@@ -115,8 +149,11 @@ export function DriveCard({ lang, drive }: { lang: Lang; drive: DriveListItem })
           <Identifier>{drive.advertisementNo}</Identifier>
           {after}
         </p>
+        {application === undefined ? null : (
+          <ApplicationNumber lang={lang} item={application} className="rb-card-meta" />
+        )}
       </div>
-      {drive.fee === null ? null : (
+      {sent || drive.fee === null ? null : (
         <p className="rb-drive-fact">
           {drive.fee.onlinePaise === 0 ? (
             <strong className="rb-drive-value">{t(lang, 'drives.noFee')}</strong>
@@ -125,7 +162,7 @@ export function DriveCard({ lang, drive }: { lang: Lang; drive: DriveListItem })
           )}
         </p>
       )}
-      {drive.categoryLabel === null ? null : (
+      {sent || drive.categoryLabel === null ? null : (
         <p className="rb-drive-fact">
           <Fact
             text={`${t(lang, 'frame.category')}: {category}`}
@@ -133,7 +170,7 @@ export function DriveCard({ lang, drive }: { lang: Lang; drive: DriveListItem })
           />
         </p>
       )}
-      {rows.length > 0 || overall === 'not_eligible' || sectionsMissing ? (
+      {!sent && (rows.length > 0 || overall === 'not_eligible' || sectionsMissing) ? (
         <div className="rb-card-body">
           <EligibilityList lang={lang} rows={rows} />
           {overall === 'not_eligible' ? (
@@ -160,14 +197,14 @@ export function DriveCard({ lang, drive }: { lang: Lang; drive: DriveListItem })
           value={formatDateTime(open ? drive.closesAt : drive.opensAt, lang)}
         />
       </p>
-      {drive.canStart ? (
+      {link === null ? null : (
         <div className="rb-card-foot">
-          <Button variant="primary" href={startHref(drive.driveCode, lang)}>
-            {t(lang, 'drives.start')}
+          <Button variant={sent ? 'secondary' : 'primary'} href={link.href}>
+            {t(lang, link.key)}
             <span className="rb-sr"> {name}</span>
           </Button>
         </div>
-      ) : null}
+      )}
     </article>
   );
 }

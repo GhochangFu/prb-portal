@@ -1,5 +1,5 @@
 // The route /drives/<code> and /bn/drives/<code> (server, R1-103). Everyone can open it: the session
-// only changes the actions. The advertisement comes from the public copy, which has no value of a
+// only changes the actions (R1-143: also with the application of the candidate in this drive). The advertisement comes from the public copy, which has no value of a
 // visitor. A drive that is not published has no page (404).
 import { Button, type Lang, languageHref, Notice, pageTitle, PORTAL_ROUTES, t } from '@prb/ui';
 import type { Metadata } from 'next';
@@ -10,6 +10,7 @@ import { homeSessionUser } from '../../lib/account-api.server';
 import { SESSION_COOKIE } from '../../lib/candidate-api.server';
 import { PDF_FAILED } from '../../lib/drive-paths';
 import { loadAdvertisement } from '../../lib/public-drives.server';
+import { loadOwnApplications } from '../applications/own-application';
 import { AdvertPath, AdvertScreen } from './AdvertScreen';
 
 export interface AdvertProps {
@@ -24,14 +25,23 @@ export async function advertPage(
   const { code } = await params;
   const pdfFailed = (await searchParams)?.[PDF_FAILED.name] === PDF_FAILED.value;
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
-  const [view, user] = await Promise.all([loadAdvertisement(code), homeSessionUser(token)]);
+  const [view, user, applications] = await Promise.all([
+    loadAdvertisement(code),
+    homeSessionUser(token),
+    token === undefined ? [] : loadOwnApplications(token),
+  ]);
   if (view.status === 'not_found') notFound();
   if (view.status === 'unavailable') return <Unavailable lang={lang} />;
+  const application =
+    user === undefined || applications === 'unauthorized'
+      ? undefined
+      : applications.find((item) => item.driveCode === view.advertisement.driveCode);
   return (
     <AdvertScreen
       lang={lang}
       advertisement={view.advertisement}
       signedIn={user !== undefined}
+      application={application}
       now={new Date(view.nowMs)}
       pdfFailed={pdfFailed}
     />

@@ -121,8 +121,13 @@ function firstCard(
 const linksOf = (root: HTMLElement): string[] =>
   Array.from(root.querySelectorAll('a'), (a) => `${a.getAttribute('href') ?? ''} ${a.textContent}`);
 
+let written: string[] = [];
 beforeEach(() => {
-  vi.spyOn(process.stdout, 'write').mockReturnValue(true);
+  written = [];
+  vi.spyOn(process.stdout, 'write').mockImplementation((line) => {
+    written.push(String(line));
+    return true;
+  });
 });
 
 afterEach(() => {
@@ -208,7 +213,7 @@ describe('the advertisement list with an application', () => {
 describe('the requests of the advertisement list', () => {
   beforeEach(() => {
     cookieJar.token = 'a'.repeat(43);
-    loadDrives.mockResolvedValue({ status: 'ok', value: { drives: [drive('d1')] } as never });
+    loadDrives.mockResolvedValue({ status: 'ok', value: { drives: [drive('d1')] } });
   });
 
   it('TC-R1-143-06 the page joins the 2 answers', async () => {
@@ -225,9 +230,8 @@ describe('the requests of the advertisement list', () => {
     loadApplications.mockRejectedValue(new Error('candidate_api_timeout'));
     const html = renderToStaticMarkup(await drivesPage('en'));
     expect(html).toContain('Start application');
-    const lines = vi.mocked(process.stdout.write).mock.calls.map(([line]) => String(line));
-    expect(lines.filter((line) => line.includes('own_applications_failed'))).toHaveLength(1);
-    expect(lines.join('')).toContain('candidate_api_timeout');
+    expect(written.filter((line) => line.includes('own_applications_failed'))).toHaveLength(1);
+    expect(written.join('')).toContain('candidate_api_timeout');
   });
 
   it('TC-R1-143-08 a session that ended goes to the log-in page', async () => {
@@ -238,7 +242,7 @@ describe('the requests of the advertisement list', () => {
 
 describe('the page of 1 advertisement with an application', () => {
   const code = EFR_AD.driveCode;
-  const open = { ...adAt(EFR_AD, CLOCK), window: 'open' as const };
+  const open: ReturnType<typeof adAt> = { ...adAt(EFR_AD, CLOCK), window: 'open' };
 
   function banner(item: ApplicationListItem | undefined, ad = open): HTMLElement {
     const root = document.createElement('div');

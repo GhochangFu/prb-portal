@@ -1,8 +1,10 @@
 // The public page of 1 advertisement (R1-103): the banner with the state, the last date, the time
 // left, the fee and the actions; then the dates, the posts, who can apply, the fee, the age limits, the
 // rules and the files. The page shows only what the published version of the drive has. It is a server
-// component with no script. `signedIn` is the only value of the session, and only the actions use it.
+// component with no script. Only the actions use values of the session: `signedIn` and, since R1-143,
+// the application of the candidate in this drive (its state, number and link).
 import { timeLeftOf, type PublicAdvertisement } from '@prb/eligibility';
+import type { ApplicationListItem } from '@prb/summary/applications-response';
 import {
   Button,
   formatDate,
@@ -19,6 +21,9 @@ import {
 } from '@prb/ui';
 import type { ReactElement, ReactNode } from 'react';
 import { applyLogInHref, officialPdfHref, startHref } from '../../lib/drive-paths';
+import { ApplicationNumber } from '../applications/ApplicationNumber';
+import { ownApplicationLink } from '../applications/own-application';
+import { stateKeyOf } from '../applications/state-text';
 import { Rule } from '../home/KeepReady';
 import { AdvertisementNo, Tile } from '../home/OpenDrives';
 import { feeText, keepTogether, timeLeftText } from '../home/texts';
@@ -140,6 +145,24 @@ function Actions({
   );
 }
 
+/** The application of the candidate in this drive, in place of the start link (R1-143). */
+function OwnApplication({ lang, item }: { lang: Lang; item: ApplicationListItem }): ReactElement {
+  const link = ownApplicationLink(item, lang);
+  return (
+    <>
+      <p className="rb-ad-state">{t(lang, stateKeyOf(item.state, item.paymentState))}</p>
+      <ApplicationNumber lang={lang} item={item} className="rb-home-adv" />
+      {link === null ? null : (
+        <div className="rb-home-hero-actions">
+          <Button variant="primary" href={link.href}>
+            {t(lang, link.key)}
+          </Button>
+        </div>
+      )}
+    </>
+  );
+}
+
 function stateText(lang: Lang, { window, opensAtInstant, closesAtInstant }: PublicAdvertisement) {
   if (window === 'upcoming') {
     return t(lang, 'advert.from', { date: formatDateTime(opensAtInstant, lang) });
@@ -153,8 +176,13 @@ function Banner({
   lang,
   advertisement,
   signedIn,
+  application,
   now,
-}: PartProps & { signedIn: boolean; now: Date }): ReactElement {
+}: PartProps & {
+  signedIn: boolean;
+  application: ApplicationListItem | undefined;
+  now: Date;
+}): ReactElement {
   const { window, fee, ageOn } = advertisement;
   const name = advertisement.names[lang];
   const state = stateText(lang, advertisement);
@@ -168,7 +196,9 @@ function Banner({
           <h1>{keepTogether(name)}</h1>
           <AdvertisementNo lang={lang} drive={advertisement} />
           {state === undefined ? null : <p className="rb-ad-state">{keepTogether(state)}</p>}
-          {window === 'open' ? (
+          {application !== undefined ? (
+            <OwnApplication lang={lang} item={application} />
+          ) : window === 'open' ? (
             <Actions lang={lang} driveCode={advertisement.driveCode} signedIn={signedIn} />
           ) : null}
         </div>
@@ -352,10 +382,13 @@ export function AdvertScreen({
   lang,
   advertisement,
   signedIn,
+  application,
   now,
   pdfFailed = false,
 }: PartProps & {
   signedIn: boolean;
+  /** The application of the candidate in this drive (R1-143). */
+  application?: ApplicationListItem | undefined;
   /** The time of the service clock. */
   now: Date;
   /** R1-131: the link to the official PDF did not open. */
@@ -365,7 +398,7 @@ export function AdvertScreen({
   const part = { lang, advertisement };
   return (
     <div className="rb-home rb-ad">
-      <Banner {...part} signedIn={signedIn} now={now} />
+      <Banner {...part} signedIn={signedIn} application={application} now={now} />
       <div className="rb-home-in rb-ad-main">
         {pdfFailed ? (
           <div className="rb-ad-full">

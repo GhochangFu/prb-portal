@@ -3,6 +3,7 @@
 // form of R1-14 makes the final check. R1-97 (owner answer Q13 a): 1 card of the full width for
 // each drive; the notice of a profile that is not complete stays before the grid, at full width.
 import type { DriveListItem } from '@prb/eligibility';
+import type { ApplicationListItem } from '@prb/summary/applications-response';
 import {
   Button,
   EmptyState,
@@ -20,6 +21,7 @@ import { redirect } from 'next/navigation';
 import type { ReactElement } from 'react';
 import { SESSION_COOKIE, loadDrives } from '../../lib/candidate-api.server';
 import { drivesLogInHref } from '../../lib/drive-paths';
+import { loadOwnApplications } from '../applications/own-application';
 import { DriveCard, sectionNames } from './DriveCard';
 
 /** The title of the page: `Advertisements – WBPRB` (TC-R1-62-36). */
@@ -30,19 +32,28 @@ export function drivesMetadata(lang: Lang): Metadata {
 /** The page /drives or /bn/drives. No session: redirect(drivesLogInHref(lang)). */
 export async function drivesPage(lang: Lang): Promise<ReactElement> {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
-  const loaded = await loadDrives(token);
-  if (loaded.status !== 'ok') redirect(drivesLogInHref(lang));
-  return <DrivesScreen lang={lang} drives={loaded.value.drives} />;
+  const [loaded, applications] = await Promise.all([loadDrives(token), loadOwnApplications(token)]);
+  if (loaded.status !== 'ok' || applications === 'unauthorized') redirect(drivesLogInHref(lang));
+  return <DrivesScreen lang={lang} drives={loaded.value.drives} applications={applications} />;
 }
 
 export function DrivesScreen({
   lang,
   drives,
+  applications = [],
 }: {
   lang: Lang;
   drives: readonly DriveListItem[];
+  /** The applications of the candidate (R1-143). */
+  applications?: readonly ApplicationListItem[];
 }): ReactElement {
-  const incomplete = drives.find((drive) => drive.eligibility.overall === 'profile_incomplete');
+  const own = new Map(applications.map((item) => [item.driveCode, item]));
+  // A sent application does not need the profile of today.
+  const incomplete = drives.find(
+    ({ driveCode, eligibility }) =>
+      eligibility.overall === 'profile_incomplete' &&
+      (own.get(driveCode)?.state ?? 'draft') === 'draft',
+  );
   return (
     <>
       {/* With no drive, the title of the empty state (an h2 after the h1, TC-R1-62-32) says all. The
@@ -73,7 +84,12 @@ export function DrivesScreen({
           )}
           <div className="rb-drive-grid">
             {drives.map((drive) => (
-              <DriveCard key={drive.driveCode} lang={lang} drive={drive} />
+              <DriveCard
+                key={drive.driveCode}
+                lang={lang}
+                drive={drive}
+                application={own.get(drive.driveCode)}
+              />
             ))}
           </div>
         </div>
