@@ -368,6 +368,9 @@ variables and never shows a value.
   pages, in English and Bengali. An empty value is not shown.
 - `packages/ui/i18n/en.json` and `packages/ui/i18n/bn.json`: the English and Bengali texts. A
   Bengali reader of the Board must check `bn.json`. Each key must be in the 2 files.
+- `PORTAL_BENGALI` (a setting of the portal server, R1-151): Bengali is hidden until the value is `1`.
+  Restart the portal after a change. The texts and the pages stay in the code, and the tests of the
+  Bengali pages run with `1`.
 - 2 session cookies keep the display settings: `prb_text_size` (`90`, `100` or `120`) and
   `prb_theme` (`light`, `dark` or `contrast`). They are `HttpOnly` and `SameSite=Lax`, and `Secure` when `NODE_ENV` is `production`.
   The route `POST /display` of each app sets them and answers `303`.
@@ -2517,6 +2520,7 @@ can enter the number again. The browser keeps no Aadhaar number (no `localStorag
 | `OTP_MAX_TRIES`                | Portal server. 1 to 10. Default 5. The portal counts the text `Tries left` of the OTP steps from it. It must be equal to `OTP_MAX_TRIES` of the OTP service.                                                                                                                    |
 | `PUBLIC_DRIVES_COPY_SECONDS`   | Portal server. 0 to 60. Default 5. The home page and the page of an advertisement use their copy of the public drives for this time, then they ask the candidate group again. 0: they ask at each page load. When a request fails, the copy serves until it is 120 seconds old. |
 | `GUIDES_DIR`                   | Portal server (R1-144). An absolute path. Not set: no drive has a guide "How to apply". The folder has 1 folder for each drive (`<drive code>/guide.json` and its pictures). The portal only reads it, and it serves only the pictures that `guide.json` names.                 |
+| `PORTAL_BENGALI`               | Portal server (R1-151). 0 or 1. Default 0. 0: no page has a language link, and each `/bn` address goes to the same English address with a temporary redirect (`307`). 1: the Bengali pages and the language links show. It does not change a drive file, an SMS or an e-mail.   |
 | `OTP_TTL_SECONDS`              | Portal server (R1-104). 60 to 900. Default 600. The life of a code in the help text. It must be equal to the setting of the OTP service.                                                                                                                                        |
 | `OTP_RESEND_COOLDOWN_SECONDS`  | Portal server (R1-104). 30 to 600. Default 60. The wait before a new code in the help text. It must be equal to the setting of the OTP service.                                                                                                                                 |
 | `OTP_RECIPIENT_LIMIT`          | Portal server (R1-104). 1 to 100. Default 5. The number of codes in the help text. It must be equal to the setting of the OTP service.                                                                                                                                          |

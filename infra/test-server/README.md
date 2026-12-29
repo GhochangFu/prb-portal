@@ -206,6 +206,8 @@ hour and 15 in 1 day.
 - **Stop:** `prb down`. The data stays in the Docker volumes.
 - **After the tests:** empty the files bucket and stop the server. The objects of the audit bucket can be
   deleted after 1 day.
+- **Bengali:** the portal shows only English (R1-151). To show Bengali, put `PORTAL_BENGALI=1` in
+  `settings/portal.env`, then `prb up -d portal`. `0` or no line hides it again.
 - **Staff password reset:** it does not work here, because its code is random and no message goes out.
   Use `reset-super-admin-2fa` for a lost authenticator app.
 - There is no backup. Do not keep anything on this server that you need later.

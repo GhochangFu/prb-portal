@@ -24,6 +24,8 @@ export interface PortalShellProps {
   /** `true` when this page is a part of `currentNav`, not its own page. Default `page`. */
   currentNavMatch?: 'page' | 'true' | undefined;
   flow?: boolean | undefined;
+  /** Default true. false: no language links in the header (R1-151). */
+  languages?: boolean | undefined;
   onDisplayChange?: ((change: DisplayChange) => void) | undefined;
   children: ReactNode;
 }
@@ -39,6 +41,7 @@ export function PortalShell({
   currentNav,
   currentNavMatch,
   flow,
+  languages,
   onDisplayChange,
   children,
 }: PortalShellProps): ReactElement {
@@ -52,6 +55,7 @@ export function PortalShell({
         currentNav={currentNav}
         currentNavMatch={currentNavMatch}
         flow={flow}
+        languages={languages}
         onDisplayChange={onDisplayChange}
       />
       <main id="main" className="rb-page" tabIndex={-1}>

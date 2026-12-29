@@ -370,6 +370,8 @@ Settings and Board:
       page shows the English guide with a note.
 - [ ] The Board checks the Bengali text `side.newTab` ("opens in a new tab") in `packages/ui/i18n/bn.json`
       (R1-150).
+- [ ] Before `PORTAL_BENGALI=1` (R1-151): the Board has checked all Bengali texts, also `otp.show` ("Show
+      OTP"). Until then the portal shows only English.
 - [ ] Each open drive has its guide in `GUIDES_DIR`, and `guide/cli.ts --check` gives 0 (R1-144).
 - [ ] The guide script hides the last 5 digits of the mobile number in the pictures (now a random number
       that can belong to a real person), and each public guide is made again (R1-144, owner answer Q2 of

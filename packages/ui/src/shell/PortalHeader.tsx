@@ -35,6 +35,8 @@ export interface PortalHeaderProps {
   /** `true` when this page is a part of `currentNav`, not its own page. Default `page`. */
   currentNavMatch?: 'page' | 'true' | undefined;
   flow?: boolean | undefined;
+  /** Default true. false: no language links (the portal hides Bengali, R1-151). */
+  languages?: boolean | undefined;
   /** Default '/display'. */
   displayAction?: string | undefined;
   onDisplayChange?: ((change: DisplayChange) => void) | undefined;
@@ -88,6 +90,7 @@ export function PortalHeader({
   currentNav,
   currentNavMatch = 'page',
   flow = false,
+  languages = true,
   displayAction = '/display',
   onDisplayChange,
 }: PortalHeaderProps): ReactElement {
@@ -221,29 +224,31 @@ export function PortalHeader({
                 ))}
               </span>
             </form>
-            <span
-              className="rb-bar-set rb-bar-lang"
-              role="group"
-              aria-label={t(lang, 'shell.language')}
-            >
-              <a
-                href={languageHref(path, 'en')}
-                lang="en"
-                hrefLang="en"
-                aria-current={lang === 'en' ? 'true' : undefined}
+            {languages ? (
+              <span
+                className="rb-bar-set rb-bar-lang"
+                role="group"
+                aria-label={t(lang, 'shell.language')}
               >
-                {t(lang, 'shell.languageEnglish')}
-              </a>
-              <a
-                href={languageHref(path, 'bn')}
-                lang="bn"
-                hrefLang="bn"
-                className="rb-lang-bn"
-                aria-current={lang === 'bn' ? 'true' : undefined}
-              >
-                {t(lang, 'shell.languageBengali')}
-              </a>
-            </span>
+                <a
+                  href={languageHref(path, 'en')}
+                  lang="en"
+                  hrefLang="en"
+                  aria-current={lang === 'en' ? 'true' : undefined}
+                >
+                  {t(lang, 'shell.languageEnglish')}
+                </a>
+                <a
+                  href={languageHref(path, 'bn')}
+                  lang="bn"
+                  hrefLang="bn"
+                  className="rb-lang-bn"
+                  aria-current={lang === 'bn' ? 'true' : undefined}
+                >
+                  {t(lang, 'shell.languageBengali')}
+                </a>
+              </span>
+            ) : null}
             {flow ? null : (
               <div className="rb-bar-user">
                 {user === undefined ? (

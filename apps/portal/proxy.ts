@@ -1,3 +1,4 @@
+import { languageHref } from '@prb/ui/text';
 import { type NextRequest, NextResponse } from 'next/server';
 
 /** The origin of FILES_S3_PUBLIC_ENDPOINT when it is an http or https URL, else undefined. */
@@ -55,7 +56,27 @@ const NO_STORE_PATHS = new Set([
 // The application page of a drive (R1-14) shows profile values: /drives/<code>/apply.
 const NO_STORE_PATTERNS = [/^(?:\/bn)?\/drives\/[^/]+\/apply$/];
 
+/**
+ * R1-151: with Bengali off (PORTAL_BENGALI is not 1; lib/portal-env.ts checks the value at the
+ * start), each /bn address goes to the same English address with its query. The redirect is
+ * temporary and no cache keeps it, because the setting can change. languageHref gives only a path of
+ * this site, so the answer never leads to another site.
+ */
+function englishRedirect({ nextUrl }: NextRequest): NextResponse | undefined {
+  const { pathname, search } = nextUrl;
+  if (process.env.PORTAL_BENGALI === '1') return undefined;
+  if (pathname !== '/bn' && !pathname.startsWith('/bn/')) return undefined;
+  const response = NextResponse.redirect(
+    new URL(languageHref(pathname + search, 'en'), nextUrl.origin),
+    307,
+  );
+  response.headers.set('Cache-Control', 'no-store');
+  return response;
+}
+
 export function proxy(request: NextRequest): NextResponse {
+  const redirect = englishRedirect(request);
+  if (redirect !== undefined) return redirect;
   const nonce = Buffer.from(crypto.randomUUID()).toString('base64');
   const csp = buildCsp(nonce);
   const requestHeaders = new Headers(request.headers);
