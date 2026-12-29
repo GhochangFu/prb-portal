@@ -5098,7 +5098,8 @@ ends.
   applications does not load, they show a general text and the save works. The log line is
   `own_applications_failed` with a code, as for the advertisements.
 - The draft view has the key `profileChanged` when the last write of the profile is later than the
-  start of the draft (R1-147). The 2 times come from the clock of the API. The view of a submitted
+  start of the draft (R1-147). The 2 times come from the clock of the API. A change of only
+  the Aadhaar number gives the key too. The view of a submitted
   application has the key `edited` when the candidate saved an edit of it.
 
 ### The corrigendum re-check

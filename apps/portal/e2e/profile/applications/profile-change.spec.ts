@@ -25,6 +25,14 @@ async function checkLook(page: Page, context: BrowserContext, name: string): Pro
         theme === 'light' ? 'html:not([data-theme])' : `[data-theme=${theme}]`,
       );
       await expect(shown).toHaveCount(1);
+      // A button is disabled until the page is ready, and its colours then change with a transition:
+      // axe must see the end of it.
+      for (const button of await page.locator('main button[type="submit"]').all()) {
+        await expect(button).toBeEnabled();
+      }
+      await page.evaluate(() =>
+        Promise.allSettled(document.getAnimations().map((animation) => animation.finished)),
+      );
       expect(await axeViolations(page), `${name} ${theme} ${String(size.width)}`).toEqual([]);
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth),
