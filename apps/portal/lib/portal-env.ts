@@ -1,4 +1,5 @@
 // The settings of the portal server. This is the only file of lib that reads process.env.
+import { isAbsolute } from 'node:path';
 
 /**
  * CANDIDATE_API_URL: the origin of the candidate group C (planner decision P16). The server pages
@@ -150,6 +151,19 @@ export function showDrafts(): boolean {
     throw new Error('PORTAL_SHOW_DRAFTS must be 0 or not set in production');
   }
   return true;
+}
+
+/**
+ * GUIDES_DIR: the folder with the guides "How to apply", 1 folder for each drive (R1-144). Not set:
+ * no drive has a guide. A path that is not absolute throws, and the portal does not start
+ * (lib/start-check.ts).
+ */
+export function guidesDir(): string | undefined {
+  const value = process.env.GUIDES_DIR;
+  if (value !== undefined && !isAbsolute(value)) {
+    throw new Error('GUIDES_DIR must be an absolute path');
+  }
+  return value;
 }
 
 /**
