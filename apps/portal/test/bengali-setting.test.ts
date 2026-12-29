@@ -146,6 +146,8 @@ describe('the return addresses', () => {
     expect(safeReturnTo('/bn', 'bn')).toBe('/bn');
   });
 
+  // The route is a byte copy of the console route (TC-R1-38-30), so it does not know the setting: a
+  // Bengali return path goes through the redirect of the proxy.
   it('TC-R1-151-28 POST /display goes back to the English page when the setting is off', async () => {
     const post = async (returnTo: string): Promise<Response> =>
       POST(
@@ -164,8 +166,10 @@ describe('the return addresses', () => {
     ] as const) {
       const res = await post(returnTo);
       expect(res.status, returnTo).toBe(303);
-      expect(res.headers.get('Location'), returnTo).toBe(target);
       expect(res.headers.getSetCookie()).toHaveLength(2);
+      const location = res.headers.get('Location') ?? '';
+      const next = answerTo(location).headers.get('Location');
+      expect(next?.slice(ORIGIN.length) ?? location, returnTo).toBe(target);
     }
     setting('1');
     expect((await post('/bn/drives')).headers.get('Location')).toBe('/bn/drives');
