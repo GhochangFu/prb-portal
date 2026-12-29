@@ -8,6 +8,16 @@ import { GUIDE_CODE, guideJson, guidesCopy, writeGuide } from './guide-fixtures.
 import { C1 } from './public-drives-fixtures.js';
 
 vi.mock('../lib/public-drives.server.js', () => ({ loadAdvertisement: vi.fn() }));
+// The system refuses the open of a file, for example because of its permissions.
+const system = vi.hoisted(() => ({ refuses: false }));
+vi.mock('node:fs/promises', async (importOriginal) => {
+  const real = await importOriginal<typeof import('node:fs/promises')>();
+  const open: typeof real.open = (...args) =>
+    system.refuses
+      ? Promise.reject(Object.assign(new Error('EACCES'), { code: 'EACCES' }))
+      : real.open(...args);
+  return { ...real, open };
+});
 
 const { loadGuide } = await import('../lib/guides.server.js');
 const { guidePictureResponse } = await import('../lib/guide-picture.server.js');
@@ -27,6 +37,7 @@ beforeEach(() => {
   dir = guidesCopy();
   vi.stubEnv('GUIDES_DIR', dir);
   lines = [];
+  system.refuses = false;
   vi.spyOn(process.stdout, 'write').mockImplementation((chunk) => {
     lines.push(String(chunk));
     return true;
@@ -115,6 +126,18 @@ describe('the read of a guide', () => {
     });
     expect(lines[0]).not.toContain('SECRET');
     expect(lines[0]).not.toContain(dir);
+  });
+
+  it('TC-R1-144-02 a file that the system refuses for some time: the guide comes back', async () => {
+    system.refuses = true;
+    expect(await loadGuide(GUIDE_CODE)).toBeNull();
+    expect(await loadGuide(GUIDE_CODE)).toBeNull();
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain('guide_not_readable');
+    // A new permission does not change the file.
+    system.refuses = false;
+    expect(await loadGuide(GUIDE_CODE)).toEqual(guideJson());
+    expect(lines).toHaveLength(1);
   });
 
   it('TC-R1-144-02 a symbolic link is refused: the folder and the file', async () => {

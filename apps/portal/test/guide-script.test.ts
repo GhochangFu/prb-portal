@@ -1,16 +1,24 @@
 // The parts of the guide script (R1-144) that need no browser: the arguments, the guard of the
 // pictures, the drive file, the parts of a tall screen and the check of an old guide.
+import { execFile } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
 import { readArgs } from '../guide/args';
 import { checkGuide } from '../guide/check';
 import { missingAnswer, parseDriveFile } from '../guide/drive-file';
 import { problemOf, redact } from '../guide/guard';
 import { boxInPicture, partsOf, type PlacedField } from '../guide/parts';
+import { readGeneralTexts, stepTextOf } from '../guide/texts';
+import { adAt, testAd } from './advertisement-fixtures';
+import { C1 } from './public-drives-fixtures';
 
 const CODE = '482915';
 const ENV = { GUIDE_OTP_CODE: CODE };
 const MAKE = ['--drive-file', 'd.json', '--out', '/tmp/guides'];
+const EXAMPLE = new URL('../guide/drives/t_guide_2018.json', import.meta.url);
 
 function urlResult(url: string): ReturnType<typeof readArgs> {
   return readArgs(['--base-url', url, ...MAKE], ENV);
@@ -185,6 +193,60 @@ describe('TC-R1-144-16 the parts of a tall screen', () => {
   });
 });
 
+describe('TC-R1-144-15 the texts of a screen in parts', () => {
+  test('TC-R1-144-15 each part keeps the Bengali title', () => {
+    const read = parseDriveFile({
+      ...(JSON.parse(readFileSync(EXAMPLE, 'utf8')) as object),
+      texts: { x: { title: { en: 'Details', bn: 'বিবরণ' }, lead: 'Do this.' } },
+    });
+    if (!read.ok) throw new Error(read.message);
+    const source = { general: readGeneralTexts(), drive: read.file };
+    const title = (index: number, count: number) =>
+      stepTextOf(source, { id: 'x', key: 'x' }, { index, count }).title;
+    expect(title(0, 1)).toEqual({ en: 'Details', bn: 'বিবরণ' });
+    expect(title(1, 2)).toEqual({ en: 'Details (part 2 of 2)', bn: 'বিবরণ (2/2)' });
+  });
+});
+
+/** The command itself, with the guide of the fixtures (version 1). */
+function runCheck(baseUrl: string): Promise<{ code: number; text: string }> {
+  const cli = fileURLToPath(new URL('../guide/cli.ts', import.meta.url));
+  const out = fileURLToPath(new URL('./fixtures/guides', import.meta.url));
+  const args = [cli, '--check', '--base-url', baseUrl, '--drive', 't_guide', '--out', out];
+  return new Promise((resolve) => {
+    execFile(process.execPath, args, (error, stdout) => {
+      resolve({ code: error === null ? 0 : Number(error.code), text: stdout });
+    });
+  });
+}
+
+describe('TC-R1-144-17 the command --check', () => {
+  const answer = (configVersion: number | null | undefined, driveCode = 't_guide') => {
+    const ad = { ...adAt(testAd({ driveCode }), C1), configVersion };
+    return { status: 200, body: { now: C1, advertisements: [ad] } };
+  };
+  test.each<[string, { status: number; body: unknown }, number, string]>([
+    ['the same version', answer(1), 0, 'the published version is 1'],
+    ['a new version', answer(2), 1, 'make the guide again'],
+    ['a server before R1-144', answer(undefined), 2, 'does not give the version'],
+    ['another drive', answer(1, 't_other'), 2, 'no published version'],
+    ['an answer with a wrong form', { status: 200, body: { a: 1 } }, 2, 'wrong form'],
+    ['an error of the server', { status: 503, body: {} }, 2, '503'],
+  ])('TC-R1-144-17 %s', async (_name, { status, body }, code, text) => {
+    const server = createServer((_request, response) => {
+      response.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body));
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    try {
+      const { port } = server.address() as AddressInfo;
+      const result = await runCheck(`http://127.0.0.1:${String(port)}`);
+      expect(result).toEqual({ code, text: expect.stringContaining(text) as string });
+    } finally {
+      server.close();
+    }
+  });
+});
+
 describe('TC-R1-144-17 the check of an old guide', () => {
   test.each([
     [4, 5, 1],
@@ -192,6 +254,7 @@ describe('TC-R1-144-17 the check of an old guide', () => {
     [5, 5, 0],
     [5, null, 2],
     [null, 5, 2],
+    [5, 'no_version', 2],
   ])('TC-R1-144-17 guide %s, published %s: exit code %s', (guide, published, code) => {
     const result = checkGuide('t_guide', guide, published);
     expect(result.exitCode).toBe(code);

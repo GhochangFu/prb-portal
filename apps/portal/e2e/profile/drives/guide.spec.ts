@@ -240,6 +240,17 @@ test.describe('R1-144 the guide of a drive', () => {
     await step.getByRole('button', { name: 'Next' }).click();
     await expect(marked(step)).toContainText(labels[1] ?? '');
 
+    // Play with the keyboard: it goes on, and Pause comes back. Then Play with the mouse.
+    const play = step.getByRole('button', { name: 'Play', exact: true });
+    await play.focus();
+    await page.keyboard.press('Enter');
+    await expect(pause).toBeVisible();
+    await expect(marked(step)).toContainText(labels[2] ?? '', { timeout: 20_000 });
+    await pause.click();
+    await play.click();
+    await expect(pause).toBeVisible();
+    await pause.click();
+
     // The pause stays for the next screens.
     const last = page
       .locator('.rb-guide-step')
