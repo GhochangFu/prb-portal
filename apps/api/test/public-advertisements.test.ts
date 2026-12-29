@@ -94,6 +94,7 @@ const FACT_KEYS = [
   'documents',
   'posts',
   'officialPdf',
+  'configVersion',
 ].sort();
 
 describe('the public advertisements', () => {
@@ -311,5 +312,21 @@ describe('the public advertisements', () => {
       setClock(w, later(C3, 601));
       expectError(await ads(c), 500, 'internal_error');
     });
+  });
+
+  it('TC-R1-144-07 the number of the version that is published now', async () => {
+    const w = world();
+    setClock(w, C3);
+    const c = await w.c();
+    for (const code of DRIVE_CODES) expect(adOf(await ads(c), code).configVersion, code).toBe(1);
+    // A version that is only recorded does not change the number.
+    await seedVersion(w, { code: 'wbp_cons_2024', version: 2, publish: false });
+    await clearCache(c);
+    expect(adOf(await ads(c), 'wbp_cons_2024').configVersion).toBe(1);
+    await seedVersion(w, { code: 'wbp_cons_2024', version: 3 });
+    await clearCache(c);
+    expect(adOf(await ads(c), 'wbp_cons_2024').configVersion).toBe(3);
+    // The list of the home page does not have the number.
+    expect((await pub(c)).text).not.toContain('configVersion');
   });
 });

@@ -416,6 +416,7 @@ describe('the public facts of an advertisement', () => {
         ...text.map((key) => `rules.${key}`),
         'moreRules',
         'officialPdf',
+        'configVersion',
         'documents',
         'documents.label',
         ...text.map((key) => `documents.label.${key}`),
@@ -472,7 +473,7 @@ describe('the public facts of an advertisement', () => {
     expect(parsePublicAdvertisementsResponse(more)).toEqual(good);
 
     for (const key of Object.keys(good.advertisements[0] ?? {})) {
-      if (key === 'officialPdf') continue;
+      if (key === 'officialPdf' || key === 'configVersion') continue;
       const bad = copy();
       Reflect.deleteProperty(bad.advertisements[0] ?? {}, key);
       expect(parsePublicAdvertisementsResponse(bad), key).toBeNull();
@@ -526,5 +527,24 @@ describe('the public facts of an advertisement', () => {
     ]) {
       expect(read(answer(bad)), JSON.stringify(bad)).toBeUndefined();
     }
+  });
+
+  it('TC-R1-144-06 the version of the drive: missing is null, a wrong value refuses the answer', () => {
+    const drive = repoDrive('wbp_cons_2024');
+    expect(ad(drive).configVersion).toBe(drive.facts.version);
+    const facts = { ...drive.facts, version: 7 };
+    expect(publicAdvertisementOf(facts, drive.rules, null).advertisement.configVersion).toBe(7);
+    // The list of the home page does not have the number.
+    expect(publicDriveAt(ad(drive), new Date(C3))).not.toHaveProperty('configVersion');
+
+    const read = (configVersion: unknown): unknown =>
+      parsePublicAdvertisementsResponse({
+        now: C3,
+        advertisements: [{ ...ad(drive), configVersion }],
+      })?.advertisements[0]?.configVersion;
+    expect(read(undefined)).toBeNull();
+    expect(read(null)).toBeNull();
+    expect(read(5)).toBe(5);
+    for (const bad of [0, -1, 1.5, '5', {}]) expect(read(bad), String(bad)).toBeUndefined();
   });
 });
