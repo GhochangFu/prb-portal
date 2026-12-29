@@ -37,11 +37,11 @@ the published version to its public answer, so that the page knows when a guide 
 
 ## Tasks
 
-- [ ] **Task 1:** `configVersion` in the public answer (`packages/eligibility`, `apps/api`). TC 06, 07.
-- [ ] **Task 2:** the format, the reader, the setting and the picture route (`apps/portal/lib`). TC 01 to 05.
-- [ ] **Task 3:** the page, the player, the styles, the texts and the links. TC 08 to 12.
-- [ ] **Task 4:** the script (`apps/portal/guide`). TC 13 to 17, 24.
-- [ ] **Task 5:** the browser tests. TC 18 to 22.
-- [ ] **Task 6:** test server, README, runbook, go-live list, ROADMAP. TC 23.
+- [x] **Task 1:** `configVersion` in the public answer (`packages/eligibility`, `apps/api`). TC 06, 07.
+- [x] **Task 2:** the format, the reader, the setting and the picture route (`apps/portal/lib`). TC 01 to 05.
+- [x] **Task 3:** the page, the player, the styles, the texts and the links. TC 08 to 12.
+- [x] **Task 4:** the script (`apps/portal/guide`). TC 13 to 17, 24.
+- [x] **Task 5:** the browser tests. TC 18 to 22.
+- [x] **Task 6:** test server, README, runbook, go-live list, ROADMAP. TC 23.
 
 Each task has its `test(red)` commit first.

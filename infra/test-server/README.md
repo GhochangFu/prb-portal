@@ -129,6 +129,63 @@ the folder `data` (`data/<drive code>/v1.json` and `data/<drive code>/v1.candida
    Then 1 super admin prepares the version in the console, the second one approves it, and it is
    published.
 
+## Add the guide "How to apply" of a drive (R1-144)
+
+The public page `/drives/<drive code>/how-to-apply` shows the guide. Without a guide, the page gives
+"not found" and no page has a link to it. A script makes the guide: it signs up 1 invented candidate on
+this server, submits 1 application, and takes the pictures. The guide of a real drive is not in git.
+
+1. The script runs on a computer with the repository and from a known address, not on the server. The
+   drive must be published and open, and the portal must show it. Make the packages and the browser
+   ready, 1 time:
+
+   ```sh
+   pnpm install
+   pnpm turbo run build --filter=portal^...
+   pnpm --filter portal exec playwright install chromium
+   ```
+
+2. Write the drive file, outside git, for example `<folder>/<drive code>.json`. The example is
+   `apps/portal/guide/drives/t_guide_2018.json`. `profile` has the values of the profile boxes, `answers`
+   has the answers of the form by field ID, and `texts` has the sentences for this drive only. Use only
+   invented values, and no Aadhaar number. If a value is missing, the script stops and names the field
+   with its options.
+
+3. Make the guide. `GUIDE_OTP_CODE` is the fixed code of this server (`OTP_CODE` of step 1 of the
+   installation). Type it at the question, so that it is not in the history of the shell:
+
+   ```sh
+   read -rs GUIDE_OTP_CODE && export GUIDE_OTP_CODE
+   node apps/portal/guide/cli.ts --base-url https://<portal name> --drive-file <folder>/<drive code>.json --out <folder>/guides
+   unset GUIDE_OTP_CODE
+   ```
+
+   It takes some minutes, and it waits for the PDF of the worker. The result is the folder
+   `<folder>/guides/<drive code>` with `guide.json` and the pictures. Look at each picture before you
+   publish it. Each run makes 1 new candidate with a new mobile number (`--mobile` gives a number).
+
+4. On a server that was installed before R1-144, copy the new `docker-compose.yml` to the server and add
+   the line `GUIDES_DIR=/guides` to `settings/portal.env`. Do not run `make-settings.sh` again.
+
+5. Copy the folder to `guides/<drive code>` beside `docker-compose.yml`, and start the portal:
+
+   ```sh
+   chmod -R a+rX guides
+   prb up -d portal
+   ```
+
+   The portal reads a changed guide at the next page load, with no restart.
+
+6. After a new version of the drive, look if the guide is old. Exit code 0: the same version. 1: make the
+   guide again. 2: there is no guide or no published drive.
+
+   ```sh
+   node apps/portal/guide/cli.ts --check --base-url https://<portal name> --drive <drive code> --out <folder>/guides
+   ```
+
+   Until then, the page shows the guide with the note that some details can differ and that the
+   advertisement has the correct text.
+
 ## Check before the demonstration
 
 - [ ] `https://<portal name>` opens with a correct certificate, and `/health` gives `404`
@@ -136,6 +193,7 @@ the folder `data` (`data/<drive code>/v1.json` and `data/<drive code>/v1.candida
 - [ ] A new candidate registers with the fixed OTP for the mobile number and the e-mail address
 - [ ] The profile, the EFR form, the photo, the signature and a PDF document are accepted
 - [ ] The application is submitted, and the application PDF downloads
+- [ ] The page of the advertisement has the link "How to apply, with pictures", and the guide opens
 - [ ] All persons, photos, signatures and documents are invented
 
 Each candidate needs a different mobile number and e-mail address. 1 number gets at most 5 codes in 1

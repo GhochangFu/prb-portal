@@ -114,6 +114,9 @@ services:
     image: ghcr.io/ghochangfu/prb-portal-portal:${IMAGE_TAG:?}
     env_file:
       - settings/portal.env
+    # The guides "How to apply" (R1-144). They are not in the image and not in git.
+    volumes:
+      - ./guides:/guides:ro
 
   console:
     <<: *hardening

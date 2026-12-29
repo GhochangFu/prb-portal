@@ -361,6 +361,10 @@ Settings and Board:
 - [ ] At least 2 named super admins (a drive needs 2 persons to publish).
 - [ ] The Board gives the helpline details, checks the Bengali texts, and confirms the list of proofs
       for a contact change.
+- [ ] The Board checks the Bengali sentences of the guide "How to apply" (19 messages `guide.*` in
+      `packages/ui/i18n/bn.json`, R1-144) and gives the Bengali text of each guide. Until then the Bengali
+      page shows the English guide with a note.
+- [ ] Each open drive has its guide in `GUIDES_DIR`, and `guide/cli.ts --check` gives 0 (R1-144).
 - [ ] The Board gives the EFR edit window: if there is one, its dates, the number of edits, the answers
       that can change, the permitted category changes, and the documents with type and size. The present
       drive file has edit dates but no field that can change.

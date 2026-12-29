@@ -2516,6 +2516,7 @@ can enter the number again. The browser keeps no Aadhaar number (no `localStorag
 | `CANDIDATE_API_URL`            | Required (portal server). The origin of the candidate group, for example `http://api-candidate:3000`: an `http:` or `https:` origin with no path. The server pages call it with the session cookie; the browser never sees it.                                                  |
 | `OTP_MAX_TRIES`                | Portal server. 1 to 10. Default 5. The portal counts the text `Tries left` of the OTP steps from it. It must be equal to `OTP_MAX_TRIES` of the OTP service.                                                                                                                    |
 | `PUBLIC_DRIVES_COPY_SECONDS`   | Portal server. 0 to 60. Default 5. The home page and the page of an advertisement use their copy of the public drives for this time, then they ask the candidate group again. 0: they ask at each page load. When a request fails, the copy serves until it is 120 seconds old. |
+| `GUIDES_DIR`                   | Portal server (R1-144). An absolute path. Not set: no drive has a guide "How to apply". The folder has 1 folder for each drive (`<drive code>/guide.json` and its pictures). The portal only reads it, and it serves only the pictures that `guide.json` names.                 |
 | `OTP_TTL_SECONDS`              | Portal server (R1-104). 60 to 900. Default 600. The life of a code in the help text. It must be equal to the setting of the OTP service.                                                                                                                                        |
 | `OTP_RESEND_COOLDOWN_SECONDS`  | Portal server (R1-104). 30 to 600. Default 60. The wait before a new code in the help text. It must be equal to the setting of the OTP service.                                                                                                                                 |
 | `OTP_RECIPIENT_LIMIT`          | Portal server (R1-104). 1 to 100. Default 5. The number of codes in the help text. It must be equal to the setting of the OTP service.                                                                                                                                          |
@@ -2557,6 +2558,33 @@ pnpm --filter portal exec playwright test --project=account
 The web server of the tests writes the output of the portal to a file in the temporary directory
 of the system; the account tests check that no log has a password, a code or a token.
 `pnpm --filter portal test:e2e` runs the 2 projects with the other browser tests of the portal.
+
+### The guide "How to apply" of a drive
+
+`/drives/<code>/how-to-apply` (and `/bn/...`) shows each screen from the sign-up to the PDF (R1-144):
+the picture, a mark and a text for each field, and a pointer that moves from field to field. The page is
+public. The link to it is on the page of the advertisement and on the start page of the application, only
+when the drive has a guide. The guide is a folder in `GUIDES_DIR`, not in git.
+
+The script `apps/portal/guide/cli.ts` makes the folder. It works only on this computer or on a test
+server (https, with `test` or `demo` in the host name), because it signs up an invented candidate and
+submits an application. The one-time code comes only from `GUIDE_OTP_CODE`:
+
+```sh
+GUIDE_OTP_CODE=<code> node apps/portal/guide/cli.ts --base-url <address> --drive-file <file> --out <folder>
+```
+
+- The labels, the help texts and the places of the fields come from the pages. The sentences are in
+  `apps/portal/guide/texts/general.json` (all drives) and in the drive file (1 drive). The drive file has
+  the values of the invented candidate too.
+- The script stops before a picture that shows a one-time code, a password, 12 digits as an Aadhaar
+  number, or the word "General" as a category.
+- `--check` compares the version in the guide with the published version of the drive. The page does the
+  same, and an old guide has a note.
+
+The steps for the test server are in
+[its runbook](infra/test-server/README.md#add-the-guide-how-to-apply-of-a-drive-r1-144). The browser test
+`apps/portal/e2e/profile/drives/guide.spec.ts` runs the script for the invented drive `t_guide_2018`.
 
 ### The account screens of the portal
 
