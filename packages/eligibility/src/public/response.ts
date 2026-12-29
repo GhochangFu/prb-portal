@@ -65,6 +65,8 @@ const publicAdvertisement = driveFacts.extend({
   posts: z.array(z.object({ names: localText, total: count })),
   // An API before R1-131 does not have the key.
   officialPdf: z.object({ sizeBytes: count, publishedAt: dateTime }).nullable().default(null),
+  // An API before R1-144 does not have the key.
+  configVersion: z.number().int().positive().nullable().default(null),
 });
 
 const publicAdvertisementsResponse = z.object({

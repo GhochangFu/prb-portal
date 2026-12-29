@@ -214,6 +214,7 @@ export function publicAdvertisementOf(
       documents,
       posts: (facts.posts ?? []).map(({ names, total }) => ({ names: textOf(names), total })),
       officialPdf,
+      configVersion: facts.version,
     },
     leftOut,
   };
