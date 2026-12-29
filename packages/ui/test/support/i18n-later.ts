@@ -598,6 +598,7 @@ export const R1_147_KEYS: readonly string[] = [
   'profile.savedKept.one',
   'profile.savedKept.many',
   'submitted.asOn',
+  'submitted.asOnEdited',
   'apply.profileChanged',
 ];
 

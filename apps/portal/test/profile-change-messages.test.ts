@@ -24,6 +24,12 @@ const api = vi.hoisted(() => ({
   requestContactOtp: vi.fn(),
   verifyContactOtp: vi.fn(),
   changeContact: vi.fn(),
+  // The session warning of the page reads the times after the page shows.
+  readSessionTimes: () =>
+    Promise.resolve({
+      ok: true,
+      value: { idleExpiresInSeconds: 1800, absoluteExpiresInSeconds: 28800 },
+    }),
 }));
 
 vi.mock('next/headers', () => ({
@@ -459,6 +465,30 @@ describe('message 3: a submitted application', () => {
     }
     expect(textOf(applyText('en', view))).toContain(
       'This application has your details as on 10 March 2024. A later change of your profile does not change it.',
+    );
+  });
+
+  it('TC-R1-147-12 after an edit of the application the text also names the saved changes', () => {
+    const submittedAt = '2024-03-10T06:30:00.000Z';
+    const view = draftView('wbp_cons_2024', {
+      state: 'submitted',
+      applicationNo: 'WC24000001',
+      submittedAt,
+      place: 'Kolkata',
+      paymentState: 'not_required',
+      edited: true,
+    });
+    for (const lang of LANGS) {
+      const root = applyText(lang, view);
+      const date = formatDate(submittedAt, lang);
+      expect(textOf(root.querySelector('.rb-submitted-page')?.children[1])).toBe(
+        t(lang, 'submitted.asOnEdited', { date }),
+      );
+      expect(textOf(root)).not.toContain(t(lang, 'submitted.asOn', { date }));
+      cleanup();
+    }
+    expect(t('en', 'submitted.asOnEdited', { date: '10 March 2024' })).toBe(
+      'This application has your details as on 10 March 2024 and the changes that you saved in this application after that. A later change of your profile does not change it.',
     );
   });
 });

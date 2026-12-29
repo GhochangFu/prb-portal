@@ -459,6 +459,15 @@ describe('R1-147 a profile that changed after the start of the draft', () => {
     expect(parseDraftView(JSON.parse(JSON.stringify(changed)))).toStrictEqual(changed);
     expect(parseDraftView(JSON.parse(JSON.stringify(view())))).not.toHaveProperty('profileChanged');
   });
+
+  it('TC-R1-147-24 only an application with a saved edit has the key edited', () => {
+    const edited = view({ submitted: { ...SENT, edited: true } });
+    expect(edited.edited).toBe(true);
+    expect(parseDraftView(JSON.parse(JSON.stringify(edited)))).toStrictEqual(edited);
+    for (const input of [{}, { submitted: SENT }, { submitted: { ...SENT, edited: false } }]) {
+      expect(view(input)).not.toHaveProperty('edited');
+    }
+  });
 });
 
 describe('the edit window of the draft view', () => {
