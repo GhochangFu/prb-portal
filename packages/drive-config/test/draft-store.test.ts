@@ -21,7 +21,12 @@ import {
 } from '../src/draft-entry.js';
 import type { BasicChange, DraftRow, DraftState, Trx } from '../src/draft-entry.js';
 import type { CentralTables } from '../src/tables.js';
-import { corrigendum, sampleWithFee, seedPublishStaff } from '../src/test-support/index.js';
+import {
+  corrigendum,
+  sampleWithFee,
+  seedPublishStaff,
+  setUnreserved,
+} from '../src/test-support/index.js';
 import { FULL_FEE_16000, record, removeTrees, setFullFee, tree } from './support/record.js';
 import { objectOf, post, posts, sourceOf } from './support/draft.js';
 import type { SourceTexts } from './support/draft.js';
@@ -306,6 +311,7 @@ describe('the start of a draft', () => {
     expect(draft.updatedAt).toStrictEqual(draft.createdAt);
 
     const expected = objectOf(r.content);
+    setUnreserved(expected);
     expected.driveCode = NEW_CODE;
     (expected.rules as Record<string, unknown>).version = `${NEW_CODE}.v1`;
     expect(objectOf(draft.config)).toStrictEqual(expected);
@@ -378,6 +384,7 @@ describe('the start of a draft', () => {
     const draft = await started(CODE);
     expect(draft.version).toBe(4);
     const expected = objectOf(r.content);
+    setUnreserved(expected);
     expected.version = 4;
     (expected.rules as Record<string, unknown>).version = `${CODE}.v4`;
     expect(objectOf(draft.config)).toStrictEqual(expected);

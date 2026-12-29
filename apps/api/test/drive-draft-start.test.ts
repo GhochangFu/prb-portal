@@ -1,6 +1,6 @@
 // The start of a configuration draft from a recorded version, and the audit events of the drafts
 // (R1-108, design §8.4, §14).
-import { CODE } from '@prb/drive-config/test-support';
+import { CODE, setUnreserved } from '@prb/drive-config/test-support';
 import type { JsonObject } from '@prb/drive-config/test-support';
 import supertest from 'supertest';
 import { describe, expect, it } from 'vitest';
@@ -124,7 +124,10 @@ describe('the start of a draft', () => {
     expect(rules.version).toBe('kp_cons_2027.v1');
     tree.driveCode = CODE;
     rules.version = 'kp_cons_2024.v1';
-    expect(tree).toStrictEqual(objectOf(r.content));
+    // R1-149: the draft has the name "Unreserved (UR)" of the category.
+    const source = objectOf(r.content);
+    setUnreserved(source);
+    expect(tree).toStrictEqual(source);
 
     expect(rows.testSets).toHaveLength(1);
     const candidates = objectOf(rows.testSets[0]?.candidates);

@@ -3,7 +3,12 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { DEFAULT_DRIVES_ROOT } from '@prb/drive-config';
-import { CODE, seatMatrixEdit, type JsonObject } from '@prb/drive-config/test-support';
+import {
+  CODE,
+  seatMatrixEdit,
+  setUnreserved,
+  type JsonObject,
+} from '@prb/drive-config/test-support';
 import { loadDriveConfigText } from '@prb/drives';
 import { describe, expect, it } from 'vitest';
 import type { DraftBody } from '../src/drive-draft/drive-draft.dto.js';
@@ -123,6 +128,7 @@ describe('the format of the drive file', () => {
     const file = JSON.parse(
       await readFile(join(DEFAULT_DRIVES_ROOT, CODE, 'v1.json'), 'utf8'),
     ) as JsonObject;
+    setUnreserved(file);
     file.driveCode = NEW_CODE;
     file.names = { en: 'KP 2027', bn: 'কেপি ২০২৭' };
     file.advertisementNo = 'KPC/2027';

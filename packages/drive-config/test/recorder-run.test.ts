@@ -188,7 +188,15 @@ describe('the record of a sent draft', () => {
       .flat()
       .map((change) => (change as { path: string }).path)
       .sort();
-    expect(paths).toEqual(['advertisementNo', 'names.bn', 'names.en']);
+    // The label of the category UR: a new draft has "Unreserved (UR)" (R1-149).
+    const label = 'rules.form.fields[2].options[0].label';
+    expect(paths).toEqual([
+      'advertisementNo',
+      'names.bn',
+      'names.en',
+      `${label}.bn`,
+      `${label}.en`,
+    ]);
   });
 
   it('TC-R1-108-76 (record) the stored texts are the bytes that the sender sent', async () => {
