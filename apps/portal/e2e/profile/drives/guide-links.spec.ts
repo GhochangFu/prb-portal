@@ -60,9 +60,10 @@ const linkOf = (root: Locator, text: string, name: string): Locator =>
 async function checkLink(page: Page, link: Locator, where: string): Promise<void> {
   await expect(link, where).toBeVisible();
   const box = await link.boundingBox();
-  expect(box?.width, where).toBeGreaterThanOrEqual(24);
-  expect(box?.height, where).toBeGreaterThanOrEqual(24);
   const width = page.viewportSize()?.width ?? 0;
+  const target = width < 768 ? 44 : 24;
+  expect(box?.width, where).toBeGreaterThanOrEqual(target);
+  expect(box?.height, where).toBeGreaterThanOrEqual(target);
   expect(await page.evaluate(findReflowProblems, width), where).toEqual([]);
 }
 
