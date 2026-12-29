@@ -26,10 +26,10 @@ no API contract, no drive file and no guide file changes.
 
 ## Tasks
 
-- [ ] **Task 1:** the text, the menu and the Help box in `packages/ui`. TC 05, 06, 09, 12.
-- [ ] **Task 2:** the helper and the step of the guide in `apps/portal/lib`. TC 03, 04.
-- [ ] **Task 3:** the list, the form, My applications and the help page. TC 01 to 03, 05 to 08, 10, 11.
-- [ ] **Task 4:** the browser tests. TC 13 to 17.
-- [ ] **Task 5:** the roadmap, the go-live list, the item gate and the pull request.
+- [x] **Task 1:** the text, the menu and the Help box in `packages/ui`. TC 05, 06, 09, 12.
+- [x] **Task 2:** the helper and the step of the guide in `apps/portal/lib`. TC 03, 04.
+- [x] **Task 3:** the list, the form, My applications and the help page. TC 01 to 03, 05 to 08, 10, 11.
+- [x] **Task 4:** the browser tests. TC 13 to 17.
+- [x] **Task 5:** the roadmap, the go-live list, the item gate and the pull request.
 
 Each task has its `test(red)` commit first.
