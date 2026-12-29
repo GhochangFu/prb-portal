@@ -140,6 +140,14 @@
       "title": "Profile: education",
       "lead": "Add each examination that you passed. Keep your mark sheets near you.",
       "fields": {
+        "items.0.marks": {
+          "action": "Type the percentage of your marks, for example 61 or 61.5.",
+          "note": "You must give the percentage of marks or the grade."
+        },
+        "items.0.grade": {
+          "action": "If your mark sheet has a grade and no marks, type the grade.",
+          "note": "Leave this field empty if you gave the percentage of marks."
+        },
         "add": {
           "action": "Select this button for each qualification. The fields of the qualification then open above it."
         },
@@ -224,7 +232,7 @@
     },
     "documents": {
       "title": "Your documents",
-      "lead": "The table shows only the documents that you need. It also shows the type and the size of each file.",
+      "lead": "The table shows each document and why it is needed. Upload each file that has a button. The table also shows the type and the size of the file.",
       "fields": {
         "next": {
           "action": "Select this button when all files are uploaded."
