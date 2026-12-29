@@ -194,6 +194,8 @@ export interface SubmittedFacts {
   paymentState: PaymentState;
   /** R1-121: 0 when the server refuses each edit of the application (held, cancelled, none left). */
   editsLeft: number;
+  /** R1-147: the candidate saved an edit after the submit. */
+  edited: boolean;
 }
 
 // The draft of the account of a request (planner decision P7).
@@ -789,6 +791,7 @@ export class ApplicationDraftService {
       submittedAt: application.submittedAt,
       place: application.place,
       paymentState: application.paymentState,
+      edited: application.editCount > 0,
       // As checkState of the edit service; the view checks the dates and the fields of the window.
       editsLeft:
         application.state === 'submitted'

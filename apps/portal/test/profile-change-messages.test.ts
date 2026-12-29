@@ -24,12 +24,6 @@ const api = vi.hoisted(() => ({
   requestContactOtp: vi.fn(),
   verifyContactOtp: vi.fn(),
   changeContact: vi.fn(),
-  // The session warning of the page reads the times after the page shows.
-  readSessionTimes: () =>
-    Promise.resolve({
-      ok: true,
-      value: { idleExpiresInSeconds: 1800, absoluteExpiresInSeconds: 28800 },
-    }),
 }));
 
 vi.mock('next/headers', () => ({
@@ -48,7 +42,15 @@ vi.mock('../lib/candidate-api.server', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...server,
 }));
-vi.mock('../lib/account-api.client', () => api);
+vi.mock('../lib/account-api.client', () => ({
+  ...api,
+  // The session warning reads the times after the page shows.
+  readSessionTimes: () =>
+    Promise.resolve({
+      ok: true,
+      value: { idleExpiresInSeconds: 1800, absoluteExpiresInSeconds: 28800 },
+    }),
+}));
 vi.mock('../lib/account-api.server', () => ({
   loadAccountView: () =>
     Promise.resolve({

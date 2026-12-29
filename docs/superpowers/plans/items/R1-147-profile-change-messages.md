@@ -8,7 +8,7 @@ they are. Test cases:
 after the save, and on the application (owner decision of 2026-12-29).
 
 **The data does not change.** A draft uses the profile of today. A submit stores the profile in the
-application (design §6.2). This item adds only texts, and 1 key of the draft view for message 4.
+application (design §6.2). This item adds only texts, and 2 optional keys of the draft view (messages 3 and 4).
 
 ## Decisions
 
@@ -23,7 +23,7 @@ application (design §6.2). This item adds only texts, and 1 key of the draft vi
 | P7  | **No migration.** `candidate_profile.updated_at` and `application_draft.created_at` exist. A save of the same values writes nothing, so its time does not change.                                                                                                                                                  |
 | P8  | **1 clock.** The draft has the time of the service clock; the profile had the time of the database. 2 clocks can give a wrong message when the candidate saves the profile and starts an application at once. The save of the profile now writes `updated_at` from the service clock, as `candidate_account` does. |
 | P9  | **The key `profileChanged`** is optional in the draft view, and only `true` is sent. An older portal drops it. A portal with an older API shows no message.                                                                                                                                                        |
-| P10 | **Message 3** uses `submittedAt`, which the view has. It is between the confirmation and the stored answers.                                                                                                                                                                                                       |
+| P10 | **Message 3** uses `submittedAt`, which the view has. It is between the confirmation and the stored answers. After a saved edit (`edit_count`, design §8.6) the answers are not only those of the submit, so the view has the optional key `edited` and the text also names the saved changes.                     |
 | P11 | **`profile.intro` stays.** It is at the top of the page, and the notice is at the end of a form. The warning of R1-142 beside the category stays too (owner decision of 2026-12-28).                                                                                                                               |
 
 ## Limits
@@ -35,10 +35,10 @@ application (design §6.2). This item adds only texts, and 1 key of the draft vi
 
 ## Tasks
 
-- [ ] **Task 1:** texts in `en.json` and `bn.json`, `i18n-later.ts`, `i18n-r1-147.test.ts` (TC-30).
-- [ ] **Task 2:** `writeSection` with the time of the service (TC-23), `profileOf` with the time of the
+- [x] **Task 1:** texts in `en.json` and `bn.json`, `i18n-later.ts`, `i18n-r1-147.test.ts` (TC-30).
+- [x] **Task 2:** `writeSection` with the time of the service (TC-23), `profileOf` with the time of the
       profile, `buildDraftView` and the parser with `profileChanged` (TC-20 to TC-22).
-- [ ] **Task 3:** `components/profile/applications.ts`, `ChangeNotice`, `SavedText`, the forms, the page
+- [x] **Task 3:** `components/profile/applications.ts`, `ChangeNotice`, `SavedText`, the forms, the page
       of the profile and the 2 contact pages (TC-01 to TC-08).
-- [ ] **Task 4:** message 3 in `SubmittedScreen`, message 4 in `ApplyScreen` (TC-10, TC-11).
-- [ ] **Task 5:** the browser test (TC-40), the README, the roadmap, the item gate and the pull request.
+- [x] **Task 4:** message 3 in `SubmittedScreen`, message 4 in `ApplyScreen` (TC-10, TC-11).
+- [x] **Task 5:** the browser test (TC-40), the README, the roadmap, the item gate and the pull request.

@@ -222,6 +222,8 @@ export function buildDraftView(input: {
     paymentState: PaymentState;
     /** R1-121: the edits that the server still permits. None (the PDF job) or 0: no editWindow. */
     editsLeft?: number;
+    /** R1-147: the candidate saved an edit after the submit. */
+    edited?: boolean;
   };
   /** The name of the account (planner decision P5). */
   applicantName: string;
@@ -293,6 +295,7 @@ export function buildDraftView(input: {
     declarations: storedDeclarationsOf(draft.declarations),
     documents: documentRowsOf(facts, rules, effective),
     applicantName: input.applicantName,
+    ...(submitted?.edited === true ? { edited: true } : {}),
     ...(submitted === undefined && input.profileChanged === true ? { profileChanged: true } : {}),
   };
 }
