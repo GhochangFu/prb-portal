@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import { E2E_GUIDES_DIR } from './e2e/guides-dir';
 import { API_PORT, E2E_ORIGIN, FILES_ORIGIN, PORTAL_PORT } from './e2e/profile/proxy';
 
 const port = PORTAL_PORT;
@@ -74,6 +75,8 @@ export default defineConfig({
       // A test sets the clock and sees the result at the next load (R1-97 D-8). After a failed
       // request the copy still serves.
       PUBLIC_DRIVES_COPY_SECONDS: '0',
+      // The guide script writes the guide of the test drive here (R1-144).
+      GUIDES_DIR: E2E_GUIDES_DIR,
     },
   },
 });
