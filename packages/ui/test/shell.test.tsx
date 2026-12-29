@@ -341,10 +341,18 @@ describe('PortalHeader', () => {
     const nav = one(host, 'nav');
     expect(nav.getAttribute('aria-label')).toBe('প্রধান');
     const links = [...nav.querySelectorAll('a')];
-    expect(texts(links)).toEqual(['ড্যাশবোর্ড', 'বিজ্ঞপ্তি', 'আমার আবেদন', 'অ্যাডমিট কার্ড', 'প্রোফাইল']);
+    expect(texts(links)).toEqual([
+      'ড্যাশবোর্ড',
+      'বিজ্ঞপ্তি',
+      'কীভাবে আবেদন করবেন',
+      'আমার আবেদন',
+      'অ্যাডমিট কার্ড',
+      'প্রোফাইল',
+    ]);
     expect(links.map((a) => a.getAttribute('href'))).toEqual([
       '/bn/dashboard',
       '/bn/drives',
+      '/bn/help#how',
       '/bn/applications',
       '/bn/admit-cards',
       '/bn/profile',

@@ -158,6 +158,41 @@ async function checkMenu(page: Page, lang: 'en' | 'bn', label: string): Promise<
   expect(overlaps(boxes), label).toEqual([]);
 }
 
+test('TC-R1-150-17 the menu after the log-in is on 1 line at each text size, in 2 languages', async ({
+  page,
+}) => {
+  // 1280 px, and the lowest width of the full bar: 1024 px, at A+ 1229 px.
+  for (const [size, lowest] of [
+    ['90', 1024],
+    ['100', 1024],
+    ['120', 1229],
+  ] as const) {
+    for (const width of [1280, lowest]) {
+      for (const lang of ['en', 'bn'] as const) {
+        const label = `${lang} ${size} at ${String(width)} px`;
+        await page.setViewportSize({ width, height: 800 });
+        await open(page, 'portal-shell', { lang, size, params: { signedIn: '1' } });
+        const links = await page.locator('.rb-bar-nav a').all();
+        expect(links.length, label).toBe(6);
+        const boxes: { name: string; box: Box }[] = [];
+        for (const link of links) {
+          boxes.push({ name: (await link.textContent()) ?? '', box: await boxOf(link) });
+        }
+        const bar = await boxOf(page.locator('.rb-bar-in'));
+        const [first] = boxes;
+        for (const { name, box } of boxes) {
+          near(box.bottom, first?.box.bottom ?? 0, `${label} ${name}`);
+          expect(box.right, `${label} ${name}`).toBeLessThanOrEqual(bar.right + 0.5);
+          expect(box.height, `${label} ${name}`).toBeGreaterThanOrEqual(24);
+        }
+        expect(overlaps(boxes), label).toEqual([]);
+        expect(overlaps(await headerItems(page)), label).toEqual([]);
+        expect(await page.evaluate(findReflowProblems, width), label).toEqual([]);
+      }
+    }
+  }
+});
+
 test('TC-R1-58-15 the bar at middle widths and at A+ in Bengali', async ({ page }) => {
   // R1-96: the full bar starts at 1229 px at A+, and at 1024 px at A.
   for (const viewport of [V1200, V1024, V768]) {

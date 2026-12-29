@@ -44,6 +44,7 @@ const SIGNED_OUT_NAV: readonly PortalNavKey[] = ['home', 'adverts', 'how', 'faq'
 const SIGNED_IN_NAV: readonly PortalNavKey[] = [
   'dashboard',
   'adverts',
+  'how',
   'applications',
   'admit',
   'profile',

@@ -4,11 +4,13 @@
 import { type ReactElement, useId } from 'react';
 import type { EligibilityRow } from '../content/EligibilityList.js';
 import { Icon } from '../primitives/Icon.js';
-import { type Lang, t } from '../text/i18n.js';
+import { type Lang, type MessageKey, t } from '../text/i18n.js';
 
 export interface HelpLinks {
   information: string;
   howToApply: string;
+  /** The guide of the drive (R1-150): a new tab keeps the typed values of the form. */
+  howToApplyNewTab?: boolean;
   faq: string;
   query: string;
 }
@@ -92,19 +94,26 @@ export function EligibilityCard({
 
 export function HelpCard({ lang, links }: { lang: Lang; links: HelpLinks }): ReactElement {
   const id = useId();
-  const items = [
+  const items: readonly { key: MessageKey; href: string; newTab?: boolean | undefined }[] = [
     { key: 'side.information', href: links.information },
-    { key: 'nav.how', href: links.howToApply },
+    { key: 'nav.how', href: links.howToApply, newTab: links.howToApplyNewTab },
     { key: 'side.faq', href: links.faq },
     { key: 'footer.linkQuery', href: links.query },
-  ] as const;
+  ];
   return (
     <section className="rb-sidecard" aria-labelledby={id}>
       <h2 id={id}>{t(lang, 'side.help')}</h2>
       <ul className="rb-sidelinks">
         {items.map((item) => (
           <li key={item.key}>
-            <a href={item.href}>{t(lang, item.key)}</a>
+            {item.newTab === true ? (
+              <a href={item.href} target="_blank" rel="noopener">
+                {t(lang, item.key)}
+                <span className="rb-sr">{` (${t(lang, 'side.newTab')})`}</span>
+              </a>
+            ) : (
+              <a href={item.href}>{t(lang, item.key)}</a>
+            )}
           </li>
         ))}
       </ul>

@@ -1392,7 +1392,7 @@ test('TC-R1-96-35 the header has a navy row and an orange menu bar', async ({ pa
       expect(paint['background-repeat'].split(', ')[0], label).toBe('no-repeat');
       await expect(page.locator('.rb-wave'), label).toHaveCount(0);
       const links = page.locator('.rb-bar-nav a');
-      await expect(links, label).toHaveCount(5);
+      await expect(links, label).toHaveCount(6);
       const current = page.locator('.rb-bar-nav a[aria-current="page"]');
       expect(await css(current, ['background-color', 'color', 'font-weight']), label).toEqual({
         'background-color': await token(page, '--surface'),
@@ -1436,7 +1436,7 @@ test('TC-R1-96-36 the header fits from 1024 px with the longest name', async ({ 
           const tops = await page
             .locator('.rb-bar-nav a')
             .evaluateAll((links) => links.map((link) => link.getBoundingClientRect().bottom));
-          expect(tops, label).toHaveLength(5);
+          expect(tops, label).toHaveLength(6);
           expect(Math.max(...tops) - Math.min(...tops), label).toBeLessThanOrEqual(1);
         }
         const user = page.locator('.rb-header-user-name').first();
