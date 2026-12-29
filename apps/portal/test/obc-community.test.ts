@@ -47,7 +47,7 @@ function form(
       version: 3,
       personal: { ...PERSONAL, ...personal },
       permanentState: WB,
-      submitted,
+      applications: submitted === null ? null : { submitted, inProgress: [] },
     }),
   ).container;
 }

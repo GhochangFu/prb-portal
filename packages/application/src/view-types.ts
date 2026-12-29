@@ -199,4 +199,9 @@ export interface DraftView {
   documents: DraftDocument[];
   /** The name of the account (R1-60, planner decision P5). */
   applicantName: string;
+  /** R1-147: true when the profile changed after the start of the draft. Else no key; a submitted
+   *  application never has it. */
+  profileChanged?: boolean;
+  /** R1-147: true when the candidate saved an edit of the submitted application. Else no key. */
+  edited?: boolean;
 }

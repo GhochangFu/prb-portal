@@ -53,7 +53,7 @@ import { SVC_H, driveChanges, driveEvents, saveSection } from './draft-world.js'
 import { keyOfLink, pdf, pdfBytes, seedDocument } from './pdf-world.js';
 import { fileRows, link } from './files-world.js';
 import type { ProfileWorld } from './profile-world.js';
-import { countsOf, useSubmitWorld } from './submit-world.js';
+import { countsOf, readDraft, useSubmitWorld } from './submit-world.js';
 
 const world = useSubmitWorld();
 
@@ -111,6 +111,16 @@ async function unchanged(
 }
 
 describe('the allowed fields and the values of an edit', () => {
+  it('TC-R1-147-25 the submitted view has the key edited only after a saved edit', async () => {
+    const { w, c } = await setup();
+    const { a, token } = await ready(w, c, E1);
+    expect(bodyOf(await readDraft(c, a.cookie, DE))).not.toHaveProperty('edited');
+    bodyOf(await save(c, a.cookie, DE, B1(token)));
+    const view = bodyOf(await readDraft(c, a.cookie, DE));
+    expect(view).toMatchObject({ state: 'submitted', edited: true });
+    expect((view.values as JsonObject).service_years).toBe(5);
+  });
+
   it('TC-R1-22-14 E with B1: 200, version 2; only service_years changes in the row', async () => {
     const { w, c } = await setup();
     const { a, token } = await ready(w, c, E1);

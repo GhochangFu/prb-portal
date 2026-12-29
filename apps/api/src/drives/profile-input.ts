@@ -33,12 +33,13 @@ export function educationLevelOf(snapshot: ProfileSnapshot): string | null {
   return highestEducationLevel(snapshot.education);
 }
 
-/** The eligibility input and the snapshot of 1 read of the profile. `db`: prb_central as prb_app
+/** The eligibility input and the snapshot of 1 read of the profile, and the time of its last write
+ *  (R1-147; undefined: no profile row). `db`: prb_central as prb_app
  *  (the pool of the account runtime). */
 export async function profileOf(
   db: AccountRuntime['db'],
   account: CandidateAccount,
-): Promise<{ input: ProfileInput; snapshot: ProfileSnapshot }> {
+): Promise<{ input: ProfileInput; snapshot: ProfileSnapshot; changedAt: Date | undefined }> {
   const row = await readProfileRow(db, account.id);
   const permanent = row?.permanent ?? null;
   const communication = row?.communication ?? null;
@@ -77,6 +78,7 @@ export async function profileOf(
       education: view.education,
       languages: view.languages,
     },
+    changedAt: row?.updatedAt,
   };
 }
 

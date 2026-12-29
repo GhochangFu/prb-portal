@@ -222,6 +222,7 @@ function cardOf(extra: Record<string, unknown> = {}, lang: Lang = 'en', primaryL
       title: 'Address',
       save: fakeSave(extra) as unknown as SectionSave,
       primaryLabel,
+      changeNotice: createElement('p', { id: 'notice' }, 'The applications'),
       children: createElement('p', { id: 'child' }, 'The fields'),
     }),
   ).container;

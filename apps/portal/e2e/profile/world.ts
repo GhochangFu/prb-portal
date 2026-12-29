@@ -308,7 +308,7 @@ async function asUser<T>(url: string, fn: (client: pg.Client) => Promise<T>): Pr
 }
 
 // Writes OLD or FULL of the test-case file for the account (version 5). A test seed: the triggers
-// are off, so no audit row. The subdivision TS11 is the one of the police station TP111.
+// are off, so no audit row. The row is older than each draft of the tests (R1-147). The subdivision TS11 is the one of the police station TP111.
 async function writeRow(accountId: string, values: FullValues, withNew: boolean): Promise<void> {
   const old = [
     { level: 'madhyamik', board: 'WBBSE', year: 2019, rollNumber: null },
@@ -325,7 +325,7 @@ async function writeRow(accountId: string, values: FullValues, withNew: boolean)
     await c.query('set session_replication_role = replica');
     await c.query('delete from public.candidate_profile where account_id = $1', [accountId]);
     await c.query(
-      "insert into public.candidate_profile (account_id, version, father_name, mother_name, gender, category, marital_status, husband_name, religion, religion_other, community, perm_state_code, perm_line, perm_district_code, perm_subdivision_code, perm_police_station_code, perm_post_office, perm_pin_code, perm_railway_station, comm_same_as_perm, education, languages, obc_community) values ($1, 5, 'SUBRATA MONDAL', 'MITA MONDAL', 'female', $2, $3, $4, $5, $6, $7, 'IN-WB', '12/3 Station Road, Ushagram', 'TD1', 'TS11', 'TP111', 'Ushagram', '713303', 'Asansol Junction', true, $8::jsonb, $9::jsonb, $10)",
+      "insert into public.candidate_profile (account_id, created_at, updated_at, version, father_name, mother_name, gender, category, marital_status, husband_name, religion, religion_other, community, perm_state_code, perm_line, perm_district_code, perm_subdivision_code, perm_police_station_code, perm_post_office, perm_pin_code, perm_railway_station, comm_same_as_perm, education, languages, obc_community) values ($1, '2024-01-01T00:00:00Z', '2024-01-01T00:00:00Z', 5, 'SUBRATA MONDAL', 'MITA MONDAL', 'female', $2, $3, $4, $5, $6, $7, 'IN-WB', '12/3 Station Road, Ushagram', 'TD1', 'TS11', 'TP111', 'Ushagram', '713303', 'Asansol Junction', true, $8::jsonb, $9::jsonb, $10)",
       [
         accountId,
         values.category,

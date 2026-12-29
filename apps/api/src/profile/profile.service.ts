@@ -477,7 +477,7 @@ export class ProfileService {
               const fields = await masters(trx);
               if (fields.length > 0) throw new MastersRefused(fields);
             }
-            const next = await writeSection(trx, account.id, version, change);
+            const next = await writeSection(trx, account.id, version, change, this.runtime.now());
             if (next === undefined) throw new VersionMoved();
             return next;
           },

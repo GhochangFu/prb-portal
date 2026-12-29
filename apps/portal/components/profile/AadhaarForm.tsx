@@ -7,7 +7,7 @@
 // form writes nothing to localStorage or sessionStorage. Layout A (R1-78): the field is in 1 cell
 // of a field grid and fills it (no width).
 import { checkAadhaar } from '@prb/profile/rules';
-import { FieldGrid, FieldGridItem, TextField, t, type Lang } from '@prb/ui';
+import { FieldGrid, FieldGridItem, Notice, TextField, t, type Lang } from '@prb/ui';
 import type { ReactElement } from 'react';
 import { textOf } from './formData';
 import { SectionForm } from './SectionForm';
@@ -45,6 +45,8 @@ export function AadhaarForm({ lang, version, remove }: AadhaarFormProps): ReactE
   // The field adds the text "(optional)" to its label itself.
   const title = t(lang, 'profile.section.personal');
   const label = t(lang, 'profile.aadhaar.label');
+  // R1-147: the copy of the profile in an application has no Aadhaar number (ProfileSnapshot).
+  const changeNotice = <Notice tone="info">{t(lang, 'profile.change.aadhaar')}</Notice>;
   if (remove) {
     return (
       <SectionForm
@@ -52,13 +54,14 @@ export function AadhaarForm({ lang, version, remove }: AadhaarFormProps): ReactE
         title={title}
         save={save}
         primaryLabel={t(lang, 'profile.aadhaar.removeConfirm')}
+        changeNotice={changeNotice}
       >
         <p>{t(lang, 'profile.aadhaar.removeQuestion')}</p>
       </SectionForm>
     );
   }
   return (
-    <SectionForm lang={lang} title={title} save={save}>
+    <SectionForm lang={lang} title={title} save={save} changeNotice={changeNotice}>
       <FieldGrid>
         <FieldGridItem>
           <TextField

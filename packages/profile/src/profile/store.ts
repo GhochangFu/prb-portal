@@ -33,6 +33,11 @@ export interface ProfileRow {
   languages: LanguageItem[];
 }
 
+// A row of the table: the values and the time of the last write (R1-147).
+export interface StoredProfileRow extends ProfileRow {
+  updatedAt: Date;
+}
+
 // active: the row and its parents are active.
 export interface MasterView {
   code: string;
@@ -82,6 +87,7 @@ interface DbProfileRow {
   comm_same_as_perm: boolean | null;
   education: EducationItem[];
   languages: LanguageItem[];
+  updated_at: Date;
   perm_state_code: string | null;
   perm_line: string | null;
   perm_district_code: string | null;
@@ -156,12 +162,12 @@ export function sixKeyEducation(items: readonly StoredEducationItem[]): Educatio
 export async function readProfileRow(
   db: Kysely<unknown> | Transaction<unknown>,
   accountId: string,
-): Promise<ProfileRow | undefined> {
+): Promise<StoredProfileRow | undefined> {
   const result = await sql<DbProfileRow>`
     select account_id, version, father_name, mother_name, gender, category,
            marital_status, husband_name, religion, religion_other, community,
            obc_community, residence_state_code, aadhaar_ciphertext, aadhaar_key_id, comm_same_as_perm, education, languages,
-           perm_state_code, perm_line, perm_district_code, perm_district_name,
+           updated_at, perm_state_code, perm_line, perm_district_code, perm_district_name,
            perm_police_station_code, perm_police_station_name, perm_post_office, perm_pin_code,
            perm_railway_station,
            comm_state_code, comm_line, comm_district_code, comm_district_name,
@@ -214,6 +220,7 @@ export async function readProfileRow(
     }),
     education: sixKeyEducation(row.education),
     languages: row.languages,
+    updatedAt: row.updated_at,
   };
 }
 
@@ -352,12 +359,14 @@ function versionOfResult(rows: readonly { version: number }[]): number | undefin
 // Writes the section. expectedVersion 0: a new row with version 1, only when the account has no
 // row. Else: the columns of the section change and the version goes up by 1, only when the stored
 // version is expectedVersion. Gives the new version, or undefined when no row was written (another
-// change won). Call it in withAudit: the audit trigger records the row change.
+// change won). Call it in withAudit: the audit trigger records the row change. now: the time of the
+// service clock, the clock of the application drafts, so that the 2 times can be compared (R1-147).
 export async function writeSection(
   trx: Transaction<unknown>,
   accountId: string,
   expectedVersion: number,
   change: SectionChange,
+  now: Date,
 ): Promise<number | undefined> {
   if (change.section === 'personal') {
     const {
@@ -375,11 +384,11 @@ export async function writeSection(
     const residence = change.residenceStateCode ?? null;
     if (expectedVersion === 0) {
       const result = await sql<{ version: number }>`
-        insert into candidate_profile (account_id, version, father_name, mother_name, gender,
+        insert into candidate_profile (account_id, version, created_at, updated_at, father_name, mother_name, gender,
                                        category, marital_status, husband_name, religion,
                                        religion_other, community, obc_community,
                                        residence_state_code)
-        values (${accountId}, ${FIRST_VERSION}, ${fatherName}, ${motherName}, ${gender},
+        values (${accountId}, ${FIRST_VERSION}, ${now}, ${now}, ${fatherName}, ${motherName}, ${gender},
                 ${category}, ${maritalStatus}, ${husbandName}, ${religion}, ${religionOther},
                 ${community}, ${obcCommunity}, ${residence})
         on conflict (account_id) do nothing
@@ -394,7 +403,7 @@ export async function writeSection(
              religion_other = ${religionOther}, community = ${community},
              obc_community = ${obcCommunity},
              residence_state_code = coalesce(residence_state_code, ${residence}),
-             version = version + 1, updated_at = now()
+             version = version + 1, updated_at = ${now}
        where account_id = ${accountId} and version = ${expectedVersion}
        returning version`.execute(trx);
     return versionOfResult(result.rows);
@@ -410,14 +419,14 @@ export async function writeSection(
     // null, so the subdivision is null.
     if (expectedVersion === 0) {
       const result = await sql<{ version: number }>`
-        insert into candidate_profile (account_id, version, residence_state_code,
+        insert into candidate_profile (account_id, version, created_at, updated_at, residence_state_code,
           perm_state_code, perm_line, perm_district_code, perm_district_name,
           perm_subdivision_code, perm_police_station_code, perm_police_station_name,
           perm_post_office, perm_pin_code, perm_railway_station, comm_same_as_perm,
           comm_state_code, comm_line, comm_district_code, comm_district_name,
           comm_subdivision_code, comm_police_station_code, comm_police_station_name,
           comm_post_office, comm_pin_code, comm_railway_station)
-        values (${accountId}, ${FIRST_VERSION}, ${p.stateCode},
+        values (${accountId}, ${FIRST_VERSION}, ${now}, ${now}, ${p.stateCode},
           ${p.stateCode}, ${p.line}, ${p.districtCode}, ${p.districtName},
           (select ps.subdivision_code from police_station ps where ps.code = ${p.policeStationCode}),
           ${p.policeStationCode}, ${p.policeStationName},
@@ -455,7 +464,7 @@ export async function writeSection(
              category = ${fix === undefined ? sql`category` : fix.category},
              community = ${fix === undefined ? sql`community` : fix.community},
              obc_community = ${fix === undefined ? sql`obc_community` : null},
-             version = version + 1, updated_at = now()
+             version = version + 1, updated_at = ${now}
        where account_id = ${accountId} and version = ${expectedVersion}
        returning version`.execute(trx);
     return versionOfResult(result.rows);
@@ -465,15 +474,15 @@ export async function writeSection(
     const items = JSON.stringify(change.items);
     if (expectedVersion === 0) {
       const result = await sql<{ version: number }>`
-        insert into candidate_profile (account_id, version, education)
-        values (${accountId}, ${FIRST_VERSION}, ${items}::jsonb)
+        insert into candidate_profile (account_id, version, created_at, updated_at, education)
+        values (${accountId}, ${FIRST_VERSION}, ${now}, ${now}, ${items}::jsonb)
         on conflict (account_id) do nothing
         returning version`.execute(trx);
       return versionOfResult(result.rows);
     }
     const result = await sql<{ version: number }>`
       update candidate_profile
-         set education = ${items}::jsonb, version = version + 1, updated_at = now()
+         set education = ${items}::jsonb, version = version + 1, updated_at = ${now}
        where account_id = ${accountId} and version = ${expectedVersion}
        returning version`.execute(trx);
     return versionOfResult(result.rows);
@@ -482,15 +491,15 @@ export async function writeSection(
     const items = JSON.stringify(change.items);
     if (expectedVersion === 0) {
       const result = await sql<{ version: number }>`
-        insert into candidate_profile (account_id, version, languages)
-        values (${accountId}, ${FIRST_VERSION}, ${items}::jsonb)
+        insert into candidate_profile (account_id, version, created_at, updated_at, languages)
+        values (${accountId}, ${FIRST_VERSION}, ${now}, ${now}, ${items}::jsonb)
         on conflict (account_id) do nothing
         returning version`.execute(trx);
       return versionOfResult(result.rows);
     }
     const result = await sql<{ version: number }>`
       update candidate_profile
-         set languages = ${items}::jsonb, version = version + 1, updated_at = now()
+         set languages = ${items}::jsonb, version = version + 1, updated_at = ${now}
        where account_id = ${accountId} and version = ${expectedVersion}
        returning version`.execute(trx);
     return versionOfResult(result.rows);
@@ -500,8 +509,8 @@ export async function writeSection(
   const keyId = change.value?.keyId ?? null;
   if (expectedVersion === 0) {
     const result = await sql<{ version: number }>`
-      insert into candidate_profile (account_id, version, aadhaar_ciphertext, aadhaar_key_id)
-      values (${accountId}, ${FIRST_VERSION}, ${bytes}, ${keyId})
+      insert into candidate_profile (account_id, version, created_at, updated_at, aadhaar_ciphertext, aadhaar_key_id)
+      values (${accountId}, ${FIRST_VERSION}, ${now}, ${now}, ${bytes}, ${keyId})
       on conflict (account_id) do nothing
       returning version`.execute(trx);
     return versionOfResult(result.rows);
@@ -509,7 +518,7 @@ export async function writeSection(
   const result = await sql<{ version: number }>`
     update candidate_profile
        set aadhaar_ciphertext = ${bytes}, aadhaar_key_id = ${keyId}, version = version + 1,
-           updated_at = now()
+           updated_at = ${now}
      where account_id = ${accountId} and version = ${expectedVersion}
      returning version`.execute(trx);
   return versionOfResult(result.rows);

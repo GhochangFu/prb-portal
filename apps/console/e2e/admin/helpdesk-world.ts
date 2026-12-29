@@ -427,26 +427,38 @@ async function writeProfile(accountId: string, aadhaar: string): Promise<void> {
       db,
       { ...SEED_CONTEXT, objectType: 'candidate_profile', objectId: accountId },
       async (trx) => {
-        await writeSection(trx, accountId, 0, {
-          section: 'personal',
-          values: {
-            fatherName: 'SUBRATA MONDAL',
-            motherName: 'MITA MONDAL',
-            gender: 'female',
-            category: 'UR',
-            // R1-61: the legacy fields; the detail shows them through the profile view.
-            maritalStatus: 'unmarried',
-            husbandName: null,
-            religion: null,
-            religionOther: null,
-            community: null,
-            obcCommunity: null,
+        await writeSection(
+          trx,
+          accountId,
+          0,
+          {
+            section: 'personal',
+            values: {
+              fatherName: 'SUBRATA MONDAL',
+              motherName: 'MITA MONDAL',
+              gender: 'female',
+              category: 'UR',
+              // R1-61: the legacy fields; the detail shows them through the profile view.
+              maritalStatus: 'unmarried',
+              husbandName: null,
+              religion: null,
+              religionOther: null,
+              community: null,
+              obcCommunity: null,
+            },
           },
-        });
-        await writeSection(trx, accountId, 1, {
-          section: 'aadhaar',
-          value: encryptAadhaar(ring, accountId, aadhaar),
-        });
+          new Date(),
+        );
+        await writeSection(
+          trx,
+          accountId,
+          1,
+          {
+            section: 'aadhaar',
+            value: encryptAadhaar(ring, accountId, aadhaar),
+          },
+          new Date(),
+        );
       },
     ),
   );

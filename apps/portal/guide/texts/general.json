@@ -212,7 +212,7 @@
     },
     "signature": {
       "title": "Your signature",
-      "lead": "Sign your full name with a black or blue pen on white paper. Take a picture of it. Then upload the picture in the same way as the photograph.",
+      "lead": "Sign your full name in longhand on paper. Take a picture of it. Then upload the picture in the same way as the photograph.",
       "fields": {
         "signature": {
           "action": "Select this button and choose the picture of your signature."

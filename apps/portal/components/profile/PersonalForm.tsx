@@ -35,6 +35,8 @@ import {
   type Lang,
 } from '@prb/ui';
 import { useState, type ReactElement } from 'react';
+import { NO_APPLICATIONS, type ProfileApplications } from './applications';
+import { ChangeNotice } from './ChangeNotice';
 import { CATEGORY_KEYS, GENDER_KEYS, MARITAL_STATUS_KEYS, RELIGION_KEYS } from './messages';
 import { personalBodyOf } from './personalBody';
 import { ResidenceStateFields, STATE_FIELD } from './ResidenceStateFields';
@@ -63,14 +65,9 @@ export interface PersonalFormProps {
   /** R1-93 (owner answer Q7 b): the locked state of permanent residence; null: no state yet.
    *  Another state locks the category to UR. */
   permanentState?: MasterView | null;
-  /** R1-142: the submitted applications, for the warning at a change of the category. null: the
-   *  list did not load, so the warning shows with no names. */
-  submitted?: readonly SubmittedApplication[] | null;
-}
-
-export interface SubmittedApplication {
-  name: string;
-  applicationNo: string;
+  /** The candidate's own applications: for the notice (R1-147), and for the warning at a change of the
+   *  category (R1-142). null: the list did not load, so the 2 texts show with no names. */
+  applications?: ProfileApplications | null;
 }
 
 export function PersonalForm({
@@ -78,8 +75,9 @@ export function PersonalForm({
   version,
   personal,
   permanentState = null,
-  submitted = [],
+  applications = NO_APPLICATIONS,
 }: PersonalFormProps): ReactElement {
+  const submitted = applications === null ? null : applications.submitted;
   const locked = permanentState?.code ?? null;
   // The state that the candidate selects (no locked state); '' for no state.
   const [chosen, setChosen] = useState('');
@@ -114,7 +112,12 @@ export function PersonalForm({
   // The names of the religions are English on the Bengali page too.
   const english = lang === 'bn' ? 'en' : undefined;
   return (
-    <SectionForm lang={lang} title={t(lang, 'profile.section.personal')} save={save}>
+    <SectionForm
+      lang={lang}
+      title={t(lang, 'profile.section.personal')}
+      save={save}
+      changeNotice={<ChangeNotice lang={lang} applications={applications} />}
+    >
       <GroupHeading lang={lang} title={t(lang, 'profile.accountDetails')} />
       <FieldGrid>
         <FieldGridItem>
