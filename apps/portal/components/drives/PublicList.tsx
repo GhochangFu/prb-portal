@@ -27,7 +27,10 @@ const STATES: Readonly<
 };
 
 /** Open, coming, closed. The next last date is first; for the closed ones, the latest last date. */
-function compare(left: PublicAdvertisement, right: PublicAdvertisement): number {
+export function compareAdvertisements(
+  left: PublicAdvertisement,
+  right: PublicAdvertisement,
+): number {
   const dates = Date.parse(left.closesAtInstant) - Date.parse(right.closesAtInstant);
   return (
     STATES[left.window].order - STATES[right.window].order ||
@@ -80,7 +83,7 @@ function PublicCard({ lang, drive }: { lang: Lang; drive: PublicAdvertisement })
 }
 
 export function PublicList({ lang, data }: { lang: Lang; data: AdvertisementsView }): ReactElement {
-  const drives = data.status === 'ok' ? data.advertisements.toSorted(compare) : [];
+  const drives = data.status === 'ok' ? data.advertisements.toSorted(compareAdvertisements) : [];
   return (
     <>
       <div className="rb-inner-head">

@@ -346,6 +346,8 @@ describe('the drive card in layout A', () => {
         const prefix = lang === 'en' ? '' : '/bn';
         expect(links, label).toEqual([
           ...(name === 'not eligible' ? [`${prefix}/profile`] : []),
+          // R1-150: each state has the link to the advertisement.
+          `${prefix}/drives/${CODE}`,
           ...(start ? [`${prefix}/drives/${CODE}/apply`] : []),
         ]);
         // No empty cell, and no word of the code.

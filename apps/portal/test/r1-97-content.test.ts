@@ -470,10 +470,23 @@ function withoutAdded(page: string, lang: Lang, list: readonly string[]): string
     out.splice(index, 1);
   }
   if (page === 'advertisements') withoutCategory(lang, out);
+  if (page === 'advertisements') withoutSeeLinks(lang, out);
   if (page === 'profile') withoutObcCommunity(lang, out);
   if (page === 'profile') withoutChangeNotice(lang, out);
   if (page === 'submitted') withoutDetailsDate(lang, out);
   return out;
+}
+
+/** R1-150: each advertisement has the link to its page, 1 time, after its texts. No drive has a guide. */
+function withoutSeeLinks(lang: Lang, out: string[]): void {
+  const isSee = (entry: string): boolean =>
+    entry.startsWith('link ') && entry.includes(` ${t(lang, 'home.open.see')}: `);
+  const names = out
+    .filter((entry) => entry.startsWith('h2 ') && entry !== `h2 ${t(lang, 'drives.empty')}`)
+    .map((entry) => entry.slice(3));
+  const seen = out.filter(isSee).map((entry) => entry.slice(entry.indexOf(': ') + 2));
+  expect(seen, `${lang} the links to the advertisements`).toEqual(names);
+  out.splice(0, out.length, ...out.filter((entry) => !isSee(entry)));
 }
 
 /**

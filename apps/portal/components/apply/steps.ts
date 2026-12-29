@@ -18,7 +18,15 @@ import {
   type StepperState,
   type StepperStep,
 } from '@prb/ui';
-import { PREVIEW_STEP, UPLOADS_STEP, sectionHref } from '../../lib/drive-paths';
+import {
+  EDIT_STEP,
+  PREVIEW_STEP,
+  SUBMITTED_STEP,
+  UPLOADS_STEP,
+  guideHref,
+  sectionHref,
+} from '../../lib/drive-paths';
+import { formStepId, stepAnchor } from '../../lib/guide-step';
 import { profileValueText } from './display';
 import { uploadStepState } from './upload/declarations';
 
@@ -157,8 +165,44 @@ export function stripOfItem(item: DriveListItem, lang: Lang): StripValues {
   };
 }
 
-/** information `/help#information`, howToApply PORTAL_ROUTES.how, faq, query, each through languageHref. */
-export function helpLinksOf(lang: Lang): HelpLinks {
+/** The steps of the guide for the upload step of the form: the first one that the guide has. */
+const UPLOAD_GUIDE_STEPS = ['photo', 'signature', 'documents'];
+
+/**
+ * The step of the guide that agrees with a place of the application page (R1-150): a section ID,
+ * UPLOADS_STEP, PREVIEW_STEP, SUBMITTED_STEP or EDIT_STEP. undefined: the guide has no such step.
+ */
+export function guideStepOf(guideSteps: readonly string[], place: string): string | undefined {
+  if (place === EDIT_STEP) return undefined;
+  const wanted =
+    place === UPLOADS_STEP
+      ? UPLOAD_GUIDE_STEPS
+      : [place === PREVIEW_STEP || place === SUBMITTED_STEP ? place : formStepId(place)];
+  return wanted.find((id) => guideSteps.includes(id));
+}
+
+/** The guide of the drive for the Help card: the IDs of its steps and the place of the candidate. */
+export interface HelpGuide {
+  driveCode: string;
+  steps: readonly string[];
+  place: string;
+}
+
+/**
+ * information `/help#information`, howToApply PORTAL_ROUTES.how, faq, query, each through
+ * languageHref. With a guide (R1-150), howToApply opens it at the step of the place, in a new tab:
+ * the values of the form that are not saved stay.
+ */
+export function helpLinksOf(lang: Lang, guide?: HelpGuide): HelpLinks {
+  if (guide !== undefined) {
+    const step = guideStepOf(guide.steps, guide.place);
+    const anchor = step === undefined ? '' : `#${stepAnchor(step)}`;
+    return {
+      ...helpLinksOf(lang),
+      howToApply: `${guideHref(guide.driveCode, lang)}${anchor}`,
+      howToApplyNewTab: true,
+    };
+  }
   return {
     information: languageHref('/help#information', lang),
     howToApply: languageHref(PORTAL_ROUTES.how, lang),

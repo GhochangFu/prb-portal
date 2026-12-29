@@ -66,6 +66,10 @@ export interface ApplyFrameProps {
   current: string;
   /** The rows of the Eligibility check card; [] gives no card. */
   eligibility: readonly EligibilityRow[];
+  /** The step IDs of the guide "How to apply" of the drive (R1-150); null: the drive has no guide. */
+  guideSteps?: readonly string[] | null | undefined;
+  /** The place for the step of the guide, when it is not `current`. */
+  guidePlace?: string | undefined;
   children?: ReactNode;
 }
 
@@ -74,6 +78,8 @@ export function ApplyFrame({
   view,
   current,
   eligibility,
+  guideSteps,
+  guidePlace = current,
   children,
 }: ApplyFrameProps): ReactElement {
   return (
@@ -88,7 +94,12 @@ export function ApplyFrame({
               ...row,
               value: ruleText(row.value),
             }))}
-            help={helpLinksOf(lang)}
+            help={helpLinksOf(
+              lang,
+              guideSteps == null
+                ? undefined
+                : { driveCode: view.driveCode, steps: guideSteps, place: guidePlace },
+            )}
           />
         }
       >

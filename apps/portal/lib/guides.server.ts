@@ -99,6 +99,15 @@ export async function loadGuide(driveCode: string): Promise<Guide | null> {
   }
 }
 
+/**
+ * The drives of the list that have a correct guide (R1-150). loadGuide keeps each guide in memory, so
+ * a list only reads the state of the files. A damaged guide is not in the answer.
+ */
+export async function drivesWithGuide(driveCodes: readonly string[]): Promise<ReadonlySet<string>> {
+  const guides = await Promise.all(driveCodes.map(loadGuide));
+  return new Set(driveCodes.filter((_, index) => (guides[index] ?? null) !== null));
+}
+
 /** The bytes of a picture that the guide names, or `null`. */
 export async function loadGuidePicture(
   driveCode: string,

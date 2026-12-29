@@ -9,6 +9,7 @@ import { cleanup, render } from '@testing-library/react';
 import { createElement, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { GuideStep } from '../lib/guide-format.js';
 import { D4_ADS, adAt } from './advertisement-fixtures.js';
 import { draftView, driveItem } from './apply-fixtures.js';
 import { GUIDE_CODE, guideJson, guidesCopy, writeGuide } from './guide-fixtures.js';
@@ -243,11 +244,10 @@ describe('the list of the advertisements after the log-in', () => {
 });
 
 describe('the Help box of the application form', () => {
-  const step = guideJson().steps[0];
-  if (step === undefined) throw new Error('the test guide has no step');
+  const [first] = guideJson().steps as [GuideStep, ...GuideStep[]];
   /** The test guide with other step IDs. The pictures of a step are not a part of these tests. */
   function guideWith(ids: readonly string[]): ReturnType<typeof guideJson> {
-    return { ...guideJson(), steps: ids.map((id) => ({ ...step, id }) as typeof step) };
+    return { ...guideJson(), steps: ids.map((id) => ({ ...first, id })) };
   }
   const GUIDE = guideWith(['form-personal', 'form-service', 'photo', 'documents', 'submitted']);
 

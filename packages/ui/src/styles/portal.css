@@ -3558,6 +3558,17 @@ html[lang='bn'] .rb-portal .rb-inner-head .rb-pagehead-lead {
   padding-block: 0.625rem;
   border-radius: 0 0 var(--radius-lg) var(--radius-lg);
 }
+/* R1-150: the quiet links are at the left, on the line of the card text; the main button is last. */
+.rb-portal .rb-drive-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.25rem;
+  margin-inline-end: auto;
+}
+.rb-portal .rb-drive-card .rb-drive-links .rb-btn {
+  width: auto;
+  padding-inline: 0;
+}
 /* A fact: a small label and its value below it. */
 .rb-portal .rb-drive-card :is(.rb-deadline, .rb-drive-fact) {
   min-width: 0;
@@ -3567,9 +3578,6 @@ html[lang='bn'] .rb-portal .rb-inner-head .rb-pagehead-lead {
   background: none;
   color: var(--ink);
   font-weight: 400;
-}
-.rb-portal .rb-drive-card .rb-drive-head + .rb-deadline:last-child {
-  border-bottom: 0; /* a profile that is not complete: no rule and no action below */
 }
 .rb-portal .rb-drive-card .rb-drive-fact + .rb-drive-fact {
   border-left: var(--border-card) solid var(--line);
