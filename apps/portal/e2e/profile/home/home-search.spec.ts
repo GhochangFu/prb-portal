@@ -7,12 +7,12 @@ import { publishCopies, T_COPIES } from './drive-copies';
 const ALPHA = ['Applications are open: Alpha drive 1', 'Applications are open: Alpha drive 2'];
 
 test('TC-R1-97-33 search, no match, clear', async ({ page, drives }) => {
-  await publishCopies(
-    ['Alpha drive 1', 'Alpha drive 2', 'Beta drive 1', 'Beta drive 2'].map((name, index) => ({
-      code: `t_notice_${String(index + 1)}`,
-      name,
-    })),
-  );
+  await publishCopies([
+    { code: 't_notice_1', names: { en: 'Alpha drive 1', bn: 'পরীক্ষামূলক নিয়োগ ক ১' } },
+    { code: 't_notice_2', names: { en: 'Alpha drive 2', bn: 'পরীক্ষামূলক নিয়োগ ক ২' } },
+    { code: 't_notice_3', names: { en: 'Beta drive 1', bn: 'পরীক্ষামূলক নিয়োগ খ ১' } },
+    { code: 't_notice_4', names: { en: 'Beta drive 2', bn: 'পরীক্ষামূলক নিয়োগ খ ২' } },
+  ]);
   await drives.setClock(T_COPIES);
   await page.goto('/');
   const notices = page.locator('.rb-home-notice:visible');

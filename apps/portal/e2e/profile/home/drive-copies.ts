@@ -10,6 +10,12 @@ import { editedVersionFiles, publishForTest } from '@prb/drive-config/test-suppo
 import { readState } from '../state';
 
 const SOURCE = 'wbp_cons_2024';
+
+interface Names {
+  en: string;
+  bn: string;
+}
+
 /** The clock at which the copies are open, before "the last date is near". */
 export const T_COPIES = '2020-03-10T06:30:00.000Z';
 
@@ -25,7 +31,7 @@ const DATES = {
 
 async function copyFiles(
   code: string,
-  name: string,
+  names: Names,
 ): Promise<ReturnType<typeof editedVersionFiles>> {
   const root = await mkdtemp(join(tmpdir(), 'prb-e2e-copy-'));
   try {
@@ -42,7 +48,7 @@ async function copyFiles(
       driveCode: code,
       version: 1,
       edit: (edited) => {
-        Object.assign(edited, DATES, { names: { en: name, bn: name } });
+        Object.assign(edited, DATES, { names });
       },
     });
   } finally {
@@ -50,16 +56,19 @@ async function copyFiles(
   }
 }
 
-/** Records and publishes the copies. A second call records nothing. */
+/**
+ * Records and publishes the copies. The next tests can see them as closed, and the look tests permit no
+ * Latin text on a Bengali page: the Bengali name must be Bengali. A second call records nothing.
+ */
 export async function publishCopies(
-  copies: readonly { code: string; name: string }[],
+  copies: readonly { code: string; names: Names }[],
 ): Promise<void> {
   const url = readState()?.env.PRB_E2E_MIGRATOR_URL;
   if (url === undefined || url === '') throw new Error('PRB_E2E_MIGRATOR_URL is not set');
   const db = openDatabase<unknown>(parseConnectionUrl(url), 1);
   try {
-    for (const { code, name } of copies) {
-      const files = await copyFiles(code, name);
+    for (const { code, names } of copies) {
+      const files = await copyFiles(code, names);
       const result = await recordDriveConfig({
         files,
         actor: 'staff-0001',
