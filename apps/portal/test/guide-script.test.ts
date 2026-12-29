@@ -151,6 +151,15 @@ function row(id: string, y: number, h = 60, x = 0): PlacedField {
   return { id, desktop: { x, y, w: 200, h }, phone: { x: 0, y: y * 2, w: 300, h } };
 }
 
+test('TC-R1-144-14 the code is found after other digits, and not as a part of a longer number', () => {
+  for (const text of ['482915', '2018 4 8\n2 9 1 5', 'a 44 482915.', '4 8 482915']) {
+    expect(problemOf(text, [CODE]), text).toBe('secret');
+  }
+  for (const text of ['1482915', '4829150', '4 8 2 9 1', '48291', '']) {
+    expect(problemOf(text, [CODE]), text).toBeNull();
+  }
+});
+
 describe('TC-R1-144-16 the parts of a tall screen', () => {
   test('TC-R1-144-16 a part has at most 8 fields, and each field is in 1 part', () => {
     const fields = Array.from({ length: 18 }, (_, index) => row(`f${String(index)}`, index * 80));
