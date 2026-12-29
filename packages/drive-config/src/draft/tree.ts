@@ -5,6 +5,7 @@ import type { Json } from '@prb/drives';
 import type { LabelText } from '../publish/labels.js';
 import { seatMatrixView } from '../publish/seat-matrix-view.js';
 import type { BasicChange, DraftBasic, DraftOtherParts } from './types.js';
+import { withUnreserved } from './unreserved.js';
 
 export type Tree = Record<string, Json>;
 type PostRow = Extract<BasicChange, { part: 'posts' }>['posts'][number];
@@ -94,12 +95,16 @@ export function withVersion(
   };
 }
 
-/** The texts of a new draft: the source with the drive code and the version of the target. */
+/**
+ * The texts of a new draft: the source with the drive code and the version of the target, and with
+ * the name "Unreserved (UR)" of the category (R1-149).
+ */
 export function startTexts(
   source: { content: string; candidates: string },
   target: { driveCode: string; version: number },
 ): { config: string; candidates: string } {
-  return withVersion({ config: source.content, candidates: source.candidates }, target);
+  const config = canonicalText(withUnreserved(startTree(source.content)));
+  return withVersion({ config, candidates: source.candidates }, target);
 }
 
 function changeEditWindow(

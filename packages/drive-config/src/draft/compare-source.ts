@@ -6,6 +6,7 @@ import type { Json } from '@prb/drives';
 import type { SourceTexts } from './results.js';
 import { isTree, treeOf } from './tree.js';
 import type { Tree } from './tree.js';
+import { withUnreserved } from './unreserved.js';
 
 const MAX_PATHS = 20;
 /** The longest key of the input in a path. */
@@ -229,8 +230,14 @@ export function changedOutsideEditor(source: SourceTexts, draft: SourceTexts): s
   ) {
     return [''];
   }
-  const found: string[] = [];
+  let found: string[] = [];
   compare(config[0], config[1], '', CONFIG, found);
+  if (found.length > 0) {
+    // R1-149: the start of a draft gives the category UR its new name. A draft from before R1-149 is
+    // equal to the source itself; a mix of the 2 is a difference.
+    found = [];
+    compare(withUnreserved(config[0]), config[1], '', CONFIG, found);
+  }
   const esahaj = valueAt(config[1], 'esahaj');
   const esahajOff = isTree(esahaj) && valueAt(esahaj, 'enabled') === false;
   compareCandidates(candidates[0], candidates[1], esahajOff, found);
