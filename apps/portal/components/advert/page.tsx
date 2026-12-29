@@ -9,8 +9,8 @@ import type { ReactElement } from 'react';
 import { homeSessionUser } from '../../lib/account-api.server';
 import { SESSION_COOKIE } from '../../lib/candidate-api.server';
 import { PDF_FAILED } from '../../lib/drive-paths';
+import { loadOwnApplications } from '../../lib/own-applications.server';
 import { loadAdvertisement } from '../../lib/public-drives.server';
-import { loadOwnApplications } from '../applications/own-application';
 import { AdvertPath, AdvertScreen } from './AdvertScreen';
 
 export interface AdvertProps {

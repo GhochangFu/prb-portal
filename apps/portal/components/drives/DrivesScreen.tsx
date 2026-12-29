@@ -21,7 +21,7 @@ import { redirect } from 'next/navigation';
 import type { ReactElement } from 'react';
 import { SESSION_COOKIE, loadDrives } from '../../lib/candidate-api.server';
 import { drivesLogInHref } from '../../lib/drive-paths';
-import { loadOwnApplications } from '../applications/own-application';
+import { loadOwnApplications } from '../../lib/own-applications.server';
 import { DriveCard, sectionNames } from './DriveCard';
 
 /** The title of the page: `Advertisements – WBPRB` (TC-R1-62-36). */
