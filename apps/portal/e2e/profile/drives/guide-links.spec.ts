@@ -2,24 +2,22 @@
 // apply" from the list of the advertisements, the application form, My applications and the menu. The
 // guide is a copy of the test guide with 4 of its steps for the invented drive t_guide_2018. The
 // candidate is invented.
-import { copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { mergeTests, type Locator, type Page } from '@playwright/test';
 import { t, type Lang } from '@prb/ui';
 import { findReflowProblems } from '@prb/ui/testing';
-import { GUIDE_FILE, guideFiles, parseGuide } from '../../../lib/guide-format';
 import { E2E_GUIDES_DIR } from '../../guides-dir';
 import { axeViolations, setDisplayCookies, V1280, V390 } from '../../helpers';
 import { test as appsBase } from '../applications/applications-world';
 import { linkName } from '../home/home-world';
 import { ORIGIN } from '../world';
 import { ADDR_PLAIN } from './area-world';
-import { expect, GUIDE_DRIVE, T_GUIDE, test as guideBase } from './guide-world';
+import { expect, GUIDE_DRIVE, putGuide, T_GUIDE, test as guideBase } from './guide-world';
 
 const test = mergeTests(guideBase, appsBase);
 
 const FOLDER = join(E2E_GUIDES_DIR, GUIDE_DRIVE);
-const FIXTURE = new URL('../../../test/fixtures/guides/t_guide/', import.meta.url);
 const STEPS = ['sign-up', 'form-personal', 'form-papers', 'photo'];
 const NAMES = { en: 'Guide test drive 2018', bn: 'নির্দেশিকা পরীক্ষামূলক ড্রাইভ ২০১৮' };
 const LANGS: readonly Lang[] = ['en', 'bn'];
@@ -28,26 +26,6 @@ const VIEWS = [V1280, V390];
 const at = (lang: Lang, path: string): string => `${lang === 'bn' ? '/bn' : ''}${path}`;
 const DRIVE = `/drives/${GUIDE_DRIVE}`;
 const GUIDE = `${DRIVE}/how-to-apply`;
-
-/** The test guide in the folder of the drive, with the step IDs of STEPS and a picture for each. */
-async function putGuide(): Promise<void> {
-  const source = parseGuide(JSON.parse(await readFile(new URL(GUIDE_FILE, FIXTURE), 'utf8')));
-  const [first] = source?.steps ?? [];
-  if (source === null || first === undefined) throw new Error('the test guide is not correct');
-  const { width, height, file } = first.shots.desktop;
-  const steps = STEPS.map((id) => ({
-    ...first,
-    id,
-    shots: { desktop: { file: `${id}-${file}`, width, height } },
-    fields: first.fields.map((field) => ({ ...field, boxes: { desktop: field.boxes.desktop } })),
-  }));
-  const guide = parseGuide({ ...source, driveCode: GUIDE_DRIVE, steps });
-  if (guide === null) throw new Error('the guide of this test is not correct');
-  await rm(FOLDER, { recursive: true, force: true });
-  await mkdir(FOLDER, { recursive: true });
-  for (const name of guideFiles(guide)) await copyFile(new URL(file, FIXTURE), join(FOLDER, name));
-  await writeFile(join(FOLDER, GUIDE_FILE), JSON.stringify(guide));
-}
 
 /** The link with this exact name. */
 const linkIn = (root: Locator, name: string): Locator =>
@@ -75,7 +53,7 @@ async function onGuide(page: Page, lang: Lang, anchor = ''): Promise<void> {
 
 test.beforeEach(async ({ page, drives, area, guideDrive }) => {
   test.setTimeout(120_000);
-  await putGuide();
+  await putGuide(STEPS);
   // The profile of the candidate is saved at the time of today, then the clock goes into the window.
   await drives.setClock(new Date().toISOString());
   await area.cand(page, ADDR_PLAIN);

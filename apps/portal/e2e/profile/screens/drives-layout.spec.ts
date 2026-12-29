@@ -265,7 +265,8 @@ test.describe('the Advertisements list in layout A', () => {
     expect(await columnsOf(grid(page))).toBe(1);
     for (const card of await cards(page).all()) {
       await expect(card.locator('.rb-badge')).toHaveText('Complete your profile');
-      await expect(card.locator('.rb-deadline')).toContainText('Last date to apply and pay');
+      // R1-151: the fee is not known, so the text has no "pay".
+      await expect(card.locator('.rb-deadline')).toContainText('Last date to apply: ');
     }
     await expect(page.locator('.rb-checks')).toHaveCount(0);
     await expect(page.getByRole('link', { name: /Start application/ })).toHaveCount(0);

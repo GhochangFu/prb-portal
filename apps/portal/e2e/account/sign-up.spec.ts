@@ -245,7 +245,7 @@ test('TC-R1-44-21 the registration in Bengali keeps a Bengali name in NFC', asyn
   await fillDetails(page, person, 'bn');
   await page.clock.install();
   const mobileCode = await sendCode(page, world, `+91${N2.mobile}`, 'bn');
-  await expect(page.locator('.rb-otp-meta button')).toHaveText(/[০-৯]:[০-৯]{2}/);
+  await expect(page.locator('.rb-otp-meta button:not(.rb-otp-show)')).toHaveText(/[০-৯]:[০-৯]{2}/);
   expect(await verify(page, mobileCode, 'bn')).toBe(200);
   await expect(page.getByRole('main').getByRole('heading', { level: 2 })).toHaveText(
     bn['account.signUp.email.h2'],

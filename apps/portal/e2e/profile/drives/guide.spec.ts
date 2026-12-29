@@ -58,7 +58,7 @@ test.beforeEach(({ guideDrive }) => {
 });
 
 test.describe('R1-144 the guide of a drive', () => {
-  test('TC-R1-144-18 the script makes each screen from the sign-up to the PDF', async ({
+  test('TC-R1-144-18, TC-R1-151-13 the script makes each screen from the sign-up to the PDF', async ({
     browser,
     world,
     guideDrive,
@@ -78,6 +78,16 @@ test.describe('R1-144 the guide of a drive', () => {
         before = (await world.messages()).length;
       },
       codeFor: async (to) => {
+        // TC-R1-151-13: the picture was made now. It shows the button and the 6 empty boxes.
+        const pages = browser.contexts().flatMap((context) => context.pages());
+        const signUp = pages.find((item) => new URL(item.url()).pathname === '/sign-up');
+        if (signUp === undefined) throw new Error('no sign-up page');
+        const show = signUp.getByRole('button', { name: 'Show OTP', exact: true });
+        await expect(show).toBeVisible();
+        await expect(show).toHaveAttribute('aria-pressed', 'false');
+        for (const box of await signUp.locator('.rb-otp input').all()) {
+          await expect(box).toHaveValue('');
+        }
         const code = await codeFor(world, to, before);
         codes.push(code);
         return code;

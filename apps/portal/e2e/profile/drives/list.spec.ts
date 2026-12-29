@@ -86,7 +86,7 @@ test.describe('the drive list page', () => {
     }
   });
 
-  test('TC-R1-13-38 a profile that is not complete', async ({ page, drives }) => {
+  test('TC-R1-13-38, TC-R1-151-19 a profile that is not complete', async ({ page, drives }) => {
     await drives.cand(page, { ...P1, sections: ['personal'] });
     await page.goto('/drives');
     const cards = page.locator('main article');
@@ -103,11 +103,13 @@ test.describe('the drive list page', () => {
     });
     expect(before).toBe(true);
     await expect(cards.locator('h2')).toHaveText(NAMES_T1);
+    // TC-R1-151-19: the fee is not known, so no card has the word "pay".
     await expect(cards.first().locator('.rb-deadline')).toHaveText(
-      'Last date to apply and pay: 29 March 2024, 11:59 pm',
+      'Last date to apply: 29 March 2024, 11:59 pm',
     );
     for (const card of await cards.all()) {
-      await expect(card.locator('.rb-deadline')).toContainText('Last date to apply and pay');
+      await expect(card.locator('.rb-deadline')).toContainText('Last date to apply: ');
+      await expect(card).not.toContainText(/\bpay\b/i);
     }
     await expect(page.locator('.rb-checks')).toHaveCount(0);
     await expect(page.getByRole('link', { name: /Start application/ })).toHaveCount(0);

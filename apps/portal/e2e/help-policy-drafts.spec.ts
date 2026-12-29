@@ -18,7 +18,7 @@ test.describe.configure({ mode: 'serial' });
 
 test.beforeAll(async () => {
   test.setTimeout(120_000);
-  const started = startNext('dev', 3113, { PORTAL_SHOW_DRAFTS: '1' });
+  const started = startNext('dev', 3113, { PORTAL_SHOW_DRAFTS: '1', PORTAL_BENGALI: '1' });
   server = started;
   await expect.poll(started.health, { timeout: 90_000 }).toBe(200);
 });

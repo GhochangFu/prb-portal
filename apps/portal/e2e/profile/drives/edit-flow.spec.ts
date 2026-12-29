@@ -7,6 +7,7 @@ import { t } from '@prb/ui';
 import { findReflowProblems } from '@prb/ui/testing';
 import type { Locator } from '@playwright/test';
 import { V1280, V390 } from '../../helpers';
+import { expectHidden, expectShown, showButton } from '../../otp-field';
 import { boxOf } from './layout-world';
 import {
   DE,
@@ -54,7 +55,7 @@ test.describe('the edit of a submitted application', () => {
     await page.setViewportSize(V1280);
   });
 
-  test('TC-R1-22-74 edit flow at 1280 px', async ({ page, edit }) => {
+  test('TC-R1-22-74, TC-R1-151-12 edit flow at 1280 px', async ({ page, edit }) => {
     test.setTimeout(120_000);
     await edit.submitted(page, E1);
     const posts = postsTo(page);
@@ -91,6 +92,12 @@ test.describe('the edit of a submitted application', () => {
     await expect(otpBoxes(page, 'email')).toHaveCount(6);
     await expect(main(page).getByRole('group', { name: 'OTP from the SMS' })).toBeVisible();
     await expect(main(page).getByRole('group', { name: 'OTP from the e-mail' })).toBeVisible();
+    // R1-151: the 2 codes are hidden, and each field has its own button.
+    await expectHidden(otpBoxes(page), 'SMS');
+    await expectHidden(otpBoxes(page, 'email'), 'e-mail');
+    await showButton(otpBoxes(page)).click();
+    await expectShown(otpBoxes(page), 'SMS');
+    await expectHidden(otpBoxes(page, 'email'), 'e-mail');
     await typeCodes(page, await edit.codes(E1));
     await saveButton(page).click();
     await expect(editNotice(page)).toBeFocused();

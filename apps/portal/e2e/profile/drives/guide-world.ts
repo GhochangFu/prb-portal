@@ -2,12 +2,14 @@
 // Darjeeling) and the invented drive t_guide_2018. The drive is packages/drives/test/fixtures/efr_test
 // with a window in 2018, so the drive list of the other tests does not show it, plus 1 section with a
 // number, a date and a text, and 1 document for each applicant.
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openDatabase, parseConnectionUrl } from '@prb/audit';
 import { readDriveFiles, recordDriveConfig, type DriveFileSet } from '@prb/drive-config';
 import { publishForTest } from '@prb/drive-config/test-support';
+import { GUIDE_FILE, guideFiles, parseGuide } from '../../../lib/guide-format';
+import { E2E_GUIDES_DIR } from '../../guides-dir';
 import { readState } from '../state';
 import { expect, test as base } from './area-world';
 
@@ -22,6 +24,30 @@ const FIXTURE = new URL(
   '../../../../../packages/drives/test/fixtures/efr_test/v1.json',
   import.meta.url,
 );
+
+const GUIDE_FIXTURE = new URL('../../../test/fixtures/guides/t_guide/', import.meta.url);
+
+/** The test guide in the folder of the drive, with these step IDs and a picture for each. */
+export async function putGuide(ids: readonly string[]): Promise<void> {
+  const folder = join(E2E_GUIDES_DIR, GUIDE_DRIVE);
+  const source = parseGuide(JSON.parse(await readFile(new URL(GUIDE_FILE, GUIDE_FIXTURE), 'utf8')));
+  const [first] = source?.steps ?? [];
+  if (source === null || first === undefined) throw new Error('the test guide is not correct');
+  const { width, height, file } = first.shots.desktop;
+  const steps = ids.map((id) => ({
+    ...first,
+    id,
+    shots: { desktop: { file: `${id}-${file}`, width, height } },
+    fields: first.fields.map((field) => ({ ...field, boxes: { desktop: field.boxes.desktop } })),
+  }));
+  const guide = parseGuide({ ...source, driveCode: GUIDE_DRIVE, steps });
+  if (guide === null) throw new Error('the guide of this test is not correct');
+  await rm(folder, { recursive: true, force: true });
+  await mkdir(folder, { recursive: true });
+  for (const name of guideFiles(guide))
+    await copyFile(new URL(file, GUIDE_FIXTURE), join(folder, name));
+  await writeFile(join(folder, GUIDE_FILE), JSON.stringify(guide));
+}
 
 interface FieldConfig {
   id: string;

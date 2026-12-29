@@ -302,7 +302,7 @@ test('TC-R1-44-25 the resend control counts down and the live region gets 2 text
     }
   });
   await sendCode(page, world, N1_SMS);
-  const resend = page.locator('.rb-otp-meta button');
+  const resend = page.locator('.rb-otp-meta button:not(.rb-otp-show)');
   await expect(resend).toHaveText('Resend OTP in 1:00');
   await expect(resend).toBeDisabled();
   await page.clock.runFor(18_000);
@@ -369,7 +369,9 @@ test('TC-R1-44-27 a second request in the resend wait shows the wait', async ({ 
     await fillDetails(p, N1);
   }
   const code = await sendCode(page, world, N1_SMS);
-  await expect(page.locator('.rb-otp-meta button')).toHaveText(/Resend OTP in (1:00|0:5[0-9])/);
+  await expect(page.locator('.rb-otp-meta button:not(.rb-otp-show)')).toHaveText(
+    /Resend OTP in (1:00|0:5[0-9])/,
+  );
   await pause(18_000);
   const answer = answerOf(second, OTP_REQUEST);
   await mainButton(second, en['account.action.sendOtp']).click();
