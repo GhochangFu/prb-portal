@@ -28,7 +28,10 @@ vi.mock('next/navigation', () => ({
     throw new Error('NOT_FOUND');
   },
 }));
-vi.mock('../lib/public-drives.server.js', () => ({ loadAdvertisement: vi.fn() }));
+vi.mock('../lib/public-drives.server.js', () => ({
+  loadAdvertisement: vi.fn(),
+  loadAdvertisements: vi.fn(),
+}));
 vi.mock('../lib/account-api.server.js', () => ({ homeSessionUser: vi.fn() }));
 vi.mock(import('../lib/candidate-api.server.js'), async (original) => ({
   ...(await original()),
@@ -42,9 +45,9 @@ const { advertPage } = await import('../components/advert/page.js');
 const api = await import('../lib/candidate-api.server.js');
 const loadDrives = vi.mocked(api.loadDrives);
 const loadApplications = vi.mocked(api.loadApplications);
-const loadAdvertisement = vi.mocked(
-  (await import('../lib/public-drives.server.js')).loadAdvertisement,
-);
+const publicApi = await import('../lib/public-drives.server.js');
+const loadAdvertisement = vi.mocked(publicApi.loadAdvertisement);
+const loadAdvertisements = vi.mocked(publicApi.loadAdvertisements);
 const homeSessionUser = vi.mocked((await import('../lib/account-api.server.js')).homeSessionUser);
 
 const CLOCK = '2027-03-10T06:30:00.000Z';
@@ -137,6 +140,7 @@ afterEach(() => {
   loadDrives.mockReset();
   loadApplications.mockReset();
   loadAdvertisement.mockReset();
+  loadAdvertisements.mockReset();
   homeSessionUser.mockReset();
 });
 
@@ -234,9 +238,12 @@ describe('the requests of the advertisement list', () => {
     expect(written.join('')).toContain('candidate_api_timeout');
   });
 
-  it('TC-R1-143-08 a session that ended goes to the log-in page', async () => {
+  it('TC-R1-143-08 a session that ended gets the public list (R1-132)', async () => {
     loadApplications.mockResolvedValue({ status: 'unauthorized' });
-    await expect(drivesPage('en')).rejects.toThrow('redirect /log-in?returnTo=%2Fdrives');
+    loadAdvertisements.mockResolvedValue({ status: 'unavailable' });
+    const html = renderToStaticMarkup(await drivesPage('en'));
+    expect(html).toContain('The list of advertisements is not available now.');
+    expect(html).not.toContain('Start application');
   });
 });
 

@@ -66,7 +66,7 @@ describe('the notices', () => {
 
   it('TC-R1-97-19 (clock) an old list of drives gives no notice for a drive that is closed now', () => {
     const drives = publicDrivesAt(d4(), new Date(LAST));
-    expect(ofDrive(noticesOf(drives, new Date(LAST)), 'kp_cons_2024')).toHaveLength(2);
+    expect(ofDrive(noticesOf(drives, new Date(LAST)), 'kp_cons_2024')).toHaveLength(1);
     expect(ofDrive(noticesOf(drives, new Date(END)), 'kp_cons_2024')).toStrictEqual([]);
   });
 
@@ -82,10 +82,20 @@ describe('the notices', () => {
     // 2 drives that open at the same time; the first one also has a new version of that time.
     const a = factsOf(testDrive('t_a'), opens);
     const b = factsOf(testDrive('t_b'));
-    const expected = [`open t_a ${opens}`, `version t_a ${opens}`, `open t_b ${opens}`];
+    const expected = [`version t_a ${opens}`, `open t_b ${opens}`];
     expect(short(at([b, a], C3))).toStrictEqual(expected);
     expect(at([a, b], C3)).toStrictEqual(at([b, a], C3));
     expect(at([], C3)).toStrictEqual([]);
+  });
+
+  it('TC-R1-132-01 each drive has only its newest notice (owner decision of 2026-12-29)', () => {
+    const drive = factsOf(testDrive('t_new'), '2024-03-09T06:30:00.000Z');
+    expect(short(at([drive], C3))).toStrictEqual(['version t_new 2024-03-09T06:30:00.000Z']);
+    // 7 days before the last date, "the last date is near" is the newest one.
+    const near = at([...d4(), drive], '2024-04-02T06:30:00.000Z');
+    const codes = near.map(({ driveCode }) => driveCode);
+    expect(new Set(codes).size).toBe(codes.length);
+    expect(ofDrive(near, 't_new').map(({ type }) => type)).toStrictEqual(['near']);
   });
 
   it('TC-R1-97-98 no notice has a date after now', () => {
@@ -93,10 +103,7 @@ describe('the notices', () => {
     const after = at([factsOf(drive, '2024-03-10T06:30:00.001Z')], C3);
     expect(after.map((notice) => notice.type)).toStrictEqual(['open']);
     const equal = at([factsOf(drive, C3)], C3);
-    expect(short(equal)).toStrictEqual([
-      `version t_new ${C3}`,
-      'open t_new 2024-03-06T18:30:01.000Z',
-    ]);
+    expect(short(equal)).toStrictEqual([`version t_new ${C3}`]);
     // An upcoming drive can have a new version, but no other notice.
     expect(short(at([factsOf(drive, C0U)], C0U))).toStrictEqual([`version t_new ${C0U}`]);
     // A drive in its edit window has no notice for a new version.
