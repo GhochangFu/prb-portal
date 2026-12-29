@@ -30,7 +30,8 @@ describe('OtpInput', () => {
       expect(input.hasAttribute('aria-invalid')).toBe(false);
     }
     expect(inputs[0]?.getAttribute('autocomplete')).toBe('one-time-code');
-    expect(inputs.slice(1).some((i) => i.hasAttribute('autocomplete'))).toBe(false);
+    // R1-151: a browser does not fill or keep the other boxes.
+    expect(inputs.slice(1).every((i) => i.getAttribute('autocomplete') === 'off')).toBe(true);
     expect(html).not.toContain('value=');
     expect(all(root, '.rb-error-msg')).toHaveLength(0);
   });
@@ -75,7 +76,7 @@ describe('OtpInput', () => {
     expect(all(root, '.rb-otp input')[0]?.getAttribute('aria-label')).toBe(
       '৬টির মধ্যে ১ নম্বর সংখ্যা',
     );
-    expect(text(one(root, 'button'))).toBe('০:৪২ পরে আবার ওটিপি পাঠান');
+    expect(text(one(root, 'button:not(.rb-otp-show)'))).toBe('০:৪২ পরে আবার ওটিপি পাঠান');
   });
 
   it('R1-22 P22 o a host can give the legend (2 OTP fields on 1 page have 2 names)', () => {
@@ -113,12 +114,13 @@ describe('OtpInput', () => {
   // 1 message is for the 2 fields.
   it('TC-R1-105-87 (OtpInput) resend false gives no resend button; errorId names a shared message', () => {
     const plain = renderDom(<OtpInput sentTo="" hint="x" />);
-    expect(all(plain.root, 'button')).toHaveLength(1);
+    expect(all(plain.root, 'button:not(.rb-otp-show)')).toHaveLength(1);
     const { root } = renderDom(
       <OtpInput sentTo="" hint="x" resend={false} errorId="codes-error" />,
     );
-    expect(all(root, 'button')).toHaveLength(0);
-    expect(all(root, '.rb-otp-meta')).toHaveLength(0);
+    // R1-151: each field keeps its button that shows the digits.
+    expect(all(root, 'button:not(.rb-otp-show)')).toHaveLength(0);
+    expect(all(root, 'button.rb-otp-show')).toHaveLength(1);
     expect(all(root, '.rb-error-msg')).toHaveLength(0);
     const inputs = all(root, '.rb-otp input');
     for (const input of inputs) expect(input.getAttribute('aria-invalid')).toBe('true');

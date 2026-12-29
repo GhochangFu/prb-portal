@@ -157,6 +157,21 @@ html[lang='bn'] .rb-pagehead h1 {
 .rb-otp-error {
   margin-top: var(--space-3);
 }
+/* The digits of an OTP are dots until the button shows them (R1-151). */
+.rb-otp:not([data-shown]) input {
+  -webkit-text-security: disc;
+}
+.rb-otp-meta {
+  flex-wrap: wrap;
+}
+.rb-otp-show[hidden] {
+  display: none;
+}
+@media (width < 768px) {
+  .rb-otp-show {
+    min-height: max(2.75rem, 44px);
+  }
+}
 .rb-card-top {
   display: flex;
   justify-content: space-between;

@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { packageDir, parseRules, readText, rulesWith } from '../support/css.js';
 
-const rules = parseRules(readText(`${packageDir}src/styles/recipes.css`));
+const rules = parseRules(readText(`${packageDir}src/styles/additions.css`));
 
 describe('the style of the OTP as stars', () => {
   it('TC-R1-151-01 (style) the digits of a row that is not shown are hidden', () => {
