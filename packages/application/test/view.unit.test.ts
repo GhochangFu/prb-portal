@@ -106,6 +106,7 @@ interface ViewInput {
     place: string;
     paymentState: 'pending' | 'not_required' | 'paid';
     editsLeft?: number;
+    edited?: boolean;
   };
   declarations?: unknown;
   applicantName?: string;
