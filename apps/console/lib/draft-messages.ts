@@ -37,7 +37,8 @@ export const DRAFT_TEXT = {
   makeDraft: 'Make a draft from this version',
   // The start page.
   startHeading: 'Start a draft',
-  startLead: (source: string) => `The draft starts as a copy of ${source}.`,
+  startLead: (source: string) =>
+    `The draft starts as a copy of ${source}. The word "General" for the category becomes "Unreserved (UR)".`,
   startHint:
     'Keep the code to make the next version of this drive. Type a new code to make a new drive. The code of a draft never changes.',
   startButton: 'Start the draft',

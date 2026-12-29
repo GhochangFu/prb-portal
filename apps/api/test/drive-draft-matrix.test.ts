@@ -9,6 +9,7 @@ import {
   SO1_VIEW,
   seatMatrixEdit,
   seatSingleObcEdit,
+  setUnreserved,
   type JsonObject,
 } from '@prb/drive-config/test-support';
 import { loadDriveConfigText } from '@prb/drives';
@@ -91,6 +92,7 @@ async function hashOfFile(): Promise<string> {
   file.driveCode = DS1_CODE;
   (file.rules as JsonObject).version = `${DS1_CODE}.v1`;
   seatMatrixEdit(file);
+  setUnreserved(file);
   const loaded = loadDriveConfigText(JSON.stringify(file));
   if (!loaded.ok) throw new Error('the file does not load');
   return loaded.contentHash;

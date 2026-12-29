@@ -4,7 +4,7 @@ import type { Json } from '@prb/drives';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { applyBasicChange, draftBasic, draftOtherParts, startTexts } from '../src/draft/tree.js';
 import type { BasicChange } from '../src/draft/types.js';
-import { SEAT_DRIVE, SM1_VIEW, seatMatrixEdit } from '../src/test-support/index.js';
+import { SEAT_DRIVE, SM1_VIEW, seatMatrixEdit, setUnreserved } from '../src/test-support/index.js';
 import {
   changed,
   feesOf,
@@ -105,7 +105,7 @@ function presentChanges(text: string): BasicChange[] {
 }
 
 describe('the start texts of a draft', () => {
-  it('TC-R1-108-08 (tree) only the drive code and the version are new', () => {
+  it('TC-R1-108-08 (tree) only the drive code, the version and the name of UR are new', () => {
     const texts = startTexts(r, { driveCode: CODE, version: 1 });
     const config = objectOf(texts.config);
     expect(config).toMatchObject({ driveCode: CODE, version: 1 });
@@ -113,7 +113,9 @@ describe('the start texts of a draft', () => {
     expect(texts.config).toBe(canonicalText(config as Json));
     config.driveCode = 'kp_cons_2024';
     rulesOf(config).version = 'kp_cons_2024.v1';
-    expect(config).toStrictEqual(objectOf(r.content));
+    const source = objectOf(r.content);
+    setUnreserved(source);
+    expect(config).toStrictEqual(source);
 
     const candidates = objectOf(texts.candidates);
     expect(candidates).toMatchObject({ driveCode: CODE, version: 1 });
@@ -185,6 +187,7 @@ describe('the changes of the basic data', () => {
     const draft = changes.reduce((text, change) => changed(text, change, r), d1);
 
     const file = objectOf(r.content);
+    setUnreserved(file);
     file.driveCode = CODE;
     file.names = { en: 'KP 2027', bn: 'কেপি ২০২৭' };
     file.advertisementNo = 'KPC/2027';
