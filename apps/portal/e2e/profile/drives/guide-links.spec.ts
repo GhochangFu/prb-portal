@@ -11,6 +11,7 @@ import { GUIDE_FILE, guideFiles, parseGuide } from '../../../lib/guide-format';
 import { E2E_GUIDES_DIR } from '../../guides-dir';
 import { axeViolations, setDisplayCookies, V1280, V390 } from '../../helpers';
 import { test as appsBase } from '../applications/applications-world';
+import { linkName } from '../home/home-world';
 import { ORIGIN } from '../world';
 import { ADDR_PLAIN } from './area-world';
 import { expect, GUIDE_DRIVE, T_GUIDE, test as guideBase } from './guide-world';
@@ -54,7 +55,7 @@ const linkIn = (root: Locator, name: string): Locator =>
 
 /** The link with a visible text and the name of the drive, which only a screen reader reads. */
 const linkOf = (root: Locator, text: string, name: string): Locator =>
-  root.getByRole('link', { name: new RegExp(`^${text} ?: ${name}$`) });
+  linkIn(root, linkName(text, name));
 
 /** The link has the target size of its view, and the page has no side scroll. */
 async function checkLink(page: Page, link: Locator, where: string): Promise<void> {
