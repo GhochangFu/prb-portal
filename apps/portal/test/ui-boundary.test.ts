@@ -44,6 +44,8 @@ const API_CLIENTS = new Set([
   'lib/candidate-api.client.ts',
   'lib/account-api.server.ts',
   'lib/account-api.client.ts',
+  // R1-144: a command, not a part of the portal. It asks a portal for the version of a drive.
+  'guide/cli.ts',
 ]);
 
 describe('the portal uses @prb/ui', () => {

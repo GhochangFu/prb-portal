@@ -1,0 +1,179 @@
+{
+  "formatVersion": 1,
+  "driveCode": "t_guide",
+  "configVersion": 1,
+  "madeOn": "2024-03-01",
+  "steps": [
+    {
+      "id": "sign-up-details",
+      "title": {
+        "en": "Make your account",
+        "bn": "আপনার অ্যাকাউন্ট তৈরি করুন"
+      },
+      "lead": {
+        "en": "Write your name and your date of birth."
+      },
+      "fields": [
+        {
+          "id": "name",
+          "label": {
+            "en": "Full name"
+          },
+          "action": {
+            "en": "Write your name here."
+          },
+          "help": {
+            "en": "As in your Madhyamik certificate"
+          },
+          "note": {
+            "en": "Do not write a title such as Mr."
+          },
+          "boxes": {
+            "desktop": {
+              "x": 40,
+              "y": 60,
+              "w": 400,
+              "h": 60
+            },
+            "phone": {
+              "x": 20,
+              "y": 60,
+              "w": 350,
+              "h": 64
+            }
+          }
+        },
+        {
+          "id": "dob",
+          "label": {
+            "en": "Date of birth"
+          },
+          "action": {
+            "en": "Write the day, the month and the year."
+          },
+          "boxes": {
+            "desktop": {
+              "x": 40,
+              "y": 170,
+              "w": 400,
+              "h": 60
+            },
+            "phone": {
+              "x": 20,
+              "y": 200,
+              "w": 350,
+              "h": 64
+            }
+          }
+        },
+        {
+          "id": "send",
+          "label": {
+            "en": "Send code"
+          },
+          "action": {
+            "en": "Press this button."
+          },
+          "boxes": {
+            "desktop": {
+              "x": 40,
+              "y": 280,
+              "w": 400,
+              "h": 60
+            },
+            "phone": {
+              "x": 20,
+              "y": 340,
+              "w": 350,
+              "h": 64
+            }
+          }
+        }
+      ],
+      "shots": {
+        "desktop": {
+          "file": "01-sign-up-details-desktop-0d8009c6.webp",
+          "width": 640,
+          "height": 400
+        },
+        "phone": {
+          "file": "01-sign-up-details-phone-f8393b46.webp",
+          "width": 390,
+          "height": 520
+        }
+      }
+    },
+    {
+      "id": "profile-personal",
+      "title": {
+        "en": "Your personal details"
+      },
+      "lead": {
+        "en": "Fill in your personal details."
+      },
+      "fields": [
+        {
+          "id": "fatherName",
+          "label": {
+            "en": "Father’s name"
+          },
+          "action": {
+            "en": "Write the name of your father."
+          },
+          "boxes": {
+            "desktop": {
+              "x": 40,
+              "y": 60,
+              "w": 400,
+              "h": 60
+            },
+            "phone": {
+              "x": 20,
+              "y": 60,
+              "w": 350,
+              "h": 64
+            }
+          }
+        },
+        {
+          "id": "category",
+          "label": {
+            "en": "Category"
+          },
+          "action": {
+            "en": "Choose your category."
+          },
+          "help": {
+            "en": "For example: Unreserved (UR)"
+          },
+          "boxes": {
+            "desktop": {
+              "x": 40,
+              "y": 170,
+              "w": 400,
+              "h": 60
+            },
+            "phone": {
+              "x": 20,
+              "y": 200,
+              "w": 350,
+              "h": 64
+            }
+          }
+        }
+      ],
+      "shots": {
+        "desktop": {
+          "file": "02-profile-personal-desktop-04a4c388.webp",
+          "width": 640,
+          "height": 400
+        },
+        "phone": {
+          "file": "02-profile-personal-phone-d727a3c1.webp",
+          "width": 390,
+          "height": 520
+        }
+      }
+    }
+  ]
+}

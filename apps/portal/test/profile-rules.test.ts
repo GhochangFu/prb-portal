@@ -13,6 +13,9 @@ const SKIP = new Set([
   'reports',
   'e2e',
   'test',
+  // R1-144: the script of the guide "How to apply". It is a command, not a part of the portal: the
+  // test TC-R1-144-24 (portal) makes sure that no page uses it.
+  'guide',
 ]);
 
 // The source files of the portal, without the tests.

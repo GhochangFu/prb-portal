@@ -16,6 +16,10 @@ export default defineConfig({
         'app/**/*.{ts,tsx}',
         'components/**/*.{ts,tsx}',
         'lib/**/*.{ts,tsx}',
+        // The parts of the guide script that need no browser. The other parts have no coverage number:
+        // e2e/guide-tools.spec.ts and e2e/profile/drives/guide.spec.ts run them in a browser, and
+        // guide-script.test.ts runs cli.ts as a command.
+        'guide/{args,check,drive-file,guard,parts,texts}.ts',
         'proxy.ts',
         'instrumentation.ts',
         'next.config.ts',

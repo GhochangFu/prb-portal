@@ -130,6 +130,11 @@ export interface PublicAdvertisementFacts extends PublicDriveFacts {
   posts: { names: LocalText; total: number }[];
   /** R1-131: null when the drive has no public PDF. */
   officialPdf: PublicOfficialPdf | null;
+  /**
+   * R1-144: the version of the drive file that is published now. The guide "How to apply" compares
+   * its own version with it. null: an API before R1-144 does not give the number.
+   */
+  configVersion: number | null;
 }
 
 /** The advertisement at a time. A closed drive and a closed edit window stay. */

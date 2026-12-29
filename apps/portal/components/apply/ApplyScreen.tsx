@@ -15,6 +15,7 @@ import {
   loadDrives,
 } from '../../lib/candidate-api.server';
 import { EDIT_STEP, PREVIEW_STEP, UPLOADS_STEP, applyLogInHref } from '../../lib/drive-paths';
+import { loadGuide } from '../../lib/guides.server';
 import { ApplyFrame, currentSectionOf } from './ApplyFrame';
 import { ApplyLive } from './ApplyLive';
 import { ClosedNotice } from './ClosedNotice';
@@ -49,7 +50,13 @@ export async function applyPage(
     const drives = await loadDrives(token);
     if (drives.status !== 'ok') redirect(applyLogInHref(driveCode, lang));
     const item = drives.value.drives.find((drive) => drive.driveCode === driveCode);
-    return <StartPanel lang={lang} item={item} />;
+    return (
+      <StartPanel
+        lang={lang}
+        item={item}
+        hasGuide={item !== undefined && (await loadGuide(driveCode)) !== null}
+      />
+    );
   }
   if (loaded.status === 'profile_incomplete') {
     // The draft needs a value of the profile: the page asks to complete the profile (item gate).

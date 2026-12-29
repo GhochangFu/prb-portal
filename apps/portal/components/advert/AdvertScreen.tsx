@@ -20,7 +20,7 @@ import {
   t,
 } from '@prb/ui';
 import type { ReactElement, ReactNode } from 'react';
-import { applyLogInHref, officialPdfHref, startHref } from '../../lib/drive-paths';
+import { applyLogInHref, guideHref, officialPdfHref, startHref } from '../../lib/drive-paths';
 import { ApplicationNumber } from '../applications/ApplicationNumber';
 import { ownApplicationLink } from '../applications/own-application';
 import { stateKeyOf } from '../applications/state-text';
@@ -178,10 +178,12 @@ function Banner({
   signedIn,
   application,
   now,
+  hasGuide,
 }: PartProps & {
   signedIn: boolean;
   application: ApplicationListItem | undefined;
   now: Date;
+  hasGuide: boolean;
 }): ReactElement {
   const { window, fee, ageOn } = advertisement;
   const name = advertisement.names[lang];
@@ -200,6 +202,13 @@ function Banner({
             <OwnApplication lang={lang} item={application} />
           ) : window === 'open' ? (
             <Actions lang={lang} driveCode={advertisement.driveCode} signedIn={signedIn} />
+          ) : null}
+          {hasGuide ? (
+            <div className="rb-home-hero-actions">
+              <Button variant="secondary" href={guideHref(advertisement.driveCode, lang)}>
+                {t(lang, 'guide.link')}
+              </Button>
+            </div>
           ) : null}
         </div>
         <dl className="rb-home-tiles">
@@ -386,6 +395,7 @@ export function AdvertScreen({
   application,
   now,
   pdfFailed = false,
+  hasGuide = false,
 }: PartProps & {
   signedIn: boolean;
   /** The application of the candidate in this drive (R1-143). */
@@ -394,12 +404,20 @@ export function AdvertScreen({
   now: Date;
   /** R1-131: the link to the official PDF did not open. */
   pdfFailed?: boolean;
+  /** R1-144: the drive has a guide "How to apply". */
+  hasGuide?: boolean;
 }): ReactElement {
   const { officialPdf, posts, choices, fees, ages, rules, moreRules } = advertisement;
   const part = { lang, advertisement };
   return (
     <div className="rb-home rb-ad">
-      <Banner {...part} signedIn={signedIn} application={application} now={now} />
+      <Banner
+        {...part}
+        signedIn={signedIn}
+        application={application}
+        now={now}
+        hasGuide={hasGuide}
+      />
       <div className="rb-home-in rb-ad-main">
         {pdfFailed ? (
           <div className="rb-ad-full">

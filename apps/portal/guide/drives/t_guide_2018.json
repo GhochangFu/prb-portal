@@ -1,0 +1,44 @@
+{
+  "driveCode": "t_guide_2018",
+  "candidate": { "name": "Asha Testcandidate", "dateOfBirth": "1996-06-15" },
+  "profile": {
+    "permanentStateCode": "West Bengal",
+    "confirmPermanentStateCode": "West Bengal",
+    "fatherName": "Bikash Testcandidate",
+    "motherName": "Chandra Testcandidate",
+    "gender": "Male",
+    "category": "UR",
+    "maritalStatus": "Unmarried",
+    "religion": "Hinduism",
+    "permanent.line": "1 Example Road",
+    "permanent.districtCode": "Darjeeling",
+    "permanent.policeStationCode": "Khoribari",
+    "permanent.postOffice": "Example Post Office",
+    "permanent.pinCode": "734101",
+    "permanent.railwayStation": "Example Station",
+    "communicationSame": "Yes",
+    "items.0.level": "madhyamik",
+    "items.0.board": "Example Board",
+    "items.0.year": 2012,
+    "items.0.rollNumber": "TEST 0001",
+    "items.0.marks": "61",
+    "ability-bengali": "Read, write and speak",
+    "ability-nepali": "No"
+  },
+  "answers": {
+    "bengali": true,
+    "height_cm": 170,
+    "certificate_date": "2017-05-02",
+    "certificate_no": "TEST-0002"
+  },
+  "place": "Kolkata",
+  "texts": {
+    "form-personal": {
+      "fields": {
+        "bengali": {
+          "note": "In this test drive, a candidate from a hill area does not need Bengali."
+        }
+      }
+    }
+  }
+}

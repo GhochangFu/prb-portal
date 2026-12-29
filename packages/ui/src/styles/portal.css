@@ -4758,3 +4758,199 @@ html[lang='bn'] .rb-portal .rb-ad-note {
     grid-column: 1 / -1;
   }
 }
+
+/* R1-144: the guide "How to apply" of a drive */
+/* ---------- The guide (/drives/<code>/how-to-apply) ----------
+ * The root is .rb-home.rb-ad, so the banner is that of the advertisement. Each screen has 1 card: the
+ * picture with its marks, and the text of each field beside it (below it on a phone). The pictures are
+ * always in the Light display. Thus the marks on them have the same colours in each display. */
+.rb-portal .rb-guide-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+.rb-portal .rb-guide .rb-guide-toc ol {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+  gap: 0 1.5rem;
+}
+.rb-portal .rb-guide-toc a {
+  display: flex;
+  gap: 0.625rem;
+  align-items: center;
+  min-height: var(--target-min);
+  padding: 0.25rem 0;
+  overflow-wrap: anywhere;
+}
+.rb-portal .rb-guide-no {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  min-width: 1.75rem;
+  height: 1.75rem;
+  padding: 0 0.25rem;
+  border: var(--border-card) solid var(--primary-line);
+  border-radius: var(--radius-full);
+  background: var(--primary-soft);
+  color: var(--primary-ink);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+.rb-portal .rb-guide-step {
+  scroll-margin-top: 1rem;
+}
+.rb-portal .rb-guide-lead {
+  max-width: var(--measure);
+}
+.rb-portal .rb-guide-screen {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  margin-top: 0.75rem;
+}
+.rb-portal .rb-guide-bar {
+  display: grid;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+.rb-portal .rb-guide-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+/* 3 lines: the picture does not move when the text of the next field is longer. */
+.rb-portal .rb-guide-now {
+  min-height: 4.5rem;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.rb-portal .rb-guide-shot {
+  position: relative;
+  border: var(--border-card) solid var(--line);
+  border-radius: var(--radius-base);
+  overflow: hidden;
+}
+.rb-portal .rb-guide-shot img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.rb-portal .rb-guide-desktop {
+  display: none;
+}
+.rb-portal .rb-guide-phone {
+  max-width: 27rem;
+  margin: 0 auto;
+}
+.rb-portal .rb-guide-marks {
+  --mark: #b5440c;
+  --mark-ink: #ffffff;
+  --mark-edge: #13203b;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.rb-portal .rb-guide-marks rect {
+  fill: none;
+  stroke: var(--mark);
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+}
+.rb-portal .rb-guide-marks circle {
+  fill: var(--mark);
+}
+.rb-portal .rb-guide-marks text {
+  fill: var(--mark-ink);
+  font-weight: 700;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+.rb-portal .rb-guide-playing rect {
+  stroke: var(--mark-edge);
+  stroke-width: 1px;
+}
+.rb-portal .rb-guide-playing circle {
+  fill: var(--mark-edge);
+}
+.rb-portal .rb-guide-playing .rb-guide-marked rect {
+  fill: rgba(242, 140, 71, 0.2);
+  stroke: var(--mark);
+  stroke-width: 4px;
+}
+.rb-portal .rb-guide-playing .rb-guide-marked circle {
+  fill: var(--mark);
+}
+.rb-portal .rb-guide-pointer path {
+  fill: var(--mark-edge);
+  stroke: var(--mark-ink);
+  stroke-width: 2px;
+  stroke-linejoin: round;
+}
+.rb-portal .rb-guide-playing .rb-guide-pointer circle {
+  fill: var(--mark);
+}
+.rb-portal .rb-guide-fields {
+  display: grid;
+  gap: 0.5rem;
+  align-content: start;
+}
+.rb-portal .rb-guide-fields > li {
+  display: flex;
+  gap: 0.625rem;
+  padding: 0.625rem 0.75rem;
+  border: var(--border-card) solid var(--line);
+  border-radius: var(--radius-base);
+  overflow-wrap: anywhere;
+}
+.rb-portal .rb-guide-fields > li > div {
+  min-width: 0;
+}
+.rb-portal .rb-guide-fields > li[aria-current] {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  box-shadow: inset 4px 0 0 var(--primary);
+}
+.rb-portal .rb-guide-fields p {
+  margin: 0.125rem 0 0;
+}
+.rb-portal .rb-guide-fields .rb-guide-help {
+  color: var(--ink-muted);
+  font-size: 0.875rem;
+  line-height: 1.375rem;
+}
+@media (width < 768px) {
+  /* The buttons and the text stay in view above a tall picture. */
+  .rb-portal .rb-guide-bar {
+    position: sticky;
+    z-index: 1;
+    top: 0;
+    padding: 0.5rem 0;
+    background: var(--surface);
+  }
+}
+@media (width >= 768px) {
+  .rb-portal .rb-guide-desktop {
+    display: block;
+  }
+  .rb-portal .rb-guide-phone {
+    display: none;
+  }
+}
+@media (width >= 1024px) {
+  .rb-portal .rb-guide-screen {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 21rem);
+  }
+  .rb-portal .rb-guide-now {
+    min-height: 3rem;
+  }
+}
+@media print {
+  .rb-portal .rb-guide-bar,
+  .rb-portal .rb-guide-pointer {
+    display: none;
+  }
+  .rb-portal .rb-guide-step {
+    break-inside: avoid;
+  }
+}

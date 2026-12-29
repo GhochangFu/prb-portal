@@ -30,6 +30,7 @@ export const SITE_PAGES = {
     PORTAL_ROUTES.profile,
     '/drives/[code]',
     '/drives/[code]/apply',
+    '/drives/[code]/how-to-apply',
     PORTAL_ROUTES.about,
     '/policies/[slug]',
   ],

@@ -7,6 +7,7 @@ import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/re
 import { createElement, type ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { draftView, driveItem } from './apply-fixtures.js';
+import { guideJson } from './guide-fixtures.js';
 
 const cookieJar = vi.hoisted((): { token: string | undefined } => ({ token: 'a'.repeat(43) }));
 vi.mock('next/headers', () => ({
@@ -35,6 +36,7 @@ vi.mock('../lib/candidate-api.server.js', async (importOriginal) => ({
   loadProfile: vi.fn(),
   loadAccount: vi.fn(),
 }));
+vi.mock('../lib/guides.server.js', () => ({ loadGuide: vi.fn() }));
 vi.mock('../lib/candidate-api.client.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   startDraft: vi.fn(),
@@ -49,6 +51,7 @@ const { applyLogInHref, sectionHref, startHref } = await import('../lib/drive-pa
 
 const loadDraft = vi.mocked(server.loadDraft);
 const loadDrives = vi.mocked(server.loadDrives);
+const loadGuide = vi.mocked((await import('../lib/guides.server.js')).loadGuide);
 const CODE = 'wbp_cons_2024';
 
 function show(element: ReactElement) {
@@ -56,6 +59,7 @@ function show(element: ReactElement) {
 }
 
 beforeEach(() => {
+  loadGuide.mockResolvedValue(null);
   vi.stubGlobal(
     'fetch',
     vi.fn(() => Promise.reject(new Error('no fetch in this test'))),
@@ -124,6 +128,22 @@ describe('the application page only reads', () => {
     expect(loadDrives).not.toHaveBeenCalled();
     expect(client.startDraft).not.toHaveBeenCalled();
     expect(fetch).not.toHaveBeenCalled();
+  });
+});
+
+describe('the link of the guide on the start page', () => {
+  it('TC-R1-144-10 the start page has the link only for a drive with a guide', async () => {
+    loadDraft.mockResolvedValue({ status: 'draft_not_found' });
+    loadDrives.mockResolvedValue({ status: 'ok', value: { drives: [driveItem()] } });
+    const links = async () =>
+      show(await applyPage('en', CODE, undefined)).container.querySelectorAll(
+        `a[href="/drives/${CODE}/how-to-apply"]`,
+      ).length;
+    expect(await links()).toBe(0);
+    cleanup();
+    loadGuide.mockResolvedValue(guideJson());
+    expect(await links()).toBe(1);
+    expect(loadGuide).toHaveBeenLastCalledWith(CODE);
   });
 });
 

@@ -148,4 +148,19 @@ describe('infra/test-server', () => {
     }
     expect(text.match(/handle \/health \{ respond 404 \}/g)).toHaveLength(2);
   });
+
+  it('TC-R1-144-23 the portal reads the guides from a folder that it cannot change', () => {
+    const { services } = parse(readFileSync(`${DIR}docker-compose.yml`, 'utf8')) as {
+      services: Record<string, { volumes?: string[] }>;
+    };
+    expect(services.portal?.volumes).toEqual(['./guides:/guides:ro']);
+    for (const [name, { volumes = [] }] of Object.entries(services)) {
+      if (name !== 'portal') expect(volumes.join(' '), name).not.toContain('guides');
+    }
+    expect(settingsOf(makeSettings(INPUT), 'portal').GUIDES_DIR).toBe('/guides');
+    const runbook = readFileSync(`${DIR}README.md`, 'utf8');
+    for (const text of ['guide/cli.ts', 'GUIDE_OTP_CODE', '--check', 'GUIDES_DIR=/guides']) {
+      expect(runbook).toContain(text);
+    }
+  });
 });
