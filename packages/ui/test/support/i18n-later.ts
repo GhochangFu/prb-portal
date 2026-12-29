@@ -588,18 +588,41 @@ export const R1_142_KEYS: readonly string[] = [
   'profile.error.obcCommunity.not_allowed',
 ];
 
+/** The new keys of R1-144 (the guide "How to apply"), in the order of the files. */
+export const R1_144_KEYS: readonly string[] = [
+  'guide.title',
+  'guide.for',
+  'guide.lead',
+  'guide.invented',
+  'guide.old',
+  'guide.toAdvert',
+  'guide.link',
+  'guide.steps',
+  'guide.step',
+  'guide.picture',
+  'guide.onPage',
+  'guide.controls',
+  'guide.play',
+  'guide.pause',
+  'guide.again',
+  'guide.previous',
+  'guide.next',
+  'guide.field',
+  'guide.made',
+];
+
 /** The 1 old text that R1-85 changes: the candidate now uploads the document in the edit window. */
 const R1_85_OLD_DOCUMENT_ERROR = {
   en: 'This change needs a new document. You cannot make it in the edit now.',
   bn: 'এই পরিবর্তনের জন্য একটি নতুন নথি লাগবে। আপনি এখন সংশোধনে এই পরিবর্তন করতে পারবেন না।',
 } as const;
 
-/** The messages before R1-85 (which came after R1-103) and before R1-131 and R1-142: with no new key, and with the old text. */
+/** The messages before R1-85 (which came after R1-103) and before R1-131, R1-142 and R1-144: with no new key, and with the old text. */
 function beforeR185(messages: Readonly<Record<string, string>>): Record<string, string> {
   const before: Record<string, string> = {};
   const lang = messages['footer.policyTerms'] === 'Terms of use' ? 'en' : 'bn';
   for (const [key, text] of Object.entries(messages)) {
-    if ([...R1_85_KEYS, ...R1_131_KEYS, ...R1_142_KEYS].includes(key)) continue;
+    if ([...R1_85_KEYS, ...R1_131_KEYS, ...R1_142_KEYS, ...R1_144_KEYS].includes(key)) continue;
     before[key] = key === 'edit.error.document' ? R1_85_OLD_DOCUMENT_ERROR[lang] : text;
   }
   return before;

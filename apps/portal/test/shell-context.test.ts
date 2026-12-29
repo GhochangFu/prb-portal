@@ -4,6 +4,7 @@ import {
   currentNavMatchOf,
   currentNavOf,
   isAdvertPath,
+  isGuidePath,
   readShellContext,
 } from '../lib/shell-context.js';
 import { proxy } from '../proxy.js';
@@ -96,6 +97,18 @@ describe('the path, the language and the display settings of a request', () => {
     }
     for (const path of ['/drives', '/drives/', '/drives/x/y', '/drives/x/apply', '/x/drives/x']) {
       expect(isAdvertPath(path), path).toBe(false);
+    }
+  });
+
+  it('TC-R1-144-10 (menu) marks Advertisements on the guide of a drive', () => {
+    for (const path of ['/drives/x/how-to-apply', '/bn/drives/x/how-to-apply?x=1']) {
+      expect(currentNavOf(path), path).toBe('adverts');
+      expect(currentNavMatchOf(path), path).toBe('true');
+      expect(isGuidePath(path), path).toBe(true);
+      expect(isAdvertPath(path), path).toBe(false);
+    }
+    for (const path of ['/drives/how-to-apply', '/drives/x/how-to-apply/y', '/how-to-apply']) {
+      expect(isGuidePath(path), path).toBe(false);
     }
   });
 
