@@ -125,7 +125,9 @@ export function ApplyScreen({
       <ApplyLive>
         {/* R1-147, message 4: the draft uses the profile of today. */}
         {view.profileChanged === true ? (
-          <Notice tone="warning">{t(lang, 'apply.profileChanged')}</Notice>
+          <div className="rb-apply-changed">
+            <Notice tone="warning">{t(lang, 'apply.profileChanged')}</Notice>
+          </div>
         ) : null}
         {current === PREVIEW_STEP ? (
           <PreviewStep

@@ -324,7 +324,9 @@ export function ContactChangeFlow(props: {
               }
             : { type: 'email' as const, autoComplete: 'email', spellCheck: false })}
         />
-        <ChangeNotice lang={lang} applications={applications} />
+        <div className="rb-contact-change">
+          <ChangeNotice lang={lang} applications={applications} />
+        </div>
         <Button variant="primary" type="submit" disabled={!hydrated}>
           {at(lang, 'account.action.continue')}
         </Button>
