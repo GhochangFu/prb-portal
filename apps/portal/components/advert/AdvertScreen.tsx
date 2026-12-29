@@ -330,6 +330,7 @@ function Ages({ lang, advertisement: { ages, ageOn } }: PartProps): ReactElement
             max: number(age.maxYears),
           }),
           more: [
+            ...(age.note === undefined ? [] : [age.note[lang]]),
             ...(age.minServiceYears === null
               ? []
               : [t(lang, 'advert.service', { n: number(age.minServiceYears) })]),

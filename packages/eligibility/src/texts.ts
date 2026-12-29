@@ -91,6 +91,22 @@ export function ageRuleText(rules: RuleConfig, bandId: string | null): LocalText
   );
 }
 
+/** R1-146: the rule of the highest age with the completed years of service, and 1 example. */
+export function serviceRunText(run: {
+  base: number;
+  cap: number;
+  exampleYears: number;
+}): LocalText {
+  return local((lang) =>
+    fill(lang, 'ageServiceRun', {
+      base: digits(String(run.base), lang),
+      cap: digits(String(run.cap), lang),
+      years: digits(String(run.exampleYears), lang),
+      max: digits(String(run.base + run.exampleYears), lang),
+    }),
+  );
+}
+
 /** "You are 28 years 6 months 17 days". null when `ageOn` gives null or the drive has no age. */
 export function ageValueText(rules: RuleConfig, birthDate: string): LocalText | null {
   const age = rules.age === undefined ? null : ageOn(birthDate, rules.age.referenceDate);

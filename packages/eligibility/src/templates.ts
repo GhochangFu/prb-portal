@@ -5,6 +5,7 @@
 export type TemplateKey =
   | 'ageBand'
   | 'ageNoBand'
+  | 'ageServiceRun'
   | 'ageValue'
   | 'ruleWhen'
   | 'generic'
@@ -37,6 +38,8 @@ export const TEMPLATES: Readonly<Record<'en' | 'bn', Readonly<Record<TemplateKey
   en: {
     ageBand: 'Age on {date}: {min} to {max} years',
     ageNoBand: 'Age on {date}',
+    ageServiceRun:
+      'The highest age is {base} years, plus 1 year for each completed year of service, but not more than {cap} years. Example: with {years} years of service, up to {max} years.',
     ageValue: 'You are {years} years {months} months {days} days',
     ruleWhen: 'If {when}, then {check}',
     generic: 'A rule of this advertisement',
@@ -67,6 +70,9 @@ export const TEMPLATES: Readonly<Record<'en' | 'bn', Readonly<Record<TemplateKey
   bn: {
     ageBand: '{date} তারিখে বয়স: {min} থেকে {max} বছর',
     ageNoBand: '{date} তারিখে বয়স',
+    // R1-146: a draft, for the Board with the other Bengali texts.
+    ageServiceRun:
+      'সর্বোচ্চ বয়স {base} বছর, তার সঙ্গে সম্পূর্ণ পরিষেবার প্রতি বছরের জন্য ১ বছর, তবে {cap} বছরের বেশি নয়। উদাহরণ: {years} বছরের পরিষেবা থাকলে সর্বোচ্চ {max} বছর।',
     ageValue: 'আপনার বয়স {years} বছর {months} মাস {days} দিন',
     ruleWhen: 'যদি {when}, তবে {check}',
     generic: 'এই বিজ্ঞপ্তির একটি শর্ত',
