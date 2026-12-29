@@ -84,6 +84,12 @@ for (const viewport of [V1280, V390]) {
       expect(await axeViolations(page)).toEqual([]);
       await page.keyboard.press('Space');
       await expectHidden(boxes, 'hidden again');
+      // TC-R1-151-03: Enter on the button also does not send the form.
+      await page.keyboard.press('Enter');
+      await expectShown(boxes, 'after Enter');
+      await page.keyboard.press('Enter');
+      await expectHidden(boxes, 'hidden after Enter');
+      expect(await valuesOf(page)).toBe(code);
       expect(await axeViolations(page)).toEqual([]);
 
       await mainButton(page, 'Verify').click();

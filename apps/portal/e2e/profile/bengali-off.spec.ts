@@ -62,7 +62,7 @@ async function open(page: Page, path: string): Promise<void> {
 for (const viewport of [V1280, V390]) {
   const width = viewport.width;
 
-  test(`TC-R1-151-31 an advertisement and its guide have no Bengali option (${String(width)} px)`, async ({
+  test(`TC-R1-151-31 the Advertisements, 1 of them and its guide have no Bengali option (${String(width)} px)`, async ({
     page,
     drives,
     guideDrive,
@@ -72,7 +72,12 @@ for (const viewport of [V1280, V390]) {
     await putGuide(['sign-up', 'photo']);
     await drives.setClock(T_GUIDE);
     await page.setViewportSize(viewport);
-    for (const path of ['/', `/drives/${GUIDE_DRIVE}`, `/drives/${GUIDE_DRIVE}/how-to-apply`]) {
+    for (const path of [
+      '/',
+      '/drives',
+      `/drives/${GUIDE_DRIVE}`,
+      `/drives/${GUIDE_DRIVE}/how-to-apply`,
+    ]) {
       await open(page, path);
       await expectNoBengaliOption(page, path);
       expect(await page.evaluate(findReflowProblems, width), path).toEqual([]);
