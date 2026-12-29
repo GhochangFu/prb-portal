@@ -169,7 +169,8 @@ describe('the drive card in layout A', () => {
         expect(text, label).not.toContain('Start application');
       }
       if (label === '(b)') {
-        expect(text, label).toContain(t('en', 'drives.noFee'));
+        // R1-151: a fee of 0 has no text.
+        expect(text, label).not.toContain(t('en', 'drives.noFee'));
         expect(text, label).toContain('Last date to apply: ');
         expect(text, label).not.toContain('₹');
       }
@@ -295,10 +296,10 @@ describe('the drive card in layout A', () => {
       {
         name: 'no fee',
         item: driveItem(CODE, { fee: { onlinePaise: 0 } }),
-        facts: 2,
+        facts: 1,
         rows: 1,
         start: true,
-        texts: ['drives.noFee'],
+        texts: [],
       },
       {
         name: 'fee null',
@@ -334,7 +335,9 @@ describe('the drive card in layout A', () => {
         );
         for (const key of texts) expect(article.textContent, label).toContain(t(lang, key));
         const upcoming = item.window === 'upcoming';
-        const dateKey = item.fee?.onlinePaise === 0 ? 'drives.lastDateNoFee' : 'drives.lastDate';
+        // R1-151: "pay" only for a known fee above 0.
+        const pays = item.fee !== null && item.fee.onlinePaise > 0;
+        const dateKey = pays ? 'drives.lastDate' : 'drives.lastDateNoFee';
         expect(article.querySelector('.rb-deadline')?.textContent, label).toBe(
           upcoming
             ? t(lang, 'drives.opensOn', { date: formatDateTime(item.opensAt, lang) })

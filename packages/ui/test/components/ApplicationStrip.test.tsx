@@ -130,25 +130,24 @@ describe('ApplicationStrip (R1-69)', () => {
   const values = (host: HTMLElement): string[] =>
     [...host.querySelectorAll('.rb-strip-value')].map((node) => textOf(node));
 
-  it('TC-R1-69-25 (a) (b) fee 0 shows No fee, never ₹0', () => {
+  it('TC-R1-69-25 (a) (b), TC-R1-151-37 (strip) fee 0, in paise or rupees, gives no Fee pair', () => {
     for (const props of [{ feePaise: 0 }, { fee: 0 }]) {
-      const host = markup(<ApplicationStrip lang="en" {...BASE} {...props} />);
-      expect(terms(host)).toEqual(['Advt. no.', 'Fee', 'Last date']);
-      expect(values(host)).toEqual(['PRB/01/2024', 'No fee', '5 April 2024, 11:59 pm']);
-      expect(host.textContent).not.toMatch(/₹\s?0/);
-      expect(host.textContent).not.toMatch(/₹০/);
-      const bn = markup(<ApplicationStrip lang="bn" {...BASE} {...props} />);
-      expect(terms(bn)).toContain('ফি');
-      expect(values(bn)).toContain('ফি নেই');
-      expect(bn.textContent).not.toContain('₹');
+      for (const lang of ['en', 'bn'] as const) {
+        const host = markup(<ApplicationStrip lang={lang} {...BASE} {...props} />);
+        expect(terms(host)).toEqual([t(lang, 'frame.advtNo'), t(lang, 'strip.lastDate')]);
+        expect(host.textContent).not.toContain(t(lang, 'frame.noFee'));
+        expect(host.textContent).not.toContain('₹');
+      }
     }
-    const host = markup(<ApplicationStrip lang="en" category="General" feePaise={0} {...BASE} />);
-    expect(terms(host)).toEqual(['Advt. no.', 'Category', 'Fee', 'Last date']);
-    expect(host.querySelectorAll('.rb-strip-sep')).toHaveLength(3);
+    const host = markup(
+      <ApplicationStrip lang="en" category="Unreserved (UR)" feePaise={0} {...BASE} />,
+    );
+    expect(terms(host)).toEqual(['Advt. no.', 'Category', 'Last date']);
+    expect(host.querySelectorAll('.rb-strip-sep')).toHaveLength(2);
     const warned = [...host.querySelectorAll('.rb-strip-item')].map((node) =>
       node.classList.contains('rb-strip-warning'),
     );
-    expect(warned).toEqual([false, false, false, true]);
+    expect(warned).toEqual([false, false, true]);
   });
 
   it('TC-R1-69-25 (c) to (f) a fee above 0 and no fee value', () => {
