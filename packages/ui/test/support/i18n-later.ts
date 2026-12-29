@@ -628,13 +628,16 @@ export const R1_147_KEYS: readonly string[] = [
 /** The new key of R1-150, in the order of the files. */
 export const R1_150_KEYS: readonly string[] = ['side.newTab'];
 
+/** R1-151: the button that shows the digits of an OTP. */
+export const R1_151_KEYS: readonly string[] = ['otp.show'];
+
 /** The 1 old text that R1-85 changes: the candidate now uploads the document in the edit window. */
 const R1_85_OLD_DOCUMENT_ERROR = {
   en: 'This change needs a new document. You cannot make it in the edit now.',
   bn: 'এই পরিবর্তনের জন্য একটি নতুন নথি লাগবে। আপনি এখন সংশোধনে এই পরিবর্তন করতে পারবেন না।',
 } as const;
 
-/** The messages before R1-85 (which came after R1-103) and before R1-131, R1-142, R1-144, R1-147 and R1-150: with no new key, and with the old text. */
+/** The messages before R1-85 (which came after R1-103) and before R1-131, R1-142, R1-144, R1-147, R1-150 and R1-151: with no new key, and with the old text. */
 function beforeR185(messages: Readonly<Record<string, string>>): Record<string, string> {
   const before: Record<string, string> = {};
   const lang = messages['footer.policyTerms'] === 'Terms of use' ? 'en' : 'bn';
@@ -647,6 +650,7 @@ function beforeR185(messages: Readonly<Record<string, string>>): Record<string, 
         ...R1_144_KEYS,
         ...R1_147_KEYS,
         ...R1_150_KEYS,
+        ...R1_151_KEYS,
       ].includes(key)
     )
       continue;
