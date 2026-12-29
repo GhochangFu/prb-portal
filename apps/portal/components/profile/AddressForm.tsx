@@ -9,6 +9,8 @@ import { checkAddress, WEST_BENGAL_STATE_CODE, type AddressInput } from '@prb/pr
 import { ChoiceGroup, t, type Lang } from '@prb/ui';
 import { useState, type ReactElement } from 'react';
 import { AddressFields } from './AddressFields';
+import { NO_APPLICATIONS, type ProfileApplications } from './applications';
+import { ChangeNotice } from './ChangeNotice';
 import { textOf } from './formData';
 import { SectionForm } from './SectionForm';
 import { addressSavedAs } from './messages';
@@ -22,6 +24,8 @@ export interface AddressFormProps {
   category?: string | null;
   /** R1-93 (owner answer Q7 b): the locked state of permanent residence; null: no state yet. */
   permanentState?: MasterView | null;
+  /** R1-147: the candidate's own applications for the notice. null: the list did not load. */
+  applications?: ProfileApplications | null;
 }
 
 const SAME = 'communicationSame';
@@ -57,6 +61,7 @@ export function AddressForm({
   address,
   category = null,
   permanentState = null,
+  applications = NO_APPLICATIONS,
 }: AddressFormProps): ReactElement {
   // A new address has the answer Yes.
   const [same, setSame] = useState(address?.communicationSameAsPermanent !== false);
@@ -92,7 +97,12 @@ export function AddressForm({
     },
   });
   return (
-    <SectionForm lang={lang} title={t(lang, 'profile.section.address')} save={save}>
+    <SectionForm
+      lang={lang}
+      title={t(lang, 'profile.section.address')}
+      save={save}
+      changeNotice={<ChangeNotice lang={lang} applications={applications} />}
+    >
       <AddressFields
         lang={lang}
         prefix="permanent"

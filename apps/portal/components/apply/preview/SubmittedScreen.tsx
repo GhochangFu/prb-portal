@@ -1,8 +1,8 @@
 // The page of a submitted application (R1-16 planner decision P13): each URL of the application
-// page shows the confirmation, then the answers, the files and the declaration as text, with no
-// control and no Edit link.
+// page shows the confirmation, the date of the details (R1-147, message 3), then the answers, the
+// files and the declaration as text, with no control and no Edit link.
 import type { DraftView } from '@prb/application/form';
-import { t, type Lang } from '@prb/ui';
+import { Notice, formatDate, t, type Lang } from '@prb/ui';
 import type { ReactElement } from 'react';
 import { PREVIEW_STEP } from '../../../lib/drive-paths';
 import { ApplyFrame } from '../ApplyFrame';
@@ -20,6 +20,13 @@ export function SubmittedScreen({ lang, view }: { lang: Lang; view: DraftView })
         <DocumentTitle parts={[t(lang, 'submitted.title'), view.names[lang]]} />
         <div className="rb-submitted-page">
           <SubmittedPanel lang={lang} view={view} />
+          {view.submittedAt === null ? null : (
+            <Notice tone="info">
+              {t(lang, view.edited === true ? 'submitted.asOnEdited' : 'submitted.asOn', {
+                date: formatDate(view.submittedAt, lang),
+              })}
+            </Notice>
+          )}
           <ReadOnlyAnswers
             lang={lang}
             view={view}

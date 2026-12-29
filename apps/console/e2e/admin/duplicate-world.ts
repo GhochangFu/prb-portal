@@ -241,22 +241,28 @@ async function insertCandidate(
     const father = input.father ?? null;
     const mother = input.mother === undefined ? MOTHER : input.mother;
     if (father !== null || mother !== null) {
-      const version = await writeSection(trx, id, 0, {
-        section: 'personal',
-        values: {
-          fatherName: father as string,
-          motherName: mother as string,
-          gender: 'female',
-          category: 'UR',
-          // R1-61: the legacy fields are not part of the duplicate check.
-          maritalStatus: 'unmarried',
-          husbandName: null,
-          religion: null,
-          religionOther: null,
-          community: null,
-          obcCommunity: null,
+      const version = await writeSection(
+        trx,
+        id,
+        0,
+        {
+          section: 'personal',
+          values: {
+            fatherName: father as string,
+            motherName: mother as string,
+            gender: 'female',
+            category: 'UR',
+            // R1-61: the legacy fields are not part of the duplicate check.
+            maritalStatus: 'unmarried',
+            husbandName: null,
+            religion: null,
+            religionOther: null,
+            community: null,
+            obcCommunity: null,
+          },
         },
-      });
+        now,
+      );
       if (version !== 1) throw new Error('the profile of the candidate exists');
     }
     return { id, registrationNo: account.registrationNo, name: account.name };

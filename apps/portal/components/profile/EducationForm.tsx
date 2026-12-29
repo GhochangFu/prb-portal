@@ -23,6 +23,8 @@ import {
 } from '@prb/ui';
 import { useState, type ReactElement } from 'react';
 import { textOf } from './formData';
+import { NO_APPLICATIONS, type ProfileApplications } from './applications';
+import { ChangeNotice } from './ChangeNotice';
 import { marksOf } from './marks';
 import { LEVEL_KEYS } from './messages';
 import { SectionForm } from './SectionForm';
@@ -32,6 +34,8 @@ export interface EducationFormProps {
   lang: Lang;
   version: number;
   items: readonly EducationItem[];
+  /** R1-147: the candidate's own applications for the notice. null: the list did not load. */
+  applications?: ProfileApplications | null;
 }
 
 // The year as a number. A text that is not a whole number gives 0, which the rule refuses.
@@ -40,7 +44,12 @@ function yearOf(text: string): number {
   return Number.isInteger(year) ? year : 0;
 }
 
-export function EducationForm({ lang, version, items }: EducationFormProps): ReactElement {
+export function EducationForm({
+  lang,
+  version,
+  items,
+  applications = NO_APPLICATIONS,
+}: EducationFormProps): ReactElement {
   // Each row has a key that does not change, so that React keeps the values of the other rows
   // when a row is removed.
   const [rows, setRows] = useState<{ key: number; item: EducationItem | undefined }[]>(() =>
@@ -79,7 +88,12 @@ export function EducationForm({ lang, version, items }: EducationFormProps): Rea
   };
 
   return (
-    <SectionForm lang={lang} title={t(lang, 'profile.section.education')} save={save}>
+    <SectionForm
+      lang={lang}
+      title={t(lang, 'profile.section.education')}
+      save={save}
+      changeNotice={<ChangeNotice lang={lang} applications={applications} />}
+    >
       {rows.map(({ key, item }, index) => {
         const id = `items-${String(index)}`;
         const name = `items.${String(index)}`;

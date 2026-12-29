@@ -46,6 +46,7 @@ describe('the section anchors of the profile page', () => {
         lang: 'en',
         title: 'Address',
         save: saveFor('address'),
+        changeNotice: null,
         children: null,
       }),
     );
@@ -57,6 +58,7 @@ describe('the section anchors of the profile page', () => {
         lang: 'bn',
         title: 'ঠিকানা',
         save: saveFor('address'),
+        changeNotice: null,
         children: null,
       }),
     );

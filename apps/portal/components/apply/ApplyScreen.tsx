@@ -4,7 +4,7 @@
 // the last date the stored answers and the checked files show with no control.
 import { checklistDigestOf, type DraftView } from '@prb/application/form';
 import { DRIVE_CODE_PATTERN } from '@prb/drives';
-import { formatDateTime, t, type Lang } from '@prb/ui';
+import { Notice, formatDateTime, t, type Lang } from '@prb/ui';
 import { cookies } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
 import type { ReactElement } from 'react';
@@ -123,6 +123,12 @@ export function ApplyScreen({
   return (
     <ApplyFrame lang={lang} view={view} current={current} eligibility={rows}>
       <ApplyLive>
+        {/* R1-147, message 4: the draft uses the profile of today. */}
+        {view.profileChanged === true ? (
+          <div className="rb-apply-changed">
+            <Notice tone="warning">{t(lang, 'apply.profileChanged')}</Notice>
+          </div>
+        ) : null}
         {current === PREVIEW_STEP ? (
           <PreviewStep
             // A new version or new values of the boxes (profile_changed) mount the preview again:

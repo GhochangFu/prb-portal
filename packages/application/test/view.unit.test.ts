@@ -106,11 +106,13 @@ interface ViewInput {
     place: string;
     paymentState: 'pending' | 'not_required' | 'paid';
     editsLeft?: number;
+    edited?: boolean;
   };
   declarations?: unknown;
   applicantName?: string;
   draftProfile?: DraftProfile;
   now?: Date;
+  profileChanged?: boolean;
 }
 
 function view(input: ViewInput = {}): DraftView {
@@ -136,6 +138,7 @@ function view(input: ViewInput = {}): DraftView {
     ...(input.onTextError === undefined ? {} : { onTextError: input.onTextError }),
     ...(input.submitted === undefined ? {} : { submitted: input.submitted }),
     ...(input.now === undefined ? {} : { now: input.now }),
+    ...(input.profileChanged === undefined ? {} : { profileChanged: input.profileChanged }),
   });
 }
 
@@ -430,6 +433,41 @@ describe('the parts of R1-60', () => {
     ).toBeNull();
     const documents = json.documents as Record<string, unknown>[];
     expect(parseDraftView({ ...json, documents: [{ ...documents[0], needed: 'yes' }] })).toBeNull();
+  });
+});
+
+describe('R1-147 a profile that changed after the start of the draft', () => {
+  const SENT = {
+    applicationNo: 'WC24000001',
+    submittedAt: UPDATED,
+    place: 'Kolkata',
+    paymentState: 'pending' as const,
+  };
+
+  it('TC-R1-147-20 only a draft with true has the key', () => {
+    expect(view({ profileChanged: true }).profileChanged).toBe(true);
+    for (const input of [
+      {},
+      { profileChanged: false },
+      { profileChanged: true, submitted: SENT },
+    ]) {
+      expect(view(input)).not.toHaveProperty('profileChanged');
+    }
+  });
+
+  it('TC-R1-147-20 the portal accepts a view with the key and with no key', () => {
+    const changed = view({ profileChanged: true });
+    expect(parseDraftView(JSON.parse(JSON.stringify(changed)))).toStrictEqual(changed);
+    expect(parseDraftView(JSON.parse(JSON.stringify(view())))).not.toHaveProperty('profileChanged');
+  });
+
+  it('TC-R1-147-24 only an application with a saved edit has the key edited', () => {
+    const edited = view({ submitted: { ...SENT, edited: true } });
+    expect(edited.edited).toBe(true);
+    expect(parseDraftView(JSON.parse(JSON.stringify(edited)))).toStrictEqual(edited);
+    for (const input of [{}, { submitted: SENT }, { submitted: { ...SENT, edited: false } }]) {
+      expect(view(input)).not.toHaveProperty('edited');
+    }
   });
 });
 

@@ -27,16 +27,17 @@ import { ACCOUNT_ROUTES } from '../../lib/account-paths';
 import {
   SESSION_COOKIE,
   loadAccount,
-  loadApplications,
   loadContactRequest,
   loadProfile,
 } from '../../lib/candidate-api.server';
 import { logFailure } from '../../lib/failure-log.server';
+import { loadProfileApplications } from '../../lib/own-applications.server';
 import { logInHref } from '../../lib/profile-paths';
 import { ContactRequestPart, type ContactRequestShown } from '../account/ContactRequestPart';
 import { at } from '../account/messages';
 import { AadhaarForm } from './AadhaarForm';
 import { AddressForm } from './AddressForm';
+import { NO_APPLICATIONS, type ProfileApplications } from './applications';
 import { EducationForm } from './EducationForm';
 import { aadhaarMask, addressLine, formatMobile } from './format';
 import { LanguagesForm } from './LanguagesForm';
@@ -51,10 +52,11 @@ import {
   savedKey as savedKeyOf,
 } from './messages';
 import { PendingNotices } from './PendingNotices';
-import { PersonalForm, type SubmittedApplication } from './PersonalForm';
+import { PersonalForm } from './PersonalForm';
 import { religionRead } from './religionRead';
 import { ProfileSummary, SECTION_COUNT } from './ProfileSummary';
 import { savedAnchorOf } from './savedAnchor';
+import { SavedText } from './SavedText';
 import { SectionNav } from './SectionNav';
 import { SectionRead, type EditableSection } from './SectionRead';
 
@@ -123,35 +125,21 @@ async function contactRequestOf(
  * account from C. No session: the log-in page. ?edit=<section> shows the edit form of the section
  * in place of its read view; ?saved=<value> shows the saved text in the card of the section.
  */
-// R1-142: the submitted applications for the warning of the personal form. A list that does not load
-// gives null: the form works, and its warning has no names.
-async function submittedOf(
-  token: string | undefined,
-  lang: Lang,
-): Promise<SubmittedApplication[] | null> {
-  try {
-    const loaded = await loadApplications(token);
-    if (loaded.status !== 'ok') return null;
-    return loaded.value.applications.flatMap(({ applicationNo, names }) =>
-      applicationNo === null ? [] : [{ name: names[lang], applicationNo }],
-    );
-  } catch (error) {
-    logFailure('profile_part_failed', error, { part: 'applications' });
-    return null;
-  }
-}
-
 export async function profilePage(lang: Lang, query: PageQuery): Promise<ReactElement> {
   const params = await query;
   const editParam = one(params.edit);
   const edit = EDIT_FORMS.find((form) => form === editParam);
   const remove = edit === 'aadhaar' && one(params.remove) === '1';
+  const savedKey = savedKeyOf(one(params.saved));
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
-  const [profile, account, request, submitted] = await Promise.all([
+  const [profile, account, request, applications] = await Promise.all([
     loadProfile(token),
     loadAccount(token),
     contactRequestOf(token),
-    edit === 'personal' ? submittedOf(token, lang) : [],
+    // R1-147: only a form and a saved text use the applications.
+    edit === undefined && savedKey === undefined
+      ? NO_APPLICATIONS
+      : loadProfileApplications(token, lang),
   ]);
   if (profile.status !== 'ok' || account.status !== 'ok' || request === 'unauthorized') {
     redirect(logInHref(lang));
@@ -163,9 +151,9 @@ export async function profilePage(lang: Lang, query: PageQuery): Promise<ReactEl
       registrationNumber={account.value.registrationNumber}
       edit={edit}
       removeAadhaar={remove}
-      savedKey={savedKeyOf(one(params.saved))}
+      savedKey={savedKey}
       contactRequest={request}
-      submitted={submitted}
+      applications={applications}
       helpline={request === undefined ? undefined : loadSiteSettings().helpline}
     />
   );
@@ -184,8 +172,9 @@ export interface ProfileScreenProps {
   /** The open contact change request (R1-105): its banner, or the notice, shows above the profile. */
   contactRequest?: ContactRequestShown;
   helpline?: string | undefined;
-  /** R1-142: the submitted applications (the warning of the personal form). */
-  submitted?: readonly SubmittedApplication[] | null;
+  /** The candidate's own applications for the forms and the saved text (R1-142, R1-147). null: the
+   *  list did not load. */
+  applications?: ProfileApplications | null;
 }
 
 export function ProfileScreen({
@@ -197,7 +186,7 @@ export function ProfileScreen({
   savedKey,
   contactRequest,
   helpline = '',
-  submitted = [],
+  applications = NO_APPLICATIONS,
 }: ProfileScreenProps): ReactElement {
   // A pending section has no tick and does not count (R1-61 P19).
   const pending = new Set<SectionName>(profile.pendingSections);
@@ -312,8 +301,10 @@ export function ProfileScreen({
   // The saved text shows in the head of the card of its section, or above the form of the section
   // when the section shows its form (planner decision P6).
   const savedAt = savedAnchorOf(savedKey);
-  const statusOf = (section: EditableSection): string | undefined =>
-    savedAt === section && savedKey !== undefined ? t(lang, savedKey) : undefined;
+  const statusOf = (section: EditableSection): ReactNode =>
+    savedAt === section && savedKey !== undefined ? (
+      <SavedText lang={lang} text={t(lang, savedKey)} applications={applications} />
+    ) : undefined;
   const formStatus = (section: EditableSection): ReactNode => {
     const status = statusOf(section);
     return status === undefined ? null : (
@@ -381,7 +372,7 @@ export function ProfileScreen({
                 version={profile.version}
                 personal={personal}
                 permanentState={profile.permanentState}
-                submitted={submitted}
+                applications={applications}
               />
             </div>
           ) : edit === 'aadhaar' ? (
@@ -495,6 +486,7 @@ export function ProfileScreen({
                 address={profile.address}
                 category={personal.category}
                 permanentState={profile.permanentState}
+                applications={applications}
               />
             </div>
           ) : (
@@ -516,7 +508,12 @@ export function ProfileScreen({
           {edit === 'education' ? (
             <div id="education">
               {formStatus('education')}
-              <EducationForm lang={lang} version={profile.version} items={profile.education} />
+              <EducationForm
+                lang={lang}
+                version={profile.version}
+                items={profile.education}
+                applications={applications}
+              />
             </div>
           ) : (
             <SectionRead
@@ -531,7 +528,12 @@ export function ProfileScreen({
           {edit === 'languages' ? (
             <div id="languages">
               {formStatus('languages')}
-              <LanguagesForm lang={lang} version={profile.version} items={profile.languages} />
+              <LanguagesForm
+                lang={lang}
+                version={profile.version}
+                items={profile.languages}
+                applications={applications}
+              />
             </div>
           ) : (
             <SectionRead

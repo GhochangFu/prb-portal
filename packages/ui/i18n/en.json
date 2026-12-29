@@ -899,5 +899,15 @@
   "profile.warning.submitted": "Your submitted applications do not change. They keep the category from the time of the submit.",
   "profile.error.obcCommunity.required": "Select your OBC community",
   "profile.error.obcCommunity.value_not_allowed": "Select your OBC community from the list",
-  "profile.error.obcCommunity.not_allowed": "Give an OBC community only when the category is OBC"
+  "profile.error.obcCommunity.not_allowed": "Give an OBC community only when the category is OBC",
+  "profile.change.submitted": "Your submitted applications will not change:",
+  "profile.change.inProgress": "Your applications in progress will use the new details:",
+  "profile.change.new": "New applications will use the new details.",
+  "profile.change.unknown": "An application that you submitted will not change. An application in progress will use the new details.",
+  "profile.change.aadhaar": "Your applications do not have your Aadhaar number, so this change does not affect them.",
+  "profile.savedKept.one": "Your submitted application {number} did not change.",
+  "profile.savedKept.many": "Your {count} submitted applications did not change.",
+  "submitted.asOn": "This application has your details as on {date}. A later change of your profile does not change it.",
+  "submitted.asOnEdited": "This application has your details as on {date} and the changes that you saved in this application after that. A later change of your profile does not change it.",
+  "apply.profileChanged": "Your profile changed after you started this application. Check your details before you submit."
 }

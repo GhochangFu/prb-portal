@@ -123,7 +123,7 @@ test.describe('R1-93 the state of permanent residence', () => {
     await world.logIn(page, A2);
     await page.goto('/bn/profile?edit=personal');
     const warning = bnTexts['profile.notice.stateWarning'] ?? 'missing';
-    await expect(page.locator('form').locator('.rb-notice')).toContainText(warning);
+    await expect(page.locator('form').locator('.rb-notice-warning')).toContainText(warning);
     await expect(page.locator('form label[for="permanentStateCode"]')).toContainText(
       bnTexts['profile.field.permanentState'] ?? 'missing',
     );

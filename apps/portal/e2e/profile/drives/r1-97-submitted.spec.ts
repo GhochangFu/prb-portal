@@ -108,7 +108,15 @@ test.describe('the submitted page', () => {
     expect(Math.abs(second.top - first.top)).toBeLessThan(2);
     const box = await boxOf(band(page));
     expect(box.bottom - box.top).toBeLessThanOrEqual(300);
-    expect(await main(page).evaluate((m) => m.scrollHeight)).toBeLessThanOrEqual(1600);
+    // R1-147 (owner decision of 2026-12-29): 1 notice with the date of the details. It has its own
+    // limit; the limit of the other parts of the page stays.
+    const notice = await boxOf(main(page).locator('.rb-submitted-page > .rb-notice'));
+    const noticeHeight = notice.bottom - notice.top;
+    expect(noticeHeight).toBeLessThanOrEqual(60);
+    const gap = 12;
+    expect(
+      (await main(page).evaluate((m) => m.scrollHeight)) - noticeHeight - gap,
+    ).toBeLessThanOrEqual(1600);
   });
 
   test('TC-R1-97-73 no fee: the completion text and no payment', async ({ page, drives, zero }) => {
