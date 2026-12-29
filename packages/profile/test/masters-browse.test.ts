@@ -216,14 +216,20 @@ describe('the detail of a row', () => {
     ];
     const address = (id: string, permanent: AddressValues, communication: AddressValues | null) =>
       w.asAdmin((trx) =>
-        writeSection(trx, id, 0, {
-          section: 'address',
-          values: {
-            permanent,
-            communicationSameAsPermanent: communication === null,
-            communication,
+        writeSection(
+          trx,
+          id,
+          0,
+          {
+            section: 'address',
+            values: {
+              permanent,
+              communicationSameAsPermanent: communication === null,
+              communication,
+            },
           },
-        }),
+          new Date(),
+        ),
       );
     await address(c1, WB, null);
     await address(c2, WB, { ...WB, policeStationCode: 'TP112' });

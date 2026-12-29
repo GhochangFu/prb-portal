@@ -1,0 +1,22 @@
+import { describe, expect, it } from 'vitest';
+import bn from '../i18n/bn.json' with { type: 'json' };
+import en from '../i18n/en.json' with { type: 'json' };
+import { R1_147_KEYS } from './support/i18n-later.js';
+
+describe('the texts of R1-147', () => {
+  it('TC-R1-147-30 each new key is in en and bn, at the end of the files', () => {
+    for (const messages of [en, bn] as Record<string, string>[]) {
+      expect(Object.keys(messages).slice(-R1_147_KEYS.length)).toEqual(R1_147_KEYS);
+      for (const key of R1_147_KEYS) expect(messages[key], key).toMatch(/\S/);
+    }
+  });
+
+  it('TC-R1-147-30 a Bengali text has no Latin letter, and the same parameters as the English text', () => {
+    const parameters = (text: string | undefined): string[] => text?.match(/\{\w+\}/g) ?? [];
+    for (const key of R1_147_KEYS) {
+      const text = (bn as Record<string, string>)[key];
+      expect(text?.replace(/\{\w+\}/g, ''), key).not.toMatch(/[A-Za-z]/);
+      expect(parameters(text), key).toEqual(parameters((en as Record<string, string>)[key]));
+    }
+  });
+});

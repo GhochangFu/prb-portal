@@ -11,10 +11,15 @@ import {
   writeSection,
   type AddressSection,
   type AddressValues,
+  type SectionChange,
 } from '../src/index.js';
 import { CENTRAL, startMastersWorld, type MastersWorld } from './masters-world.js';
 
 let w: MastersWorld;
+
+// The times of the service clock that a write gets (R1-147).
+const NOW = new Date('2024-03-10T06:30:00.123Z');
+const LATER = new Date('2024-03-10T06:40:00.456Z');
 
 beforeAll(async () => {
   w = await startMastersWorld();
@@ -80,7 +85,7 @@ function write(
       objectId: accountId,
       ip: '203.0.113.7',
     },
-    (trx) => writeSection(trx, accountId, version, { section: 'address', values }),
+    (trx) => writeSection(trx, accountId, version, { section: 'address', values }, NOW),
   );
 }
 
@@ -260,21 +265,27 @@ describe('the parents of the duplicate check', () => {
         ip: '203.0.113.7',
       },
       (trx) =>
-        writeSection(trx, withFather, 0, {
-          section: 'personal',
-          values: {
-            fatherName: 'SUBRATA MONDAL',
-            motherName: 'MITA MONDAL',
-            gender: 'female',
-            category: 'UR',
-            maritalStatus: 'unmarried',
-            husbandName: null,
-            religion: null,
-            religionOther: null,
-            community: null,
-            obcCommunity: null,
+        writeSection(
+          trx,
+          withFather,
+          0,
+          {
+            section: 'personal',
+            values: {
+              fatherName: 'SUBRATA MONDAL',
+              motherName: 'MITA MONDAL',
+              gender: 'female',
+              category: 'UR',
+              maritalStatus: 'unmarried',
+              husbandName: null,
+              religion: null,
+              religionOther: null,
+              community: null,
+              obcCommunity: null,
+            },
           },
-        }),
+          NOW,
+        ),
     );
     expect(
       await write(nullFather, 0, {
@@ -318,7 +329,7 @@ describe('the legacy fields of the profile row (R1-61)', () => {
     };
     expect(
       await withAudit(w.appDb, audit, (trx) =>
-        writeSection(trx, account, 0, { section: 'personal', values }),
+        writeSection(trx, account, 0, { section: 'personal', values }, NOW),
       ),
     ).toBe(1);
     expect(await readProfileRow(w.appDb, account)).toMatchObject({
@@ -338,7 +349,7 @@ describe('the legacy fields of the profile row (R1-61)', () => {
     };
     expect(
       await withAudit(w.appDb, audit, (trx) =>
-        writeSection(trx, account, 1, { section: 'personal', values: unmarried }),
+        writeSection(trx, account, 1, { section: 'personal', values: unmarried }, LATER),
       ),
     ).toBe(2);
     expect(await readProfileRow(w.appDb, account)).toMatchObject({
@@ -367,8 +378,57 @@ describe('the legacy fields of the profile row (R1-61)', () => {
       },
     ];
     await withAudit(w.appDb, audit, (trx) =>
-      writeSection(trx, account, 2, { section: 'education', items }),
+      writeSection(trx, account, 2, { section: 'education', items }, LATER),
     );
     expect((await readProfileRow(w.appDb, account))?.education).toStrictEqual(items);
+  });
+});
+
+describe('the time of a write (R1-147)', () => {
+  it('TC-R1-147-23 a first save and a later save of each section store the given time', async () => {
+    const changes: SectionChange[] = [
+      {
+        section: 'personal',
+        values: {
+          fatherName: 'SUBRATA MONDAL',
+          motherName: 'MITA MONDAL',
+          gender: 'female',
+          category: 'UR',
+          maritalStatus: 'unmarried',
+          husbandName: null,
+          religion: null,
+          religionOther: null,
+          community: null,
+          obcCommunity: null,
+        },
+      },
+      {
+        section: 'address',
+        values: { permanent: ADDR1, communicationSameAsPermanent: true, communication: null },
+      },
+      { section: 'education', items: [] },
+      { section: 'languages', items: [] },
+      { section: 'aadhaar', value: null },
+    ];
+    for (const change of changes) {
+      const account = await w.seedAccount();
+      const save = (version: number, now: Date): Promise<number | undefined> =>
+        withAudit(
+          w.appDb,
+          {
+            actorId: account,
+            actorRole: 'candidate',
+            action: 'profile.update',
+            objectType: 'candidate_profile',
+            objectId: account,
+            ip: '203.0.113.7',
+          },
+          (trx) => writeSection(trx, account, version, change, now),
+        );
+      expect(await save(0, NOW), change.section).toBe(1);
+      expect((await readProfileRow(w.appDb, account))?.updatedAt, change.section).toEqual(NOW);
+      expect(await save(1, LATER), change.section).toBe(2);
+      expect((await readProfileRow(w.appDb, account))?.updatedAt, change.section).toEqual(LATER);
+    }
   });
 });
