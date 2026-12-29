@@ -48,7 +48,14 @@ export function stepTextOf(
   const text = toText(title);
   if (place.count === 1) return { title: text, lead: toText(lead) };
   const values = { n: String(place.index + 1), total: String(place.count) };
-  return { title: { en: fill(part, { ...values, title: text.en }) }, lead: toText(lead) };
+  return {
+    title: {
+      en: fill(part, { ...values, title: text.en }),
+      // Numbers only: general.json has no Bengali sentence before the check of the Board.
+      ...(text.bn === undefined ? {} : { bn: `${text.bn} (${values.n}/${values.total})` }),
+    },
+    lead: toText(lead),
+  };
 }
 
 /** What the candidate does in the field, and 1 more sentence. */

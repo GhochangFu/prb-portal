@@ -17,8 +17,11 @@ const MAX_BYTES = 2_000_000;
 /** An error with a code for the log. */
 class GuideError extends Error {}
 
-/** The guide of a drive at a state of its file. 1 entry for each drive with a file. */
-const known = new Map<string, { stamp: string; guide: Guide | null }>();
+/**
+ * The guide of a drive at a state of its file. 1 entry for each drive with a file. `again`: the
+ * system refused the file (permissions, too many open files), so the next load reads it again.
+ */
+const known = new Map<string, { stamp: string; guide: Guide | null; again: boolean }>();
 
 /** The folder of the drive, or `null` for no setting and for a code with a wrong form. */
 function folderOf(driveCode: string): string | null {
@@ -81,17 +84,17 @@ export async function loadGuide(driveCode: string): Promise<Guide | null> {
     if (file === null) return null;
     stamp = [folder, folderState.ino, file.ino, file.mtimeMs, file.size].join(':');
     const last = known.get(driveCode);
-    if (last?.stamp === stamp) return last.guide;
+    if (last?.stamp === stamp && !last.again) return last.guide;
     if (!folderState.isDirectory()) throw new GuideError('guide_not_a_folder');
     const guide = await readGuide(folder, driveCode);
-    known.set(driveCode, { stamp, guide });
+    known.set(driveCode, { stamp, guide, again: false });
     return guide;
   } catch (error) {
     if (known.get(driveCode)?.stamp !== stamp) {
       const code = error instanceof GuideError ? error.message : 'guide_not_readable';
       logFailureCode('guide_unreadable', code, { driveCode });
     }
-    known.set(driveCode, { stamp, guide: null });
+    known.set(driveCode, { stamp, guide: null, again: !(error instanceof GuideError) });
     return null;
   }
 }

@@ -2,12 +2,15 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { chromium } from '@playwright/test';
+import { parsePublicAdvertisementsResponse } from '@prb/eligibility';
 import { GUIDE_FILE, guideFiles, parseGuide } from '../lib/guide-format.ts';
 import { readArgs, USAGE, type CheckOptions, type MakeOptions } from './args.ts';
 import { checkGuide } from './check.ts';
 import { parseDriveFile } from './drive-file.ts';
 import { redact } from './guard.ts';
 import { makeGuide } from './make-guide.ts';
+
+const WAIT_MS = 15_000;
 
 function say(line: string): void {
   process.stdout.write(`${line}\n`);
@@ -21,13 +24,18 @@ async function readJson(file: string): Promise<unknown> {
   }
 }
 
-async function publishedVersion({ baseUrl, drive }: CheckOptions): Promise<number | null> {
-  const response = await fetch(`${baseUrl}/candidate/v1/public/advertisements`);
+async function publishedVersion({
+  baseUrl,
+  drive,
+}: CheckOptions): Promise<number | 'no_version' | null> {
+  const response = await fetch(`${baseUrl}/candidate/v1/public/advertisements`, {
+    signal: AbortSignal.timeout(WAIT_MS),
+  });
   if (!response.ok) throw new Error(`The server gives ${String(response.status)}.`);
-  const { advertisements } = (await response.json()) as {
-    advertisements: { driveCode: string; configVersion?: number | null }[];
-  };
-  return advertisements.find((item) => item.driveCode === drive)?.configVersion ?? null;
+  const body = parsePublicAdvertisementsResponse(await response.json());
+  if (body === null) throw new Error('The answer of the server has a wrong form.');
+  const item = body.advertisements.find(({ driveCode }) => driveCode === drive);
+  return item === undefined ? null : (item.configVersion ?? 'no_version');
 }
 
 async function check(options: CheckOptions): Promise<number> {
@@ -56,6 +64,7 @@ async function make({ baseUrl, driveFile, out, code, mobile }: MakeOptions): Pro
       drive: read.file,
       out,
       mobile,
+      knownCode: code,
       codeFor: () => Promise.resolve(code),
       log: say,
     });

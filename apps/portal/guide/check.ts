@@ -8,11 +8,15 @@ export interface CheckResult {
 export function checkGuide(
   drive: string,
   guideVersion: number | null,
-  publishedVersion: number | null,
+  /** `null`: no published drive. `no_version`: a server before R1-144 does not give the version. */
+  publishedVersion: number | 'no_version' | null,
 ): CheckResult {
   if (guideVersion === null) return { exitCode: 2, text: `${drive}: there is no correct guide.` };
   if (publishedVersion === null) {
     return { exitCode: 2, text: `${drive}: the server has no published version of this drive.` };
+  }
+  if (publishedVersion === 'no_version') {
+    return { exitCode: 2, text: `${drive}: the server does not give the version of this drive.` };
   }
   const versions = `the guide has version ${String(guideVersion)}, the published version is ${String(publishedVersion)}.`;
   return guideVersion === publishedVersion

@@ -63,8 +63,6 @@ export interface TakeOptions {
   root: string;
   /** More elements for the pointer: the ID and the element. */
   marks?: Readonly<Record<string, Locator>>;
-  /** The mark that the pointer shows first: the order of the work is not the order of the page. */
-  first?: string;
   /** Only these fields, when the area has more. */
   only?: readonly string[];
   /** The area is a window over the page: the picture shows it as the visitor sees it. */
@@ -192,7 +190,7 @@ export function createCamera({ page, darkroom, secrets }: CameraOptions): Camera
   }
 
   async function take(name: string, options: TakeOptions): Promise<TakenPart[]> {
-    const { root, marks = {}, first, only, overlay = false } = options;
+    const { root, marks = {}, only, overlay = false } = options;
     for (const [id, target] of Object.entries(marks)) {
       await target.evaluate(
         (node, [key, value]) => {
@@ -218,9 +216,6 @@ export function createCamera({ page, darkroom, secrets }: CameraOptions): Camera
         desktop: mark.box,
         phone: phoneBoxes.get(mark.id),
       }));
-    if (first !== undefined) {
-      placed.sort((a, b) => Number(b.id === first) - Number(a.id === first));
-    }
     const parts = placed.length === 0 ? [[]] : partsOf(placed);
     const pictures: Record<SetName, Picture[]> = { desktop: [], phone: [] };
     const areas: Record<SetName, Area[]> = { desktop: [], phone: [] };

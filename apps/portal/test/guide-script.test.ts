@@ -248,7 +248,7 @@ describe('TC-R1-144-17 the command --check', () => {
 });
 
 describe('TC-R1-144-17 the check of an old guide', () => {
-  test.each([
+  test.each<[number | null, number | 'no_version' | null, number]>([
     [4, 5, 1],
     [6, 5, 1],
     [5, 5, 0],

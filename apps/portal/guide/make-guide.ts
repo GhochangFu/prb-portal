@@ -22,6 +22,8 @@ export interface MakeGuideOptions extends Pick<
   out: string;
   /** Default: a new invented number. A number can have only 1 account. */
   mobile?: string | undefined;
+  /** The fixed one-time code of a test server: the guard knows it from the first picture. */
+  knownCode?: string | undefined;
   /** The day in the guide. Default: today in India. */
   madeOn?: string | undefined;
 }
@@ -57,7 +59,7 @@ async function writeGuide(
 export async function makeGuide(options: MakeGuideOptions): Promise<Guide> {
   const { browser, baseUrl, drive, out } = options;
   const person = newPerson(options.mobile);
-  const secrets = [person.password];
+  const secrets = [person.password, ...(options.knownCode ? [options.knownCode] : [])];
   const { width, height } = SETS.desktop;
   const context = await browser.newContext({
     baseURL: baseUrl,
