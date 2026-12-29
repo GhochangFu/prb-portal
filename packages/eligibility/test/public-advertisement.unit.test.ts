@@ -545,6 +545,8 @@ describe('the public facts of an advertisement', () => {
     expect(read(undefined)).toBeNull();
     expect(read(null)).toBeNull();
     expect(read(5)).toBe(5);
-    for (const bad of [0, -1, 1.5, '5', {}]) expect(read(bad), String(bad)).toBeUndefined();
+    for (const bad of [0, -1, 1.5, '5', {}]) {
+      expect(read(bad), JSON.stringify(bad)).toBeUndefined();
+    }
   });
 });

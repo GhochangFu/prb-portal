@@ -1,7 +1,7 @@
 // R1-144: the repository is public. The guide and the drive file of a real drive are not in git.
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { repoRoot } from './paths.js';
 
@@ -26,5 +26,23 @@ describe('the guides of git', () => {
     for (const file of files.filter((name) => name.endsWith('.webp'))) {
       if (file.includes('guides/')) expect(file.split('/').at(-2), file).toMatch(TEST_DRIVE);
     }
+  });
+
+  // The rules for the code of the pages do not apply to the script (web-source.test.ts), so the
+  // pages must not use it.
+  test('TC-R1-144-24 (portal) no file of the portal imports the guide script', () => {
+    const script = join(repoRoot, 'apps/portal/guide');
+    const product = files.filter(
+      (file) =>
+        /^apps\/portal\/(?!guide\/|test\/|e2e\/).*\.tsx?$/.test(file) &&
+        existsSync(join(repoRoot, file)),
+    );
+    expect(product.length).toBeGreaterThan(50);
+    const users = product.filter((file) =>
+      [...readFileSync(join(repoRoot, file), 'utf8').matchAll(/['"](\.{1,2}\/[^'"]+)['"]/g)].some(
+        ([, path = '']) => `${resolve(repoRoot, dirname(file), path)}/`.startsWith(`${script}/`),
+      ),
+    );
+    expect(users).toEqual([]);
   });
 });

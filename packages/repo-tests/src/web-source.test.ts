@@ -137,7 +137,9 @@ describe('raw HTML and scripts of the web source', () => {
   });
 
   it('TC-R1-35-21 only plainPage makes an HTML text, and it escapes each value', () => {
-    const makers = files.filter((file) => literalTexts(treeOf(file)).some(hasTag));
+    // apps/portal/guide is a command that drives a browser (R1-144). No page uses it (TC-R1-144-24).
+    const served = files.filter((file) => !file.startsWith('apps/portal/guide/'));
+    const makers = served.filter((file) => literalTexts(treeOf(file)).some(hasTag));
     expect(makers, 'Use plainPage of apps/console/lib/status-page.ts.').toEqual([HTML_MAKER]);
     const spans = nodesOf(treeOf(HTML_MAKER))
       .filter((node) => ts.isTemplateExpression(node))
@@ -155,7 +157,7 @@ describe('raw HTML and scripts of the web source', () => {
       expect(text(HTML_MAKER)).toContain(`'${entity}'`);
     }
 
-    const answers = files.filter((file) =>
+    const answers = served.filter((file) =>
       literalTexts(treeOf(file)).some((value) => value.startsWith('text/html')),
     );
     expect(
@@ -277,6 +279,10 @@ const ROUTES: Record<string, RouteDecision> = {
   'apps/portal/app/bn/drives/[code]/official-pdf/route.ts': {
     methods: { GET: 'public', HEAD: 'public' },
     reason: 'the same route for the Bengali page',
+  },
+  'apps/portal/app/drives/[code]/how-to-apply/[file]/route.ts': {
+    methods: { GET: 'public' },
+    reason: 'a picture of the public guide of a drive; only the names of its checked JSON file',
   },
   'apps/console/app/drives/[code]/official-pdf/[uploadId]/act/route.ts': {
     methods: { POST: 'session' },
@@ -556,6 +562,8 @@ const ENV_READERS: Record<string, string[]> = {
     'SESSION_IDLE_SECONDS',
   ],
   'apps/portal/proxy.ts': ['FILES_S3_PUBLIC_ENDPOINT'],
+  // R1-144: the command of the guide script reads the one-time code and the path of the browser.
+  'apps/portal/guide/cli.ts': ['*', 'PLAYWRIGHT_CHROMIUM_PATH'],
   'apps/console/app/display/route.ts': ['NODE_ENV'],
   'apps/console/lib/console-env.ts': ['*'],
 };
