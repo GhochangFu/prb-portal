@@ -303,6 +303,7 @@ describe('PortalHeader', () => {
     expect(texts(links)).toEqual([
       'Dashboard',
       'Advertisements',
+      'How to apply',
       'My applications',
       'Admit cards',
       'Profile',
@@ -310,6 +311,7 @@ describe('PortalHeader', () => {
     expect(links.map((a) => a.getAttribute('href'))).toEqual([
       '/dashboard',
       '/drives',
+      '/help#how',
       '/applications',
       '/admit-cards',
       '/profile',

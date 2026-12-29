@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { ADDR, S, TEST_SETTINGS } from '../src/fixtures/sample.js';
 import { PortalShell, type PortalUser } from '../src/shell/index.js';
-import type { Lang, SiteSettings } from '../src/text/index.js';
+import { t, type Lang, type SiteSettings } from '../src/text/index.js';
 import type { PortalNavKey } from '../src/shell/routes.js';
 
 const SETTINGS: SiteSettings = {
@@ -93,6 +93,7 @@ describe('PortalHeader (R1-58)', () => {
     expect(texts(nav.querySelectorAll('a'))).toEqual([
       'Dashboard',
       'Advertisements',
+      'How to apply',
       'My applications',
       'Admit cards',
       'Profile',
@@ -203,6 +204,7 @@ describe('PortalHeader (R1-58)', () => {
     expect(texts(one(header, 'nav').querySelectorAll('a'))).toEqual([
       'ড্যাশবোর্ড',
       'বিজ্ঞপ্তি',
+      'কীভাবে আবেদন করবেন',
       'আমার আবেদন',
       'অ্যাডমিট কার্ড',
       'প্রোফাইল',
@@ -264,6 +266,23 @@ describe('PortalHeader (R1-58)', () => {
     const panel = one(flow, '.rb-bar-panel');
     expect(panel.id).not.toBe('');
     expect(toggle.getAttribute('aria-controls')).toBe(panel.id);
+  });
+
+  it('TC-R1-150-09 the 2 menus have the same "How to apply", and the menu after the log-in no "Home"', () => {
+    for (const lang of ['en', 'bn'] as const) {
+      const path = lang === 'bn' ? '/bn/help' : '/help';
+      const user = { name: S.candidate.name, registrationNo: S.registrationNumber };
+      const [signedIn = [], visitor = []] = [{ user }, {}].map((extra) =>
+        [...shell({ lang, path, ...extra }).querySelectorAll('nav a')].map(
+          (a) => `${a.getAttribute('href') ?? ''} ${a.textContent}`,
+        ),
+      );
+      const how = `${path}#how ${t(lang, 'nav.how')}`;
+      expect(visitor).toContain(how);
+      expect(signedIn.indexOf(how)).toBe(2);
+      expect(signedIn).toHaveLength(6);
+      expect(signedIn.join()).not.toContain(t(lang, 'nav.home'));
+    }
   });
 
   it('TC-R1-96-52 a page below a menu item has aria-current="true", its own page has "page"', () => {

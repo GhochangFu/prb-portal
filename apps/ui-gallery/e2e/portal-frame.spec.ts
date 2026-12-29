@@ -113,9 +113,16 @@ test('TC-R1-58-14 the bar is 2 rows of 56 and 38 px and holds all items', async 
   }
 });
 
-const NAV_BN = ['ড্যাশবোর্ড', 'বিজ্ঞপ্তি', 'আমার আবেদন', 'অ্যাডমিট কার্ড', 'প্রোফাইল'];
+const NAV_BN = [
+  'ড্যাশবোর্ড',
+  'বিজ্ঞপ্তি',
+  'কীভাবে আবেদন করবেন',
+  'আমার আবেদন',
+  'অ্যাডমিট কার্ড',
+  'প্রোফাইল',
+];
 
-/** The 5 nav links, the 6 display buttons and the 2 language links. */
+/** The 6 nav links, the 6 display buttons and the 2 language links. */
 function menuControls(page: Page, lang: 'en' | 'bn'): Locator[] {
   const nav = lang === 'bn' ? NAV_BN : NAV_EN;
   return [
@@ -129,7 +136,14 @@ function menuControls(page: Page, lang: 'en' | 'bn'): Locator[] {
   ];
 }
 
-const NAV_EN = ['Dashboard', 'Advertisements', 'My applications', 'Admit cards', 'Profile'];
+const NAV_EN = [
+  'Dashboard',
+  'Advertisements',
+  'How to apply',
+  'My applications',
+  'Admit cards',
+  'Profile',
+];
 
 async function checkMenu(page: Page, lang: 'en' | 'bn', label: string): Promise<void> {
   const menu = page.getByRole('button', { name: lang === 'bn' ? 'মেনু' : 'Menu', exact: true });
