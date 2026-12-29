@@ -11,6 +11,7 @@ import { C1 } from './public-drives-fixtures.js';
 
 vi.mock('next/headers', () => ({ cookies: () => Promise.resolve({ get: () => undefined }) }));
 vi.mock('next/navigation', () => ({
+  useRouter: () => ({}),
   notFound: () => {
     throw new Error('NOT_FOUND');
   },

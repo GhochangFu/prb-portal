@@ -15,6 +15,7 @@ import {
   type Lang,
 } from '@prb/ui';
 import type { ReactElement } from 'react';
+import { guideHref } from '../../lib/drive-paths';
 import { rowsOf } from '../drives/rows';
 import { ruleText } from '../home/texts';
 import { ApplyHead } from './ApplyFrame';
@@ -26,10 +27,13 @@ import { stripOfItem } from './steps';
 export function StartPanel({
   lang,
   item,
+  hasGuide = false,
 }: {
   lang: Lang;
   /** The item of the drive in the drive list; undefined when the list does not have the drive. */
   item: DriveListItem | undefined;
+  /** R1-144: the drive has a guide "How to apply". */
+  hasGuide?: boolean;
 }): ReactElement {
   const startTitle = t(lang, 'apply.start.title');
   if (item?.window !== 'open') {
@@ -66,6 +70,13 @@ export function StartPanel({
         <h2 id="rb-apply-start">{startTitle}</h2>
         <div className="rb-start-body">
           <p>{t(lang, 'apply.start.lead')}</p>
+          {hasGuide ? (
+            <p>
+              <Button variant="tertiary" href={guideHref(item.driveCode, lang)}>
+                {t(lang, 'guide.link')}
+              </Button>
+            </p>
+          ) : null}
           {incomplete ? (
             <ProfileIncompleteNotice lang={lang} missingSections={missingSections} />
           ) : (

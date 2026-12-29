@@ -9,6 +9,7 @@ import type { ReactElement } from 'react';
 import { homeSessionUser } from '../../lib/account-api.server';
 import { SESSION_COOKIE } from '../../lib/candidate-api.server';
 import { PDF_FAILED } from '../../lib/drive-paths';
+import { loadGuide } from '../../lib/guides.server';
 import { loadOwnApplications } from '../../lib/own-applications.server';
 import { loadAdvertisement } from '../../lib/public-drives.server';
 import { AdvertPath, AdvertScreen } from './AdvertScreen';
@@ -32,10 +33,11 @@ export async function advertPage(
   ]);
   if (view.status === 'not_found') notFound();
   if (view.status === 'unavailable') return <Unavailable lang={lang} />;
+  const { driveCode } = view.advertisement;
   const application =
     user === undefined || applications === 'unauthorized'
       ? undefined
-      : applications.find((item) => item.driveCode === view.advertisement.driveCode);
+      : applications.find((item) => item.driveCode === driveCode);
   return (
     <AdvertScreen
       lang={lang}
@@ -44,11 +46,13 @@ export async function advertPage(
       application={application}
       now={new Date(view.nowMs)}
       pdfFailed={pdfFailed}
+      hasGuide={(await loadGuide(driveCode)) !== null}
     />
   );
 }
 
-function Unavailable({ lang }: { lang: Lang }): ReactElement {
+/** The page when the public list has no answer. The guide of a drive (R1-144) uses it too. */
+export function Unavailable({ lang }: { lang: Lang }): ReactElement {
   const title = t(lang, 'drives.title');
   return (
     <>

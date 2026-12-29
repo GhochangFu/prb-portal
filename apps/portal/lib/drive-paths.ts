@@ -21,6 +21,16 @@ export function officialPdfHref(driveCode: string, lang: Lang): string {
   return `${advertHref(driveCode, lang)}/official-pdf`;
 }
 
+/** `/drives/<driveCode>/how-to-apply` in the language: the guide with pictures (R1-144). */
+export function guideHref(driveCode: string, lang: Lang): string {
+  return `${advertHref(driveCode, lang)}/how-to-apply`;
+}
+
+/** The address of a picture of the guide. It is the same in each language. */
+export function guidePictureHref(driveCode: string, file: string): string {
+  return `${guideHref(driveCode, 'en')}/${encodeURIComponent(file)}`;
+}
+
 /** The query of the advertisement page after a PDF that could not be opened (R1-131). */
 export const PDF_FAILED = { name: 'pdf', value: 'unavailable' } as const;
 
