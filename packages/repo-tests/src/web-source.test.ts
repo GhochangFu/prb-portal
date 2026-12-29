@@ -537,9 +537,11 @@ const ENV_READERS: Record<string, string[]> = {
   'apps/portal/instrumentation.ts': ['NEXT_RUNTIME'],
   // R1-104: the times of the help and policy texts, and the development setting of the drafts.
   // R1-131: the origin of the file store, for the link of the official PDF.
+  // R1-144: the folder of the guides "How to apply".
   'apps/portal/lib/portal-env.ts': [
     'CANDIDATE_API_URL',
     'FILES_S3_PUBLIC_ENDPOINT',
+    'GUIDES_DIR',
     'LOGIN_TRUST_SECONDS',
     'NODE_ENV',
     'OTP_MAX_TRIES',

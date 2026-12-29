@@ -52,6 +52,10 @@ const marked = (step: Locator): Locator =>
   step.locator('.rb-guide-fields > li[aria-current="step"]');
 
 test.describe.configure({ mode: 'serial' });
+// Each test needs the published drive and its clock, also when it does not name the fixture.
+test.beforeEach(({ guideDrive }) => {
+  expect(guideDrive).toBe(GUIDE_DRIVE);
+});
 
 test.describe('R1-144 the guide of a drive', () => {
   test('TC-R1-144-18 the script makes each screen from the sign-up to the PDF', async ({
@@ -101,7 +105,6 @@ test.describe('R1-144 the guide of a drive', () => {
       'signature',
       'documents',
       'preview',
-      'submit',
       'submitted',
     ]) {
       expect(ids).toContain(id);
@@ -127,7 +130,7 @@ test.describe('R1-144 the guide of a drive', () => {
     const bengali = guide.steps.flatMap(({ fields }) => fields).find(({ id }) => id === 'bengali');
     expect(bengali?.label.en).toBe('Can read and write Bengali');
     expect(bengali?.note?.en).toContain('hill area');
-    expect(guide.steps.every(({ fields }) => fields.length <= 6)).toBe(true);
+    expect(guide.steps.every(({ fields }) => fields.length <= 8)).toBe(true);
     // The screen of each field has a mark in the 2 pictures.
     for (const { id, fields } of guide.steps) {
       for (const field of fields) expect(field.boxes.phone, `${id} ${field.id}`).toBeDefined();
@@ -190,9 +193,7 @@ test.describe('R1-144 the guide of a drive', () => {
 
   test('TC-R1-144-20 the step in view plays, and the buttons work with the keyboard', async ({
     page,
-    guideDrive,
   }) => {
-    void guideDrive;
     test.setTimeout(90_000);
     await page.setViewportSize(V1280);
     await page.goto(GUIDE_PAGE);
@@ -252,9 +253,7 @@ test.describe('R1-144 the guide of a drive', () => {
 
   test('TC-R1-144-21 reduced motion and no JavaScript show the complete guide', async ({
     browser,
-    guideDrive,
   }) => {
-    void guideDrive;
     test.setTimeout(90_000);
     const guide = await guideOfRun();
     const fieldCount = guide.steps.reduce((sum, { fields }) => sum + fields.length, 0);
@@ -297,9 +296,7 @@ test.describe('R1-144 the guide of a drive', () => {
     test(`TC-R1-144-22 the page is correct at 1280 px and 390 px: ${theme}`, async ({
       page,
       context,
-      guideDrive,
     }) => {
-      void guideDrive;
       test.setTimeout(120_000);
       const csp = collectCspMessages(page);
       await setDisplayCookies(context, { theme }, ORIGIN);

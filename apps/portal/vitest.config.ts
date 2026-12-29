@@ -16,6 +16,8 @@ export default defineConfig({
         'app/**/*.{ts,tsx}',
         'components/**/*.{ts,tsx}',
         'lib/**/*.{ts,tsx}',
+        // The parts of the guide script that need no browser. The browser tests run the other parts.
+        'guide/{args,check,drive-file,guard,parts}.ts',
         'proxy.ts',
         'instrumentation.ts',
         'next.config.ts',

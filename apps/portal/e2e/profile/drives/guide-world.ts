@@ -142,9 +142,9 @@ function setting(name: string): string {
 
 /** `guideDrive`: the drive is published (a second record changes nothing), and the clock is in 2018. */
 export const test = base.extend<{ guideDrive: string }>({
+  // The fixture `area` loads the masters.
   guideDrive: async ({ area, drives }, use) => {
-    // The fixture `area` loads the masters.
-    void area;
+    expect(area).toBeDefined();
     const url = setting('PRB_E2E_MIGRATOR_URL');
     const result = await recordDriveConfig({
       files: await guideDriveFiles(),

@@ -1,0 +1,267 @@
+{
+  "kinds": {
+    "text": "Type your answer in this box.",
+    "number": "Type the number in this box. Use digits only.",
+    "date": "Type the day, the month and the year.",
+    "select": "Open the list and select your answer.",
+    "choice": "Select 1 answer.",
+    "check": "Read the text. Then select the box.",
+    "code": "Type the 6 digits of the code.",
+    "password": "Type your password in this box.",
+    "file": "Select this button and choose the file on your device.",
+    "button": "Select the button \"{label}\"."
+  },
+  "optional": "You can leave this field empty if it does not apply to you.",
+  "part": "{title} (part {n} of {total})",
+  "steps": {
+    "sign-up": {
+      "title": "Sign up: your details",
+      "lead": "You need 1 account for all recruitments of the Board. Open the page \"Sign up\" and give your details. Keep your mobile phone near you.",
+      "fields": {
+        "name": {
+          "action": "Type your full name.",
+          "note": "Use the same name as on your Madhyamik admit card or certificate. It goes on your application."
+        },
+        "dob": {
+          "action": "Type the day, the month and the year of your birth.",
+          "note": "Use the same date as on your Madhyamik admit card or certificate."
+        },
+        "mobile": {
+          "action": "Type your mobile number with 10 digits.",
+          "note": "Use a number that you keep. The Board sends messages to it."
+        },
+        "next": {
+          "action": "Select this button. A code comes to your mobile phone."
+        }
+      }
+    },
+    "mobile-code": {
+      "title": "Sign up: the code on your mobile phone",
+      "lead": "A message with a code of 6 digits comes to your mobile phone. Never give this code to another person.",
+      "fields": {
+        "otp": {
+          "action": "Type the 6 digits of the message.",
+          "note": "If no message comes, wait until the time is over and ask for a new code."
+        },
+        "next": {
+          "action": "Select this button to check the code."
+        }
+      }
+    },
+    "email": {
+      "title": "Sign up: your e-mail address",
+      "lead": "Now give your e-mail address. A second code comes to this address.",
+      "fields": {
+        "email": {
+          "action": "Type your e-mail address.",
+          "note": "Look at each letter. The Board sends messages to this address."
+        },
+        "next": {
+          "action": "Select this button. A code comes to your e-mail address."
+        }
+      }
+    },
+    "email-code": {
+      "title": "Sign up: the code in your e-mail",
+      "lead": "Open your e-mail and look for the message with the code. If you do not see it, look in the folder for spam.",
+      "fields": {
+        "otp": {
+          "action": "Type the 6 digits of the e-mail."
+        },
+        "next": {
+          "action": "Select this button to check the code."
+        }
+      }
+    },
+    "password": {
+      "title": "Sign up: your password",
+      "lead": "Make a password. You need it each time you log in.",
+      "fields": {
+        "password": {
+          "action": "Type a new password.",
+          "note": "Do not use your name, your date of birth or your mobile number. Tell your password to nobody."
+        },
+        "confirm": {
+          "action": "Type the same password again."
+        },
+        "next": {
+          "action": "Select this button. Your account is then ready."
+        }
+      }
+    },
+    "done": {
+      "title": "Your account is ready",
+      "lead": "The page shows your registration number. Write it down: you can log in with it.",
+      "fields": {
+        "profile": {
+          "action": "Select this button to fill in your profile."
+        }
+      }
+    },
+    "profile-personal": {
+      "title": "Profile: personal details",
+      "lead": "You fill in the profile 1 time. Each application form takes the answers from here, so give correct answers.",
+      "fields": {
+        "permanentStateCode": {
+          "action": "Select the state of your permanent address.",
+          "note": "Look at your answer with care. You cannot change the state after you save it."
+        },
+        "confirmPermanentStateCode": {
+          "action": "Select the same state again."
+        },
+        "category": {
+          "action": "Select your category.",
+          "note": "For each category other than Unreserved (UR), you need a valid certificate."
+        },
+        "next": {
+          "action": "Select this button to save your answers."
+        }
+      }
+    },
+    "profile-aadhaar": {
+      "title": "Profile: Aadhaar number",
+      "lead": "This number is optional. You can apply without it.",
+      "fields": {
+        "next": {
+          "action": "Select this button to save the number."
+        }
+      }
+    },
+    "profile-address": {
+      "title": "Profile: address",
+      "lead": "Give your permanent address first. Then say if your letters go to the same address.",
+      "fields": {
+        "next": {
+          "action": "Select this button to save your address."
+        }
+      }
+    },
+    "profile-education": {
+      "title": "Profile: education",
+      "lead": "Add each examination that you passed. Keep your mark sheets near you.",
+      "fields": {
+        "add": {
+          "action": "Select this button for each qualification. The fields of the qualification then open above it."
+        },
+        "next": {
+          "action": "Select this button to save your qualifications."
+        }
+      }
+    },
+    "profile-languages": {
+      "title": "Profile: languages",
+      "lead": "Say for each language if you can read, write and speak it.",
+      "fields": {
+        "next": {
+          "action": "Select this button to save your answers."
+        }
+      }
+    },
+    "advertisement": {
+      "title": "Open the recruitment",
+      "lead": "Open the advertisement of this recruitment and read it. The advertisement is the correct text for all rules and dates.",
+      "fields": {
+        "apply": {
+          "action": "Select this button to go to the application form."
+        }
+      }
+    },
+    "start": {
+      "title": "Start your application",
+      "lead": "The page compares your profile with the rules of this recruitment. If a line shows that you do not meet a rule, look at your profile first.",
+      "fields": {
+        "start": {
+          "action": "Select this button to start the form."
+        }
+      }
+    },
+    "form": {
+      "lead": "Answer each question. A field with a lock has its value from your profile. To change it, change your profile.",
+      "fields": {
+        "next": {
+          "action": "Select this button. Your answers are saved and the next page opens."
+        }
+      }
+    },
+    "photo": {
+      "title": "Your photograph",
+      "lead": "Use a photograph of your face that is not old. Read the rules on the page before you choose the file.",
+      "fields": {
+        "photo": {
+          "action": "Select this button and choose the photograph on your device."
+        },
+        "rules": {
+          "action": "Select this button and read the rules. You can then select the box below it."
+        }
+      }
+    },
+    "photo-crop": {
+      "title": "Cut the photograph to the correct size",
+      "lead": "A window opens with your photograph. Move it so that your face is in the middle of the frame.",
+      "fields": {
+        "area": {
+          "action": "Pull the photograph with your finger or the mouse until your face is in the frame."
+        },
+        "zoom": {
+          "action": "Select this button to make your face larger."
+        },
+        "use": {
+          "action": "Select this button when the photograph is correct."
+        }
+      }
+    },
+    "signature": {
+      "title": "Your signature",
+      "lead": "Sign your full name with a black or blue pen on white paper. Take a picture of it. Then upload the picture in the same way as the photograph.",
+      "fields": {
+        "signature": {
+          "action": "Select this button and choose the picture of your signature."
+        },
+        "rules": {
+          "action": "Select this button and read the rules. You can then select the box below it."
+        }
+      }
+    },
+    "documents": {
+      "title": "Your documents",
+      "lead": "The table shows only the documents that you need. It also shows the type and the size of each file.",
+      "fields": {
+        "next": {
+          "action": "Select this button when all files are uploaded."
+        }
+      }
+    },
+    "preview": {
+      "title": "Look at your answers and submit",
+      "lead": "Read each answer again. This is the last page of the form. After you submit, you can change your answers only if the advertisement permits it.",
+      "fields": {
+        "edit": {
+          "action": "If an answer is wrong, select this link and change it."
+        },
+        "checklist": {
+          "action": "Compare each line with your papers. Then select its box."
+        },
+        "place": {
+          "action": "Type the name of the place where you are now."
+        },
+        "next": {
+          "action": "Select this button to send your application."
+        }
+      }
+    },
+    "submitted": {
+      "title": "Your application is submitted",
+      "lead": "The page shows your application number. Write it down.",
+      "fields": {
+        "pdf": {
+          "action": "Select this button to download your application as a PDF.",
+          "note": "The file can need some minutes. If it is not ready, try again later."
+        }
+      }
+    },
+    "pdf": {
+      "title": "The PDF of your application",
+      "lead": "Open the PDF and look at each answer. Keep the file and print it. You can download it again from \"My applications\"."
+    }
+  }
+}

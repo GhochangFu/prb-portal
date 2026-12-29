@@ -144,18 +144,18 @@ function row(id: string, y: number, h = 60, x = 0): PlacedField {
 }
 
 describe('TC-R1-144-16 the parts of a tall screen', () => {
-  test('TC-R1-144-16 a part has at most 6 fields, and each field is in 1 part', () => {
-    const fields = Array.from({ length: 14 }, (_, index) => row(`f${String(index)}`, index * 80));
+  test('TC-R1-144-16 a part has at most 8 fields, and each field is in 1 part', () => {
+    const fields = Array.from({ length: 18 }, (_, index) => row(`f${String(index)}`, index * 80));
     const parts = partsOf(fields);
-    expect(parts.map((part) => part.length)).toEqual([6, 6, 2]);
+    expect(parts.map((part) => part.length)).toEqual([8, 8, 2]);
     expect(parts.flat()).toEqual(fields);
   });
 
   test('TC-R1-144-16 the fields of 1 row stay together', () => {
-    const fields = Array.from({ length: 9 }, (_, index) =>
-      row(`f${String(index)}`, Math.floor(index / 4) * 80, 60, (index % 4) * 210),
+    const fields = Array.from({ length: 11 }, (_, index) =>
+      row(`f${String(index)}`, Math.floor(index / 5) * 80, 60, (index % 5) * 210),
     );
-    expect(partsOf(fields).map((part) => part.length)).toEqual([4, 5]);
+    expect(partsOf(fields).map((part) => part.length)).toEqual([5, 6]);
   });
 
   test('TC-R1-144-16 a field far below starts a new part', () => {
