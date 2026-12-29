@@ -6,12 +6,13 @@
 // link of R1-17 (TC-R1-17-64, lead request of 2026-12-16). R1-97: a low card with a head (name, state, number) and
 // 1 bar (date, actions). React writes each value as text.
 import type { ApplicationListItem } from '@prb/summary/applications-response';
-import { Button, Icon, Identifier, formatDateTime, t, type Lang, type MessageKey } from '@prb/ui';
+import { Button, Icon, formatDateTime, t, type Lang, type MessageKey } from '@prb/ui';
 import type { ReactElement } from 'react';
 import { actionHref } from '../../lib/application-paths';
 import { DateLine } from '../dashboard/texts';
 import { DriveName } from '../drives/DriveName';
 import { ApplicationPdfAction } from '../apply/preview/ApplicationPdfLink';
+import { ApplicationNumber } from './ApplicationNumber';
 import { stateKeyOf, stateToneOf } from './state-text';
 
 // Planner decision P2: the API gives the kind, the portal gives the text.
@@ -94,12 +95,7 @@ export function ApplicationItemCard({
             {t(lang, stateKeyOf(item.state, item.paymentState))}
           </span>
         </p>
-        {item.applicationNo === null ? null : (
-          <p className="rb-card-meta">
-            {`${t(lang, 'submitted.number')} `}
-            <Identifier>{item.applicationNo}</Identifier>
-          </p>
-        )}
+        <ApplicationNumber lang={lang} item={item} className="rb-card-meta" />
       </div>
       <div className="rb-appcard-bar">
         <p className="rb-dateline">
