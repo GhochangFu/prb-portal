@@ -212,6 +212,43 @@ describe('the public facts of an advertisement', () => {
     expect(publicAdvertisementOf(drive.facts, rules, null).advertisement.choices).toEqual([]);
   });
 
+  it('TC-R1-145-01 an option that a rule refuses for each candidate does not show', () => {
+    const genders = (rules: object[]): (string | undefined)[] | undefined =>
+      ad(
+        withRules((config) => {
+          config.eligibility = { rules };
+        }),
+      ).choices[0]?.options.map((option) => option.en);
+    const male = { op: 'eq', field: 'gender', value: 'M' };
+    expect(genders([{ id: 'male_only', kind: 'condition', check: male }])).toEqual(['Male']);
+    // A rule for some candidates only, and a rule that also reads a different field, hide nothing.
+    const all = ['Male', 'Female', 'Transgender'];
+    expect(genders([{ id: 'some', kind: 'condition', when: SC_ST, check: male }])).toEqual(all);
+    expect(
+      genders([{ id: 'two', kind: 'condition', check: { op: 'any', of: [male, SC_ST] } }]),
+    ).toEqual(all);
+  });
+
+  it('TC-R1-145-02 no categories in brackets when a rule has the exact condition', () => {
+    const optionsWith = (allowedFor: string[]): (string | undefined)[] | undefined =>
+      ad(
+        efr((config) => {
+          const field = fieldOf(config, 'efr_community') as {
+            required: boolean;
+            options: { code: string; allowedFor?: string[] }[];
+          };
+          field.required = true;
+          for (const option of field.options) {
+            if (option.code === 'rabha') option.allowedFor = allowedFor;
+          }
+        }),
+        AREAS,
+      ).choices[2]?.options.map((option) => option.en);
+    // The rule community_st of the drive asks for ST: "(General, ST)" says something different.
+    expect(optionsWith(['T', 'G'])?.slice(0, 2)).toEqual(['Gorkha', 'Rabha']);
+    expect(optionsWith(['T'])?.slice(0, 2)).toEqual(['Gorkha', 'Rabha (ST)']);
+  });
+
   it('TC-R1-103-05 the documents', () => {
     const label = { en: 'Caste certificate', bn: 'জাতি শংসাপত্র' };
     const drive = withRules((rules) => {
