@@ -35,6 +35,6 @@ tests and the fee code stay in the repository.
 - [x] **Task 3:** the setting, the header, the proxy and the return paths. TC 20 to 30.
 - [x] **Task 4:** the PDF templates. TC 39 to 44.
 - [x] **Task 5:** the browser tests. TC 11 to 13, 19, 31 to 35, 45, 46.
-- [ ] **Task 6:** README, `.env.example`, test server, go-live list, item gate, pull request.
+- [x] **Task 6:** README, `.env.example`, test server, go-live list, item gate, pull request.
 
 Each task has its `test(red)` commit first.
