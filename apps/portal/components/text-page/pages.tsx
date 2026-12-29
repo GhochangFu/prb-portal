@@ -11,16 +11,24 @@ import {
   type ShownText,
   type TextName,
 } from '../../lib/page-texts';
+import { guideHref } from '../../lib/drive-paths';
+import { drivesWithGuide } from '../../lib/guides.server';
 import { showDrafts, textSettings } from '../../lib/portal-env';
+import { loadAdvertisements } from '../../lib/public-drives.server';
+import { compareAdvertisements } from '../drives/PublicList';
 import { SitemapPage } from './SitemapPage';
-import { TextPage } from './TextPage';
+import { type GuideItem, TextPage } from './TextPage';
 import { TEXT_TITLES } from './titles';
 
 function shownNow(name: TextName, lang: Lang): ShownText | undefined {
   return shownText(committedTexts(), name, lang, showDrafts());
 }
 
-export function textPage(name: TextName, lang: Lang): ReactElement {
+export function textPage(
+  name: TextName,
+  lang: Lang,
+  guides: readonly GuideItem[] = [],
+): ReactElement {
   const shown = shownNow(name, lang);
   if (shown === undefined) notFound();
   return (
@@ -30,8 +38,30 @@ export function textPage(name: TextName, lang: Lang): ReactElement {
       shown={shown}
       settings={loadSiteSettings()}
       times={textSettings()}
+      guides={guides}
     />
   );
+}
+
+/**
+ * The guides of the published drives that are open now or open soon, in the order of the public list
+ * (R1-150). It reads no session. With no answer of the public list, and with no guide, it is empty.
+ */
+async function currentGuides(lang: Lang): Promise<GuideItem[]> {
+  const loaded = await loadAdvertisements();
+  if (loaded.status !== 'ok') return [];
+  const current = loaded.advertisements
+    .filter(({ window }) => window !== 'closed')
+    .toSorted(compareAdvertisements);
+  const guides = await drivesWithGuide(current.map(({ driveCode }) => driveCode));
+  return current
+    .filter(({ driveCode }) => guides.has(driveCode))
+    .map(({ driveCode, names }) => ({ href: guideHref(driveCode, lang), name: names[lang] }));
+}
+
+/** The help page: its part "How to apply" has the links to the guides of the drives (R1-150). */
+export async function helpPage(lang: Lang): Promise<ReactElement> {
+  return textPage('help', lang, await currentGuides(lang));
 }
 
 export function textMetadata(name: TextName, lang: Lang): Metadata {

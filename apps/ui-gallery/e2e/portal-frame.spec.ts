@@ -113,9 +113,16 @@ test('TC-R1-58-14 the bar is 2 rows of 56 and 38 px and holds all items', async 
   }
 });
 
-const NAV_BN = ['ড্যাশবোর্ড', 'বিজ্ঞপ্তি', 'আমার আবেদন', 'অ্যাডমিট কার্ড', 'প্রোফাইল'];
+const NAV_BN = [
+  'ড্যাশবোর্ড',
+  'বিজ্ঞপ্তি',
+  'কীভাবে আবেদন করবেন',
+  'আমার আবেদন',
+  'অ্যাডমিট কার্ড',
+  'প্রোফাইল',
+];
 
-/** The 5 nav links, the 6 display buttons and the 2 language links. */
+/** The 6 nav links, the 6 display buttons and the 2 language links. */
 function menuControls(page: Page, lang: 'en' | 'bn'): Locator[] {
   const nav = lang === 'bn' ? NAV_BN : NAV_EN;
   return [
@@ -129,7 +136,14 @@ function menuControls(page: Page, lang: 'en' | 'bn'): Locator[] {
   ];
 }
 
-const NAV_EN = ['Dashboard', 'Advertisements', 'My applications', 'Admit cards', 'Profile'];
+const NAV_EN = [
+  'Dashboard',
+  'Advertisements',
+  'How to apply',
+  'My applications',
+  'Admit cards',
+  'Profile',
+];
 
 async function checkMenu(page: Page, lang: 'en' | 'bn', label: string): Promise<void> {
   const menu = page.getByRole('button', { name: lang === 'bn' ? 'মেনু' : 'Menu', exact: true });
@@ -143,6 +157,41 @@ async function checkMenu(page: Page, lang: 'en' | 'bn', label: string): Promise<
   }
   expect(overlaps(boxes), label).toEqual([]);
 }
+
+test('TC-R1-150-17 the menu after the log-in is on 1 line at each text size, in 2 languages', async ({
+  page,
+}) => {
+  // 1280 px, and the lowest width of the full bar: 1024 px, at A+ 1229 px.
+  for (const [size, lowest] of [
+    ['90', 1024],
+    ['100', 1024],
+    ['120', 1229],
+  ] as const) {
+    for (const width of [1280, lowest]) {
+      for (const lang of ['en', 'bn'] as const) {
+        const label = `${lang} ${size} at ${String(width)} px`;
+        await page.setViewportSize({ width, height: 800 });
+        await open(page, 'portal-shell', { lang, size, params: { signedIn: '1' } });
+        const links = await page.locator('.rb-bar-nav a').all();
+        expect(links.length, label).toBe(6);
+        const boxes: { name: string; box: Box }[] = [];
+        for (const link of links) {
+          boxes.push({ name: (await link.textContent()) ?? '', box: await boxOf(link) });
+        }
+        const bar = await boxOf(page.locator('.rb-bar-in'));
+        const [first] = boxes;
+        for (const { name, box } of boxes) {
+          near(box.bottom, first?.box.bottom ?? 0, `${label} ${name}`);
+          expect(box.right, `${label} ${name}`).toBeLessThanOrEqual(bar.right + 0.5);
+          expect(box.height, `${label} ${name}`).toBeGreaterThanOrEqual(24);
+        }
+        expect(overlaps(boxes), label).toEqual([]);
+        expect(overlaps(await headerItems(page)), label).toEqual([]);
+        expect(await page.evaluate(findReflowProblems, width), label).toEqual([]);
+      }
+    }
+  }
+});
 
 test('TC-R1-58-15 the bar at middle widths and at A+ in Bengali', async ({ page }) => {
   // R1-96: the full bar starts at 1229 px at A+, and at 1024 px at A.

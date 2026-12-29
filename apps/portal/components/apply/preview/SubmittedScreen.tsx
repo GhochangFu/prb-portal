@@ -4,7 +4,7 @@
 import type { DraftView } from '@prb/application/form';
 import { Notice, formatDate, t, type Lang } from '@prb/ui';
 import type { ReactElement } from 'react';
-import { PREVIEW_STEP } from '../../../lib/drive-paths';
+import { PREVIEW_STEP, SUBMITTED_STEP } from '../../../lib/drive-paths';
 import { ApplyFrame } from '../ApplyFrame';
 import { ApplyLive } from '../ApplyLive';
 import { DocumentTitle } from '../DocumentTitle';
@@ -13,9 +13,25 @@ import { ReadOnlyFiles } from '../upload/ReadOnlyFiles';
 import { declarationTextOf } from './declarationText';
 import { SubmittedPanel } from './SubmittedPanel';
 
-export function SubmittedScreen({ lang, view }: { lang: Lang; view: DraftView }): ReactElement {
+export function SubmittedScreen({
+  lang,
+  view,
+  guideSteps,
+}: {
+  lang: Lang;
+  view: DraftView;
+  /** The step IDs of the guide of the drive (R1-150). */ guideSteps?:
+    readonly string[] | null | undefined;
+}): ReactElement {
   return (
-    <ApplyFrame lang={lang} view={view} current={PREVIEW_STEP} eligibility={[]}>
+    <ApplyFrame
+      lang={lang}
+      view={view}
+      current={PREVIEW_STEP}
+      eligibility={[]}
+      guideSteps={guideSteps}
+      guidePlace={SUBMITTED_STEP}
+    >
       <ApplyLive>
         <DocumentTitle parts={[t(lang, 'submitted.title'), view.names[lang]]} />
         <div className="rb-submitted-page">

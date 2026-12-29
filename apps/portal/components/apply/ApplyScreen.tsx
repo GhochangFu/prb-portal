@@ -67,6 +67,9 @@ export async function applyPage(
         : undefined;
     return <ProfileNeededPanel lang={lang} item={item} missingSections={loaded.missingSections} />;
   }
+  // R1-150: only the IDs of the steps go to the page.
+  const guide = await loadGuide(driveCode);
+  const guideSteps = guide === null ? null : guide.steps.map((step) => step.id);
   if (loaded.value.state === 'submitted' && sectionParam === EDIT_STEP) {
     // R1-22: the edit of a submitted application. An application that the API does not edit
     // (none, or not submitted) shows the page of the submitted application.
@@ -74,22 +77,36 @@ export async function applyPage(
     if (edit.status === 'unauthorized') redirect(applyLogInHref(driveCode, lang));
     if (edit.status === 'drive_not_found') notFound();
     if (edit.status === 'unavailable') return <UnavailablePanel lang={lang} />;
-    if (edit.status === 'ok') return <EditScreen lang={lang} edit={edit.value} />;
+    if (edit.status === 'ok') {
+      return <EditScreen lang={lang} edit={edit.value} guideSteps={guideSteps} />;
+    }
   }
-  return <ApplyScreen lang={lang} view={loaded.value} sectionParam={sectionParam} />;
+  return (
+    <ApplyScreen
+      lang={lang}
+      view={loaded.value}
+      sectionParam={sectionParam}
+      guideSteps={guideSteps}
+    />
+  );
 }
 
 export function ApplyScreen({
   lang,
   view,
   sectionParam,
+  guideSteps,
 }: {
   lang: Lang;
   view: DraftView;
   sectionParam: string | undefined;
+  /** The step IDs of the guide of the drive (R1-150). */
+  guideSteps?: readonly string[] | null | undefined;
 }): ReactElement {
   // A submitted application: the same page for each URL (R1-16 planner decision P13).
-  if (view.state === 'submitted') return <SubmittedScreen lang={lang} view={view} />;
+  if (view.state === 'submitted') {
+    return <SubmittedScreen lang={lang} view={view} guideSteps={guideSteps} />;
+  }
   const current = currentSectionOf(view, sectionParam);
   const section = view.form.sections.find((item) => item.id === current);
   const title =
@@ -100,7 +117,13 @@ export function ApplyScreen({
         : (section?.title[lang] ?? '');
   if (view.window !== 'open') {
     return (
-      <ApplyFrame lang={lang} view={view} current={current} eligibility={[]}>
+      <ApplyFrame
+        lang={lang}
+        view={view}
+        current={current}
+        eligibility={[]}
+        guideSteps={guideSteps}
+      >
         {/* The live region stays: after a refusal drive_not_open the notice takes the focus. */}
         <ApplyLive>
           <DocumentTitle parts={[title, view.names[lang]]} />
@@ -128,7 +151,13 @@ export function ApplyScreen({
     return rule === undefined ? row : { ...row, rule: ruleText(ruleRowText(lang, rule)) };
   });
   return (
-    <ApplyFrame lang={lang} view={view} current={current} eligibility={rows}>
+    <ApplyFrame
+      lang={lang}
+      view={view}
+      current={current}
+      eligibility={rows}
+      guideSteps={guideSteps}
+    >
       <ApplyLive>
         {/* R1-147, message 4: the draft uses the profile of today. */}
         {view.profileChanged === true ? (

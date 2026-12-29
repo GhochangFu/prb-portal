@@ -11,6 +11,7 @@ import type { ReactElement } from 'react';
 import { actionHref } from '../../lib/application-paths';
 import { DateLine } from '../dashboard/texts';
 import { DriveName } from '../drives/DriveName';
+import { GuideLink } from '../drives/GuideLink';
 import { ApplicationPdfAction } from '../apply/preview/ApplicationPdfLink';
 import { ApplicationNumber } from './ApplicationNumber';
 import { stateKeyOf, stateToneOf } from './state-text';
@@ -76,9 +77,12 @@ function ActionFoot({
 export function ApplicationItemCard({
   lang,
   item,
+  hasGuide = false,
 }: {
   lang: Lang;
   item: ApplicationListItem;
+  /** The drive has a guide "How to apply" (R1-150). Only a draft shows its link. */
+  hasGuide?: boolean;
 }): ReactElement {
   const name = item.names[lang];
   const headingId = `rb-app-${item.driveCode}`;
@@ -109,6 +113,11 @@ export function ApplicationItemCard({
             )}
           />
         </p>
+        {hasGuide && item.state === 'draft' ? (
+          <div className="rb-card-foot">
+            <GuideLink lang={lang} driveCode={item.driveCode} name={name} />
+          </div>
+        ) : null}
         <ActionFoot lang={lang} item={item} name={name} />
       </div>
     </article>

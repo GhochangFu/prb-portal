@@ -200,6 +200,7 @@ test.describe('the dashboard frame', () => {
     await expect(mainNav(page).getByRole('link')).toHaveText([
       'Dashboard',
       'Advertisements',
+      'How to apply',
       'My applications',
       'Admit cards',
       'Profile',

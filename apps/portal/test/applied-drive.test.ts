@@ -124,6 +124,9 @@ function firstCard(
 const linksOf = (root: HTMLElement): string[] =>
   Array.from(root.querySelectorAll('a'), (a) => `${a.getAttribute('href') ?? ''} ${a.textContent}`);
 
+/** Each card has the link to the advertisement (R1-150). */
+const SEE_D1 = '/drives/d1 See the advertisement: Drive d1';
+
 let written: string[] = [];
 beforeEach(() => {
   written = [];
@@ -155,6 +158,7 @@ describe('the advertisement list with an application', () => {
       expect(card.textContent).toContain(`${t(lang, 'submitted.number')} ER000002`);
       const path = lang === 'bn' ? '/bn/drives/d1/apply' : '/drives/d1/apply';
       expect(linksOf(card)).toEqual([
+        `${lang === 'bn' ? '/bn' : ''}/drives/d1 ${t(lang, 'home.open.see')}: ${drive('d1').names[lang]}`,
         `${path}?section=submitted ${t(lang, 'applications.action.view')} ${drive('d1').names[lang]}`,
       ]);
       expect(card.textContent).not.toContain(t(lang, 'drives.start'));
@@ -170,7 +174,7 @@ describe('the advertisement list with an application', () => {
     const card = firstCard('en', application('d1', DRAFT));
     expect(card.querySelector('.rb-drive-badge')?.textContent).toBe('Draft – not submitted');
     expect(card.querySelector('.rb-checks')).not.toBeNull();
-    expect(linksOf(card)).toEqual(['/drives/d1/apply Continue the application Drive d1']);
+    expect(linksOf(card)).toEqual([SEE_D1, '/drives/d1/apply Continue the application Drive d1']);
     expect(card.textContent).not.toContain('Application number');
   });
 
@@ -182,7 +186,7 @@ describe('the advertisement list with an application', () => {
     ] as const) {
       const card = firstCard('en', application('d1', { state, nextAction: { kind: 'none' } }));
       expect(card.querySelector('.rb-drive-badge')?.textContent).toBe(text);
-      expect(linksOf(card)).toEqual(['/applications View the application Drive d1']);
+      expect(linksOf(card)).toEqual([SEE_D1, '/applications View the application Drive d1']);
       cleanup();
     }
   });
@@ -192,7 +196,7 @@ describe('the advertisement list with an application', () => {
     expect(card.querySelector('.rb-drive-badge')?.textContent).toBe(
       'Checked in the application form',
     );
-    expect(linksOf(card)).toEqual(['/drives/d1/apply Start application Drive d1']);
+    expect(linksOf(card)).toEqual([SEE_D1, '/drives/d1/apply Start application Drive d1']);
   });
 
   it('TC-R1-143-05 the notice of an incomplete profile does not come from a submitted drive', () => {

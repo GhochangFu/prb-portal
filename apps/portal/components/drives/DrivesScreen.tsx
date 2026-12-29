@@ -19,6 +19,7 @@ import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import type { ReactElement } from 'react';
 import { SESSION_COOKIE, loadDrives } from '../../lib/candidate-api.server';
+import { drivesWithGuide } from '../../lib/guides.server';
 import { loadOwnApplications } from '../../lib/own-applications.server';
 import { loadAdvertisements } from '../../lib/public-drives.server';
 import { PublicList } from './PublicList';
@@ -40,7 +41,15 @@ export async function drivesPage(lang: Lang): Promise<ReactElement> {
       loadOwnApplications(token),
     ]);
     if (loaded.status === 'ok' && applications !== 'unauthorized') {
-      return <DrivesScreen lang={lang} drives={loaded.value.drives} applications={applications} />;
+      const { drives } = loaded.value;
+      return (
+        <DrivesScreen
+          lang={lang}
+          drives={drives}
+          applications={applications}
+          guides={await drivesWithGuide(drives.map(({ driveCode }) => driveCode))}
+        />
+      );
     }
   }
   return <PublicList lang={lang} data={await loadAdvertisements()} />;
@@ -50,11 +59,14 @@ export function DrivesScreen({
   lang,
   drives,
   applications = [],
+  guides,
 }: {
   lang: Lang;
   drives: readonly DriveListItem[];
   /** The applications of the candidate (R1-143). */
   applications?: readonly ApplicationListItem[];
+  /** The codes of the drives with a guide "How to apply" (R1-150). */
+  guides?: ReadonlySet<string>;
 }): ReactElement {
   const own = new Map(applications.map((item) => [item.driveCode, item]));
   // A sent application does not need the profile of today.
@@ -98,6 +110,7 @@ export function DrivesScreen({
                 lang={lang}
                 drive={drive}
                 application={own.get(drive.driveCode)}
+                hasGuide={guides?.has(drive.driveCode) ?? false}
               />
             ))}
           </div>

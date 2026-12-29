@@ -15,6 +15,7 @@ import {
 import type { ReactElement } from 'react';
 import { advertHref } from '../../lib/drive-paths';
 import type { Guide } from '../../lib/guide-format';
+import { stepAnchor } from '../../lib/guide-step';
 import { hasEnglishParts, isOtherVersion, type ViewStep, viewSteps } from '../../lib/guide-view';
 import { keepTogether } from '../home/texts';
 import { GuidePlayer } from './GuidePlayer';
@@ -65,7 +66,7 @@ function Contents({ lang, steps }: { lang: Lang; steps: readonly ViewStep[] }): 
       <ol>
         {steps.map(({ id, title }, index) => (
           <li key={id}>
-            <a href={`#step-${id}`}>
+            <a href={`#${stepAnchor(id)}`}>
               <span className="rb-guide-no" aria-hidden="true">
                 {formatNumber(index + 1, lang)}
               </span>
@@ -103,10 +104,10 @@ export function GuideScreen({ lang, advertisement, guide }: GuideScreenProps): R
             <section
               className="rb-la-card rb-guide-step"
               key={step.id}
-              id={`step-${step.id}`}
-              aria-labelledby={`step-${step.id}-title`}
+              id={stepAnchor(step.id)}
+              aria-labelledby={`${stepAnchor(step.id)}-title`}
             >
-              <h2 id={`step-${step.id}-title`}>
+              <h2 id={`${stepAnchor(step.id)}-title`}>
                 {t(lang, 'guide.step', { n: formatNumber(index + 1, lang), total })}{' '}
                 <GuideText value={step.title} />
               </h2>

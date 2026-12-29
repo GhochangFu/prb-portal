@@ -10,6 +10,7 @@ import {
   type GuideField,
   type GuideStep,
 } from '../lib/guide-format.ts';
+import { formStepId } from '../lib/guide-step.ts';
 import {
   createCamera,
   DEVICE_SCALE,
@@ -80,13 +81,6 @@ interface StepName {
   /** The entry of texts/general.json. */
   key?: string;
   title?: string;
-}
-
-function idOf(text: string): string {
-  return text
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '');
 }
 
 export async function walk(options: WalkOptions): Promise<WalkResult> {
@@ -252,7 +246,7 @@ export async function walk(options: WalkOptions): Promise<WalkResult> {
     for (const { id, title } of view.form.sections) {
       await open(`${base}/apply?section=${encodeURIComponent(id)}`);
       for (const name of await fillArea(page, SECTION, drive.answers)) used.add(name);
-      await screen({ id: `form-${idOf(id)}`, key: 'form', title: title.en }, { root: MAIN });
+      await screen({ id: formStepId(id), key: 'form', title: title.en }, { root: MAIN });
       await page.locator(`${SECTION} button[type="submit"]`).click();
       await next(() => Promise.resolve(sectionNow() !== null && sectionNow() !== id));
     }

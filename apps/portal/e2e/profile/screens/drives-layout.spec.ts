@@ -461,10 +461,12 @@ test.describe('the condensed advertisements', () => {
             expect(result.left, label).toBeGreaterThan(text.right);
             near(result.right, (await boxOf(row)).right, `${label} result at the right`);
           }
-          await expect(card.getByRole('link'), label).toHaveCount(1);
-          await expect(card.getByRole('link'), label).toHaveText(
-            `${t(lang, 'drives.start')} ${await card.locator('h2').innerText()}`,
-          );
+          // The quiet link to the advertisement (R1-150), then the main button.
+          const name = await card.locator('h2').innerText();
+          await expect(card.getByRole('link'), label).toHaveText([
+            `${t(lang, 'home.open.see')}: ${name}`,
+            `${t(lang, 'drives.start')} ${name}`,
+          ]);
         }
         // No data has the file of "Information to applicants" or an age limit for the candidate.
         const main = page.locator('main');
@@ -542,7 +544,7 @@ test.describe('the condensed advertisements', () => {
       for (const fact of await card.locator('.rb-drive-fact').all()) {
         await expect(fact).toHaveText(/\S/);
       }
-      await expect(card.locator('.rb-card-foot')).toHaveCount(0);
+      await onlyAdvertLink(card);
       // The line below the facts has the full width of the card.
       for (const fact of await card.locator('.rb-deadline, .rb-drive-fact').all()) {
         expect(await styleOf(fact, 'border-bottom-width')).toBe('1px');
@@ -552,14 +554,24 @@ test.describe('the condensed advertisements', () => {
     await open(page, '/drives');
     await expect(cards(page)).toHaveCount(3);
     for (const card of await cards(page).all()) {
-      await expect(card.locator('.rb-drive-fact, .rb-card-body, .rb-card-foot')).toHaveCount(0);
+      await expect(card.locator('.rb-drive-fact, .rb-card-body')).toHaveCount(0);
+      await onlyAdvertLink(card);
       const box = await boxOf(card);
       const date = await boxOf(card.locator('.rb-deadline'));
       near(date.width, box.width, 'the only fact has the width of the card', 2.5);
-      near(date.bottom, box.bottom, 'no empty band below the last date', 2);
+      const foot = await boxOf(card.locator('.rb-card-foot'));
+      near(foot.top, date.bottom, 'no empty band below the last date', 2);
+      near(foot.bottom, box.bottom, 'no empty band below the links', 2);
     }
   });
 });
+
+/** The foot of a card with no main button has only the link to the advertisement (R1-150). */
+async function onlyAdvertLink(card: Locator): Promise<void> {
+  await expect(card.locator('.rb-card-foot').getByRole('link')).toHaveText([
+    /^See the advertisement: /,
+  ]);
+}
 
 /** The text as a part of a regular expression. */
 function escape(text: string): string {

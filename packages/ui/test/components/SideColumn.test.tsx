@@ -19,6 +19,39 @@ const HELP = {
 };
 
 describe('SideColumn', () => {
+  it('TC-R1-150-05 the guide of the drive opens in a new tab, and its name says so', () => {
+    for (const [lang, name] of [
+      ['en', 'How to apply (opens in a new tab)'],
+      ['bn', 'কীভাবে আবেদন করবেন (নতুন ট্যাবে খোলে)'],
+    ] as const) {
+      const guide = '/drives/t_guide/how-to-apply#step-form-personal';
+      const host = markup(
+        <SideColumn
+          lang={lang}
+          eligibility={[]}
+          help={{ ...HELP, howToApply: guide, howToApplyNewTab: true }}
+        />,
+      );
+      const links = [...host.querySelectorAll('.rb-sidelinks a')];
+      expect(links.map((a) => a.getAttribute('href'))).toEqual([
+        HELP.information,
+        guide,
+        HELP.faq,
+        HELP.query,
+      ]);
+      expect(links.map((a) => a.getAttribute('target'))).toEqual([null, '_blank', null, null]);
+      expect(links.map((a) => a.getAttribute('rel'))).toEqual([null, 'noopener', null, null]);
+      expect(links[1]?.textContent).toBe(name);
+      expect(links[1]?.querySelector('.rb-sr')?.textContent).toMatch(/^ \(.+\)$/);
+    }
+  });
+
+  it('TC-R1-150-06 with no guide the link is as before: no new tab', () => {
+    const host = markup(<SideColumn lang="en" eligibility={[]} help={HELP} />);
+    expect(host.querySelector('[target], [rel], .rb-sr')).toBeNull();
+    expect(textOf(host)).not.toContain('new tab');
+  });
+
   it('TC-R1-58-36 side column cards: Eligibility check and Help', () => {
     const host = markup(<SideColumn lang="en" eligibility={LA.eligibility} help={HELP} />);
     expect(host.firstElementChild?.className).toBe('rb-sidecol rb-compact');

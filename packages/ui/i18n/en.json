@@ -928,5 +928,6 @@
   "profile.savedKept.many": "Your {count} submitted applications did not change.",
   "submitted.asOn": "This application has your details as on {date}. A later change of your profile does not change it.",
   "submitted.asOnEdited": "This application has your details as on {date} and the changes that you saved in this application after that. A later change of your profile does not change it.",
-  "apply.profileChanged": "Your profile changed after you started this application. Check your details before you submit."
+  "apply.profileChanged": "Your profile changed after you started this application. Check your details before you submit.",
+  "side.newTab": "opens in a new tab"
 }

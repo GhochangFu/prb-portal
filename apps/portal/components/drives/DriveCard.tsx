@@ -5,7 +5,8 @@
 // full width, with a head, a strip of facts (last date, fee, category), the rules and the action.
 // R1-143: a drive with an application of the candidate shows the state of the application, its number
 // and its link. After the submit, the fee, the category and the rules do not show: they come from the
-// profile of today, not from the application.
+// profile of today, not from the application. R1-150: each card has the link to the advertisement and,
+// for a drive with a guide, the link to the guide.
 import type { DriveListItem, Overall, ProfileSection } from '@prb/eligibility';
 import type { ApplicationListItem } from '@prb/summary/applications-response';
 import {
@@ -24,11 +25,12 @@ import {
   type MessageKey,
 } from '@prb/ui';
 import { Fragment, type ReactElement } from 'react';
-import { startHref } from '../../lib/drive-paths';
+import { advertHref, startHref } from '../../lib/drive-paths';
 import { ApplicationNumber } from '../applications/ApplicationNumber';
 import { ownApplicationLink } from '../applications/own-application';
 import { stateKeyOf, stateToneOf, type StateTone } from '../applications/state-text';
 import { keepTogether, ruleText } from '../home/texts';
+import { GuideLink } from './GuideLink';
 import { rowsOf } from './rows';
 
 // The title of each profile section. "Language" and the key of the language switch have the same
@@ -108,10 +110,13 @@ export function DriveCard({
   lang,
   drive,
   application,
+  hasGuide = false,
 }: {
   lang: Lang;
   drive: DriveListItem;
   application?: ApplicationListItem | undefined;
+  /** The drive has a guide "How to apply" (R1-150). */
+  hasGuide?: boolean;
 }): ReactElement {
   const name = drive.names[lang];
   const { overall, missingSections, rules } = drive.eligibility;
@@ -197,14 +202,22 @@ export function DriveCard({
           value={formatDateTime(open ? drive.closesAt : drive.opensAt, lang)}
         />
       </p>
-      {link === null ? null : (
-        <div className="rb-card-foot">
+      <div className="rb-card-foot">
+        {/* R1-150: each state has the quiet links; the main button stays the last one. */}
+        <div className="rb-drive-links">
+          <Button variant="tertiary" href={advertHref(drive.driveCode, lang)}>
+            {t(lang, 'home.open.see')}
+            <span className="rb-sr">: {name}</span>
+          </Button>
+          {hasGuide ? <GuideLink lang={lang} driveCode={drive.driveCode} name={name} /> : null}
+        </div>
+        {link === null ? null : (
           <Button variant={sent ? 'secondary' : 'primary'} href={link.href}>
             {t(lang, link.key)}
             <span className="rb-sr"> {name}</span>
           </Button>
-        </div>
-      )}
+        )}
+      </div>
     </article>
   );
 }
