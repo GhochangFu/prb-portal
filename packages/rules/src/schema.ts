@@ -50,7 +50,16 @@ const BAND_KEYS = [
 ];
 const FEE_KEYS = ['rows'];
 const ROW_KEYS = ['id', 'when', 'applicationFee', 'processingCharge', 'channels'];
-const DOCUMENT_KEYS = ['id', 'label', 'requiredIf', 'contentTypes', 'minKb', 'maxKb'];
+const DOCUMENT_KEYS = [
+  'id',
+  'label',
+  'caption',
+  'requiredIf',
+  'contentTypes',
+  'minKb',
+  'maxKb',
+  'details',
+];
 /** The keys of 1 entry of `profileAreas` (R1-87). All 3 are necessary. */
 const AREA_KEYS = ['field', 'districts', 'subdivisions'];
 const AREA_LISTS = ['districts', 'subdivisions'] as const;
@@ -324,6 +333,9 @@ function checkField(entry: Snap | undefined, index: number, state: SchemaState):
     case 'pick_list':
       extra.push('options', 'limitBy');
       break;
+    case 'date':
+      extra.push('notFuture');
+      break;
     default:
       break;
   }
@@ -348,6 +360,11 @@ function checkField(entry: Snap | undefined, index: number, state: SchemaState):
       checkOptions(field, path, state);
       if (field.limitBy !== undefined) {
         checkLeaf(field, 'limitBy', leaf.fieldId, path, state.errors);
+      }
+      break;
+    case 'date':
+      if (field.notFuture !== undefined) {
+        checkBoolean(field, 'notFuture', path, state.errors);
       }
       break;
     default:
@@ -647,6 +664,19 @@ function checkDocumentLimits(document: SnapObject, at: string, errors: ErrorList
   }
 }
 
+/** R1-153: the structure of `details`: a list of 1 or more field ids. */
+function checkDocumentDetails(document: SnapObject, at: string, errors: ErrorList): void {
+  if (document.details === undefined) {
+    return;
+  }
+  const path = childPath(at, 'details');
+  asList(document.details, path, errors, 1, MAX_LIST)?.forEach((entry, index) => {
+    if (!isInvalid(entry) && !leaf.isValid(leaf.fieldId, entry)) {
+      errors.add(indexPath(path, index), 'invalid_value');
+    }
+  });
+}
+
 function checkDocuments(root: SnapObject, state: SchemaState): void {
   const list = asList(root.documents, 'documents', state.errors, 0, MAX_LIST);
   list?.forEach((entry, index) => {
@@ -658,8 +688,12 @@ function checkDocuments(root: SnapObject, state: SchemaState): void {
     leaf.checkKeys(document, DOCUMENT_KEYS, at, state.errors);
     checkId(document, leaf.otherId, at, state.errors);
     checkLocalText(document.label, childPath(at, 'label'), LIMITS.labelLength, state.errors);
+    if (document.caption !== undefined) {
+      checkLocalText(document.caption, childPath(at, 'caption'), LIMITS.helpLength, state.errors);
+    }
     checkOptionalCondition(document, 'requiredIf', at, state);
     checkDocumentLimits(document, at, state.errors);
+    checkDocumentDetails(document, at, state.errors);
   });
 }
 

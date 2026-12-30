@@ -34,6 +34,7 @@ export {
   editWindowStateOf,
   editsLeftOf,
 } from './edit-window.js';
+export { latestDayOf } from './latest-day.js';
 export type { Json } from './json.js';
 export type {
   CategoryChange,

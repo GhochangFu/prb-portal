@@ -1,3 +1,4 @@
+import { latestDayOf } from './latest-day.js';
 import type { RuleConfig, RuleError } from '@prb/rules';
 import { parseCandidateFile } from './candidates.js';
 import type { CandidateEntry } from './candidates.js';
@@ -230,13 +231,15 @@ export function runDrive(files: DriveFiles): RunnerReport {
     return emptyReport('invalid_file', head, parsed.errors);
   }
   const { file } = parsed;
+  // R1-153: the invented candidates apply on the last date to apply.
+  const day = latestDayOf(config.facts, new Date(config.facts.closesAtInstant));
   const results: CandidateResult[] = [];
   const mismatches: Mismatch[] = [];
   const openPointResults: OpenPointResult[] = [];
   let passed = 0;
   for (const candidate of file.candidates) {
     const values = valuesWithFixed(config.rules, candidate.values);
-    const result = evaluateCandidate(config.rules, candidate.id, values);
+    const result = evaluateCandidate(config.rules, candidate.id, values, day);
     results.push(result);
     const found = mismatchesOf(candidate.id, candidate.expected, result);
     mismatches.push(...found);

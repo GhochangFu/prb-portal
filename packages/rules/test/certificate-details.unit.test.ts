@@ -5,6 +5,7 @@ import { evaluateApplication, parseRuleConfig } from '../src/index.js';
 import type { JsonObject } from '../src/types.js';
 import { parsed, smallConfig } from './support/fixtures.js';
 
+const ALL = ['paper_no', 'paper_date', 'paper_by'];
 const label = (en: string): JsonObject => ({ en, bn: en });
 
 function field(id: string, type: string, extra: JsonObject = {}): JsonObject {
@@ -69,14 +70,14 @@ describe('R1-153 the new keys of the rule file', () => {
   it.each<[string, (root: JsonObject) => void, string, string]>([
     [
       'an unknown field',
-      (root) => Object.assign(documentsOf(root)[0] ?? {}, { details: ['nothing', 'paper_no'] }),
+      (root) => Object.assign(documentsOf(root)[0] ?? {}, { details: ['nothing', ...ALL] }),
       'documents[0].details[0]',
       'unknown_field',
     ],
     [
       'a repeated field',
-      (root) => Object.assign(documentsOf(root)[0] ?? {}, { details: ['paper_no', 'paper_no'] }),
-      'documents[0].details[1]',
+      (root) => Object.assign(documentsOf(root)[0] ?? {}, { details: [...ALL, 'paper_no'] }),
+      'documents[0].details[3]',
       'duplicate',
     ],
     [
@@ -98,7 +99,7 @@ describe('R1-153 the new keys of the rule file', () => {
       'an empty list',
       (root) => Object.assign(documentsOf(root)[1] ?? {}, { details: [] }),
       'documents[1].details',
-      'below_min',
+      'invalid_value',
     ],
     [
       'another field in the section of the details',
@@ -126,7 +127,7 @@ describe('R1-153 the new keys of the rule file', () => {
   it('TC-R1-153-03 a caption needs the 2 languages and has a limit', () => {
     expect(
       errorsOf((root) => Object.assign(documentsOf(root)[0] ?? {}, { caption: { en: 'Only' } })),
-    ).toEqual([{ path: 'documents[0].caption.bn', code: 'missing' }]);
+    ).toEqual([{ path: 'documents[0].caption.bn', code: 'missing_label' }]);
     expect(
       errorsOf((root) =>
         Object.assign(documentsOf(root)[0] ?? {}, { caption: label('x'.repeat(2001)) }),

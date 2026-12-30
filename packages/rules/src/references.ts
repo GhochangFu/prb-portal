@@ -256,6 +256,59 @@ function checkProfileAreaFields(root: SnapObject, index: FieldIndex, state: Sche
   });
 }
 
+/** R1-153: the types of a detail field of a document. */
+const DETAIL_TYPES: readonly string[] = ['text', 'date'];
+
+/** The section of a field, or `null` when its form is wrong (that has its own error). */
+function sectionOf(record: FieldRecord): string | null {
+  return idAt(record.node, 'section', otherId);
+}
+
+/**
+ * R1-153: each entry of `details` of a document names a text or date field, and a field is a detail
+ * 1 time only. All detail fields are in 1 section, and each field of this section is a detail: the
+ * pages show the section with the documents, not as a step.
+ */
+function checkDetails(root: SnapObject, index: FieldIndex, state: SchemaState): void {
+  const details = new Set<string>();
+  let section: string | null = null;
+  listAt(root, 'documents', MAX_LIST)?.forEach((document, position) => {
+    const path = childPath(indexPath('documents', position), 'details');
+    listAt(document, 'details', MAX_LIST)?.forEach((id, at) => {
+      if (typeof id !== 'string' || !isValid(fieldId, id)) {
+        return;
+      }
+      const entryPath = indexPath(path, at);
+      if (details.has(id)) {
+        state.errors.add(entryPath, 'duplicate');
+        return;
+      }
+      details.add(id);
+      const record = lookup(index, id, entryPath, state.errors)?.record;
+      if (record === undefined || record.type === null) {
+        return;
+      }
+      if (!DETAIL_TYPES.includes(record.type)) {
+        state.errors.add(entryPath, 'not_text_or_date');
+        return;
+      }
+      const own = sectionOf(record);
+      section ??= own;
+      if (own !== null && own !== section) {
+        state.errors.add(entryPath, 'details_in_two_sections');
+      }
+    });
+  });
+  if (section === null) {
+    return;
+  }
+  for (const record of state.fields) {
+    if (record.id !== null && !details.has(record.id) && sectionOf(record) === section) {
+      state.errors.add(childPath(record.path, 'section'), 'not_a_detail');
+    }
+  }
+}
+
 /**
  * R1-93: `limitBy` of a pick_list names another pick_list. Each code of `allowedFor` of its options
  * is an option of that pick_list. `allowedFor` needs `limitBy`. A wrong form of a key has an error
@@ -568,6 +621,7 @@ export function checkReferences(config: Snap, state: SchemaState): void {
   checkAge(config, index, state);
   checkProfileAreaFields(config, index, state);
   checkLimits(index, state);
+  checkDetails(config, index, state);
   checkConditions(index, state);
   findCycles(fieldNodes(index), state.errors);
 }
