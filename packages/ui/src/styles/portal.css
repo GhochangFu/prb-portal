@@ -5078,8 +5078,67 @@ html[lang='bn'] .rb-portal .rb-ad-note {
 .rb-portal .rb-doctable tr:has(+ .rb-doc-more) > :is(th, td) {
   border-bottom: 0;
 }
-.rb-portal .rb-doc-more .rb-hint {
+.rb-portal .rb-doc-more > td > .rb-hint {
   margin: 0 0 0.5rem;
+}
+/* The frame of a missing document (R1-96) goes around its details too. */
+:where(html:not([data-theme='contrast']))
+  .rb-portal
+  .rb-doctable
+  tr[data-state='missing']:has(+ .rb-doc-more) {
+  border-bottom: 0;
+}
+:where(html:not([data-theme='contrast']))
+  .rb-portal
+  .rb-doctable
+  tr[data-state='missing']
+  + .rb-doc-more {
+  border: var(--border-control) dashed var(--primary-text);
+  border-top: 0;
+  background: var(--primary-soft);
+}
+/* "Download" starts at the line of the other buttons of the column. */
+.rb-portal .rb-doctable .rb-actions > .rb-btn-tertiary:first-child {
+  margin-inline-start: -0.5rem;
+}
+/* The fields of a document: the same layout for each document, for each length of a label. The label,
+ * the box, the hint and the error are 4 rows that the fields side by side share, so the labels are
+ * on 1 line and the boxes are on 1 line (a date has the names of its 3 boxes above them). */
+.rb-portal .rb-doc-fields > .rb-compact {
+  row-gap: 0;
+}
+.rb-portal .rb-doc-fields > .rb-compact > * {
+  display: grid;
+  grid-row: span 4;
+  grid-template-rows: subgrid;
+  grid-template-columns: minmax(0, 1fr);
+  margin-bottom: var(--density-gap-row);
+}
+.rb-portal .rb-doc-fields > .rb-compact > * > :is(.rb-field, .rb-fieldset) {
+  display: contents;
+}
+.rb-portal .rb-doc-fields > .rb-compact > * > * > :is(.rb-label, .rb-legend) {
+  grid-row: 1;
+  margin: 0 0 0.25rem;
+  padding: 0;
+}
+.rb-portal .rb-doc-fields > .rb-compact > * > * > :is(.rb-input, div) {
+  grid-row: 2;
+  align-self: end;
+}
+.rb-portal .rb-doc-fields > .rb-compact > * > * > .rb-hint {
+  grid-row: 3;
+  margin: 0.25rem 0 0;
+}
+.rb-portal .rb-doc-fields > .rb-compact > * > * > .rb-error-msg {
+  grid-row: 4;
+  margin: 0.25rem 0 0;
+}
+@media (width < 1200px) {
+  /* 2 columns: the third field, the authority, has the full row. */
+  .rb-portal .rb-doc-fields > .rb-compact > :nth-child(3):last-child {
+    grid-column: 1 / -1;
+  }
 }
 .rb-portal .rb-doc-details {
   display: grid;

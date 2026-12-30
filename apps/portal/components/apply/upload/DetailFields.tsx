@@ -1,12 +1,12 @@
 'use client';
 // The inputs of the details of a document (R1-153): the upload page and the edit window. The group
-// has the name of the document for a screen reader.
+// has the name of the document for a screen reader. Each field has 1 column, so the layout is the same
+// for each document (rb-doc-fields).
 import type { DraftDocument, DraftView } from '@prb/application/form';
 import { FieldGrid, FieldGridItem, t, type Lang } from '@prb/ui';
 import type { ReactElement } from 'react';
 import type { FieldConfig } from '../display';
 import { FieldControl } from '../FieldControl';
-import { spanOf } from '../span';
 import { numberDetailOf } from './details';
 
 export function DetailFields({
@@ -24,10 +24,10 @@ export function DetailFields({
 }): ReactElement {
   const numberId = numberDetailOf(view, document);
   return (
-    <div role="group" aria-label={document.label[lang]}>
+    <div className="rb-doc-fields" role="group" aria-label={document.label[lang]}>
       <FieldGrid>
         {fields.map((field) => (
-          <FieldGridItem key={field.id} span={spanOf(field, view)}>
+          <FieldGridItem key={field.id}>
             <FieldControl
               lang={lang}
               field={field}

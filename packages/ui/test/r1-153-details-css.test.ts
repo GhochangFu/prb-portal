@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { packageDir, parseRules, readText, valueOf } from './support/css.js';
 
 const rules = parseRules(readText(join(packageDir, 'src/styles/portal.css')));
-const FIELD = '.rb-portal .rb-doc-fields > .rb-fieldgrid > *';
+const FIELD = '.rb-portal .rb-doc-fields > .rb-compact > *';
 const valueIn = (selector: string, property: string) =>
   valueOf(
     rules.filter((rule) => rule.selectors.includes(selector)),
@@ -22,7 +22,7 @@ describe('TC-R1-153-119 the details of a document are level', () => {
   it('the label, the box, the hint and the error have 1 row each', () => {
     const rowOf = (parts: string) => valueIn(`${FIELD} > * > ${parts}`, 'grid-row');
     expect(rowOf(':is(.rb-label, .rb-legend)')).toBe('1');
-    expect(rowOf(':is(.rb-input, .rb-ctl, .rb-dob)')).toBe('2');
+    expect(rowOf(':is(.rb-input, div)')).toBe('2');
     expect(rowOf('.rb-hint')).toBe('3');
     expect(rowOf('.rb-error-msg')).toBe('4');
   });
