@@ -32,23 +32,26 @@ const CANDIDATE = {
   driving_licence: false,
 };
 
-/** Records and publishes CERT (a second call records nothing). */
-export async function certDrive(): Promise<void> {
+/** Records and publishes CERT, or a drive with another code and a changed file (a second call records nothing). */
+export async function certDrive(
+  code: string = CERT,
+  change: (config: string) => string = (config) => config,
+): Promise<void> {
   const url = readState()?.env.PRB_E2E_MIGRATOR_URL;
   if (url === undefined) throw new Error('PRB_E2E_MIGRATOR_URL is not set');
   const root = await mkdtemp(join(tmpdir(), 'prb-e2e-cert-'));
   try {
-    const folder = join(root, CERT);
+    const folder = join(root, code);
     await mkdir(folder);
     const text = (await readFile(FIXTURE, 'utf8'))
       .replaceAll(/\b2026-/g, '2022-')
       .replaceAll(/\b2027-/g, '2023-')
-      .replaceAll('cert_test', CERT);
-    await writeFile(join(folder, 'v1.json'), text);
+      .replaceAll('cert_test', code);
+    await writeFile(join(folder, 'v1.json'), change(text));
     const candidates = JSON.parse(
       await readFile(join(DEFAULT_DRIVES_ROOT, 'wbp_cons_2024', 'v1.candidates.json'), 'utf8'),
     ) as Record<string, unknown>;
-    candidates.driveCode = CERT;
+    candidates.driveCode = code;
     // Another form: 1 invented candidate with its own fields.
     candidates.gapFields = ['category'];
     candidates.notConfigured = [];
@@ -57,17 +60,17 @@ export async function certDrive(): Promise<void> {
       .map((candidate) => ({ ...candidate, values: CANDIDATE }));
     await writeFile(join(folder, 'v1.candidates.json'), JSON.stringify(candidates));
     await copyFile(join(DEFAULT_DRIVES_ROOT, 'open-points.json'), join(root, 'open-points.json'));
-    const files = editedVersionFiles({ root, driveCode: CERT, version: 1, edit: () => undefined });
+    const files = editedVersionFiles({ root, driveCode: code, version: 1, edit: () => undefined });
     const result = await recordDriveConfig({
       files,
       actor: 'staff-0001',
       reason: 'R1-153 e2e seed',
       url,
     });
-    if (!result.ok) throw new Error(`record ${CERT}: ${result.code}`);
+    if (!result.ok) throw new Error(`record ${code}: ${result.code}`);
     const db = openDatabase<unknown>(parseConnectionUrl(url), 1);
     try {
-      await publishForTest(db, { driveCode: CERT, version: 1 });
+      await publishForTest(db, { driveCode: code, version: 1 });
     } finally {
       await db.destroy();
     }
@@ -83,13 +86,15 @@ export async function certDraft(
   apply: Apply,
   upload: Upload,
   who: CandValues,
+  code: string = CERT,
+  change?: (config: string) => string,
 ): Promise<void> {
-  await certDrive();
+  await certDrive(code, change);
   await drives.setClock(T_CERT);
   await drives.cand(page, who);
-  expect((await apply.draft(page, CERT)).status()).toBe(201);
-  const saved = await apply.save(page, 'personal', 1, { driving_licence: false }, CERT);
+  expect((await apply.draft(page, code)).status()).toBe(201);
+  const saved = await apply.save(page, 'personal', 1, { driving_licence: false }, code);
   expect(saved.status(), await saved.text()).toBe(200);
-  await bothFiles(page, upload, CERT);
-  expect((await upload.apiUpload(page, 'document.madhyamik', DOCUMENT, CERT)).status()).toBe(200);
+  await bothFiles(page, upload, code);
+  expect((await upload.apiUpload(page, 'document.madhyamik', DOCUMENT, code)).status()).toBe(200);
 }

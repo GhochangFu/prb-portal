@@ -188,6 +188,11 @@ export function pngFile(w: number, h: number, name = 'picture.png'): TestFile {
   return { name, mimeType: 'image/png', buffer };
 }
 
+/** The content type of a test file. */
+function typeOf(bytes: Uint8Array): string {
+  return bytes[0] === 0x25 ? 'application/pdf' : 'image/jpeg';
+}
+
 /** A valid PDF of exactly n bytes. */
 export function pdfFile(n: number, name = 'document.pdf'): TestFile {
   return { name, mimeType: 'application/pdf', buffer: Buffer.from(PDF(n)) };
@@ -296,7 +301,7 @@ export const test = base.extend<{ upload: Upload }>({
         const headers = { origin: ORIGIN };
         const link = await page.request.post(files, {
           headers,
-          data: { slot, contentType: 'image/jpeg', sizeBytes: bytes.length, sha256: sha(bytes) },
+          data: { slot, contentType: typeOf(bytes), sizeBytes: bytes.length, sha256: sha(bytes) },
         });
         if (link.status() !== 201) throw new Error(`link: ${String(link.status())}`);
         const L = (await link.json()) as { uploadId: string; url: string; headers: object };
