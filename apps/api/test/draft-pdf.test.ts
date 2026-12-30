@@ -331,6 +331,27 @@ describe('R1-153 the draft PDF before the submit', () => {
     ]);
   });
 
+  it('TC-R1-153-115 a draft whose files are removed is not found, and the next request makes a new one', async () => {
+    const { w, c } = await setup();
+    const made = await draftD4(w, c);
+    const id = idOf(await ask(c, made.cookie, made.version));
+    // The way out, then the worker makes the PDF, then the sweep removes it after 24 hours.
+    setClock(w, new Date(Date.parse(T1) + 61_000).toISOString());
+    expect((await confirm(c, made.cookie, id, 'preview')).status).toBe(200);
+    await finish(w, id);
+    await w.pg.guardOff(driveDb(DBW), (client) =>
+      client.query(
+        'update public.application_draft_pdf set removed_at = now() where public_id = $1',
+        [id],
+      ),
+    );
+    expect(codeOf(await read(c, made.cookie, id))).toEqual([404, 'draft_pdf_not_found']);
+    expect(codeOf(await open(c, made.cookie, id))).toEqual([404, 'draft_pdf_not_found']);
+    const next = await ask(c, made.cookie, made.version);
+    expect(idOf(next)).not.toBe(id);
+    expect(next.body).toMatchObject({ state: 'requested', opened: false, confirmed: false });
+  });
+
   it('TC-R1-153-71 required has no way out, and off needs no draft', async () => {
     const strict = await setup('required');
     const made = await draftD4(strict.w, strict.c);

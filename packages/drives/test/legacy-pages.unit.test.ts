@@ -123,6 +123,32 @@ describe('TC-R1-153-103 the largest application', () => {
     expect(errorsOf(load(configOf(undefined, limits), false))).toEqual([]);
   });
 
+  it('TC-R1-153-116 the post is the longest option of the form, or the name of the drive', () => {
+    const long = 'Sub-Inspector of Police '.repeat(8).trim();
+    const config = configOf((edit) => {
+      const { form } = edit.rules as {
+        form: { sections: { id: string }[]; fields: JsonObject[] };
+      };
+      form.fields.push({
+        id: 'post_option',
+        section: form.sections[0]?.id,
+        type: 'pick_list',
+        label: { en: 'Post option', bn: 'পদ' },
+        required: true,
+        options: [
+          { code: 'A', label: { en: 'Post A', bn: 'পদ ক' } },
+          { code: 'B', label: { en: long, bn: long } },
+        ],
+      });
+    });
+    const result = load(config, false);
+    if (!result.ok || result.facts.pdf === undefined) throw new Error('the drive does not load');
+    const { rules, facts } = result;
+    const text = legacyPagesWorstText(rules, { ...facts, pdf: result.facts.pdf }, 'W');
+    expect(text.post).toBe(long);
+    expect(text.name).toBe('W'.repeat(text.name.length));
+  });
+
   it('a drive with no details keeps the check of R1-90', () => {
     const config = efrConfig();
     const result = load(config);

@@ -275,6 +275,55 @@ describe('the draft PDF on the last step', () => {
     expect(ask).toHaveBeenCalledTimes(2);
   });
 
+  it('TC-R1-153-112 a draft that is replaced while it waits: a new one can be made', async () => {
+    vi.useFakeTimers();
+    ask.mockResolvedValue({ status: 'ok', draft: BASE });
+    read.mockResolvedValue('gone');
+    show();
+    type('Kolkata');
+    fireEvent.click(button(T.en.make));
+    await act(() => vi.advanceTimersByTimeAsync(10));
+    await act(() => vi.advanceTimersByTimeAsync(3_000));
+    expect(screen.getByText(T.en.changed)).toBeTruthy();
+    expect(button(T.en.make)).toBeTruthy();
+    const calls = read.mock.calls.length;
+    await act(() => vi.advanceTimersByTimeAsync(20_000));
+    expect(read.mock.calls.length).toBe(calls);
+  });
+
+  it.each([T.en.open, 'Download'])(
+    'TC-R1-153-112 a draft that the server removed: "%s" gives way to a new draft',
+    async (name) => {
+      ask.mockResolvedValue({ status: 'ok', draft: { ...BASE, state: 'made' } });
+      open.mockResolvedValue(undefined);
+      read.mockResolvedValue('gone');
+      show();
+      type('Kolkata');
+      fireEvent.click(button(T.en.make));
+      fireEvent.click(await screen.findByRole('button', { name }));
+      expect(await screen.findByText(T.en.changed)).toBeTruthy();
+      expect(button(T.en.make)).toBeTruthy();
+    },
+  );
+
+  it('TC-R1-153-113 a place that changes during the request makes the draft old', async () => {
+    let answer: (result: Awaited<ReturnType<typeof ask>>) => void = () => undefined;
+    ask.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    show();
+    type('Howra');
+    fireEvent.click(button(T.en.make));
+    await waitFor(() => {
+      expect(ask).toHaveBeenCalledTimes(1);
+    });
+    type('Howrah');
+    await act(async () => {
+      answer({ status: 'ok', draft: { ...BASE, state: 'made' } });
+      await Promise.resolve();
+    });
+    expect(await screen.findByText(T.en.changed)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: T.en.open })).toBeNull();
+  });
+
   it('TC-R1-153-74 required: a failed draft has no way out', async () => {
     ask.mockResolvedValue({ status: 'ok', draft: { ...BASE, state: 'failed' } });
     show('en', viewOf({ draftPdf: { fallback: false } }));
@@ -360,6 +409,8 @@ describe('the calls of the draft PDF', () => {
       `${PATH}/${BASE.id}/open`,
       `${PATH}/${BASE.id}/confirm`,
     ]);
+    mock.mockResolvedValueOnce(answer(404, { error: 'draft_pdf_not_found' }));
+    expect(await actual.readDraftPdf('wbp_cons_2024', BASE.id)).toBe('gone');
     for (const call of ['readDraftPdf', 'openDraftPdf'] as const) {
       mock.mockResolvedValueOnce(answer(409, { error: 'draft_pdf_not_ready' }));
       expect(await actual[call]('wbp_cons_2024', BASE.id)).toBeUndefined();

@@ -329,6 +329,28 @@ describe('R1-153 the clean-up of the draft PDFs', () => {
     expect(await w.objectAt(draftSourceKeyOf(DRIVE, current))).toBeDefined();
   });
 
+  it('TC-R1-153-111 a draft that the sweep removes while its PDF is made leaves no file', async () => {
+    const w = world();
+    const { applicationId, candidateId } = await w.seed();
+    const id = await request(w, candidateId, await sourceOf(w, applicationId), {
+      requestedAt: ago(25 * HOUR),
+    });
+    const { deps: d } = deps(w);
+    const render = d.renderer.render.bind(d.renderer);
+    d.renderer.render = async (...input) => {
+      const bytes = await render(...input);
+      await w.sql(DATABASE, (client) =>
+        client.query('update application_draft_pdf set removed_at = $2 where public_id = $1', [
+          id,
+          NOW,
+        ]),
+      );
+      return bytes;
+    };
+    expect(await runDraftPdf(d, job(id), run())).toEqual({ status: 'exists' });
+    expect(await w.objectAt(draftPdfKeyOf(DRIVE, id))).toBeUndefined();
+  });
+
   it('TC-R1-153-72 the store removes only a draft document', async () => {
     const w = world();
     const key = `documents/${DRIVE}/${newUploadId()}`;

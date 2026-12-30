@@ -25,7 +25,7 @@ vi.mock('../components/apply/files/pdf.js', () => ({ openPdf: vi.fn() }));
 const client = await import('../lib/candidate-api.client.js');
 const put = await import('../components/apply/upload/put.js');
 const { openPdf } = await import('../components/apply/files/pdf.js');
-const { createFileMemory } = await import('../components/apply/files/memory.js');
+const { createFileMemory, fileKeyOf } = await import('../components/apply/files/memory.js');
 const { fetchFile, readFile, MAX_PICTURE_PIXELS } =
   await import('../components/apply/files/load.js');
 const { ApplyLive } = await import('../components/apply/ApplyLive.js');
@@ -151,6 +151,20 @@ describe('the memory of the page', () => {
     expect(await memory.get('b', bad)).toEqual({ status: 'failed' });
     const good = { status: 'ready' as const, kind: 'jpeg' as const, blob: jpegBlob() };
     expect(await memory.get('a', () => Promise.resolve(good))).toBe(good);
+  });
+
+  it('TC-R1-153-114 a new file of a row replaces the old one', async () => {
+    const memory = createFileMemory();
+    const file = () => ({ status: 'ready' as const, kind: 'jpeg' as const, blob: jpegBlob() });
+    const [old, other, next] = [file(), file(), file()];
+    memory.put(fileKeyOf('drive_a', 'photo', '1'), Promise.resolve(old));
+    memory.put(fileKeyOf('drive_a', 'photo_2', '1'), Promise.resolve(other));
+    memory.put(fileKeyOf('drive_a', 'photo', '2'), Promise.resolve(next));
+    const load = vi.fn(() => Promise.resolve(file()));
+    expect(await memory.get(fileKeyOf('drive_a', 'photo_2', '1'), load)).toBe(other);
+    expect(await memory.get(fileKeyOf('drive_a', 'photo', '2'), load)).toBe(next);
+    expect(load).not.toHaveBeenCalled();
+    expect(await memory.get(fileKeyOf('drive_a', 'photo', '1'), load)).not.toBe(old);
   });
 });
 
