@@ -30,8 +30,10 @@ async function spaceAround(page: Page): Promise<{ above: number; below: number }
       for (const rect of range.getClientRects()) {
         // Only a text in the column of the button.
         if (rect.width === 0 || rect.right <= box.left || rect.left >= box.right) continue;
-        if (rect.bottom <= box.top + 1) above = Math.min(above, box.top - rect.bottom);
-        if (rect.top >= box.bottom - 1) below = Math.min(below, rect.top - box.bottom);
+        // By the middle of the line: a text that is on the button has a space below 0.
+        const middle = (rect.top + rect.bottom) / 2;
+        if (middle < (box.top + box.bottom) / 2) above = Math.min(above, box.top - rect.bottom);
+        else below = Math.min(below, rect.top - box.bottom);
       }
     }
     return { above, below };
@@ -64,11 +66,8 @@ for (const viewport of [V390, V1280]) {
 
     await world.logIn(page, A1);
     await page.goto(`${ORIGIN}/account/change-mobile`);
-    await page
-      .getByRole('main')
-      .locator('input[type="tel"], input[inputmode="numeric"]')
-      .first()
-      .fill(N1.mobile);
+    await page.locator('#new-value').fill(N1.mobile);
+    await mainButton(page, 'Continue').click();
     await mainButton(page, 'Send OTP').click();
     await check('contact change');
   });
