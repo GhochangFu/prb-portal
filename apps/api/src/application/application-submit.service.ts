@@ -60,7 +60,7 @@ import {
 } from '@prb/application';
 import type { CandidateAccount } from '@prb/accounts';
 import { withAudit } from '@prb/audit';
-import { DRIVE_CODE_PATTERN } from '@prb/drives';
+import { DRIVE_CODE_PATTERN, latestDayOf } from '@prb/drives';
 import { windowOf } from '@prb/eligibility';
 import {
   NO_HOLD_CHANGE,
@@ -236,7 +236,13 @@ export class ApplicationSubmitService {
     const facts = submitFactsOf(profile.input);
     const { rules } = drive;
     const formProfile = profileFormValues(facts, rules);
-    const { effective, result } = effectiveValues(rules, row.fieldValues, formProfile);
+    const { effective, result } = effectiveValues(
+      rules,
+      row.fieldValues,
+      formProfile,
+      // R1-153: no issue date after the day of the submit in India.
+      latestDayOf(drive.facts, now),
+    );
     // The boxes and the values that the preview shows now (the same function as the portal).
     const items = checklistOf({
       previewChecklist: drive.facts.previewChecklist,

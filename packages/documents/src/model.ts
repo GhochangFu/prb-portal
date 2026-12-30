@@ -3,6 +3,7 @@
 // display.ts) and of declarationTextOf (declarationText.ts), because a package cannot import a
 // file of the portal (planner decision P15).
 import { createHash } from 'node:crypto';
+import { detailsSectionOf } from '@prb/application';
 import type { DeclarationItemView, DeclarationView, DraftView, FormModel } from '@prb/application';
 import { canonicalJson, type JsonValue } from '@prb/audit';
 import {
@@ -141,7 +142,10 @@ export function documentModelOf(
   }
   const visible = new Set(view.visibleFields);
   const notGiven = t(language, 'profile.notGiven');
-  const sections = view.form.sections.map((section) => ({
+  // R1-153: the certificate details are for the check of the documents, not for the PDF.
+  const details = detailsSectionOf(view);
+  const shown = view.form.sections.filter((section) => section.id !== details);
+  const sections = shown.map((section) => ({
     title: section.title[language],
     rows: view.form.fields
       .filter((field) => field.section === section.id && visible.has(field.id))

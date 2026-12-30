@@ -137,6 +137,10 @@ export interface DraftDocument {
   /** `document.<id>`. */
   slot: string;
   label: { en: string; bn: string };
+  /** R1-153: a text of the drive file below the label. Absent: the drive has none. */
+  caption?: { en: string; bn: string };
+  /** R1-153: the ids of the form fields that the candidate types for this document. */
+  details?: string[];
   /** The saved answers require it now. */
   needed: boolean;
   /** The condition of the drive file as JSON, or null (needed for each applicant). */
@@ -203,6 +207,9 @@ export interface DraftView {
    *  hidden now. null: the profile has no such level. Absent: no year field, or a submitted
    *  application. */
   examYears?: Record<string, number | null>;
+  /** R1-153: the latest date (`YYYY-MM-DD`) that a field with `notFuture` accepts at the time of
+   *  the read. Absent: a view with no time (the PDF job), or an API of before R1-153. */
+  latestDay?: string;
   /** R1-147: true when the profile changed after the start of the draft. Else no key; a submitted
    *  application never has it. */
   profileChanged?: boolean;

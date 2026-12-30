@@ -47,6 +47,7 @@ import {
   DRIVE_CODE_PATTERN,
   editWindowStateOf,
   editsLeftOf,
+  latestDayOf,
   type CategoryChange,
   type EditWindowFacts,
   type EditWindowState,
@@ -312,6 +313,7 @@ export class ApplicationEditService {
       ...planValuesOf(row, rules, editWindow),
       changes: parsed.changes,
       uploadedSlots,
+      day: latestDayOf(drive.facts, now),
     });
     if (!plan.ok && plan.code !== 'not_eligible') throw refusalOf(plan);
     // P16: the token of each channel; both are checked, none is consumed here.
