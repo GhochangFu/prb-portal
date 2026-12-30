@@ -122,6 +122,9 @@ The readers of the 2 values:
   account key. A draft whose typed year is not the year of the profile becomes `incomplete`, so do
   not deploy in the last days of an open advertisement.
 - The re-check of drafts after a corrigendum (R1-54, not built) must set `examYears` too.
+- The form of the personal details is higher than the limit of R1-97 (TC-R1-97-60): it has the line
+  that explains the change. The new limits at 1366 px are 1685 px (English, before 1660) and 1758 px
+  (Bengali, before 1710).
 
 ## Questions for the owner
 

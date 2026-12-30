@@ -430,16 +430,26 @@ describe('the change of the name and the date of birth', () => {
   it('TC-R1-152-17 no log line has a name or a date of birth', async () => {
     const { w, c } = await setup();
     const p1 = await draftD4(w, c, P1);
-    await change(w, p1.cookie, { name: NAME, dateOfBirth: DOB });
-    await change(w, p1.cookie, { name: 'ANANYA 2' });
-    const fresh = await w.c();
+    const status = async (changes: Row): Promise<number> =>
+      (await change(w, p1.cookie, changes)).status;
+    expect(await status({ name: NAME, dateOfBirth: DOB })).toBe(200);
+    expect(await status({ dateOfBirth: OLD.dateOfBirth })).toBe(200);
+    expect(await status({ name: 'ANANYA 2' })).toBe(422);
+    const broken = await w.c();
     await withPort(w, 1, async () => {
-      await change(w, p1.cookie, { name: 'ANANYA SEN' });
+      expect(await status({ name: 'ANANYA SEN' })).toBe(503);
     });
-    const version = (await readDraft(c, p1.cookie, DBW)).body as { version: number };
-    await submit(c, p1.cookie, DBW, B0(version.version));
-    await change(w, p1.cookie, { name: 'ANANYA SEN' });
-    const values = logValues([c, fresh]).join('\n');
+    const fresh = await w.c();
+    const take = (client: pg.Client): Promise<unknown> =>
+      client.query('select pg_advisory_xact_lock(7273, hashtext($1))', [p1.id]);
+    await holding(w, driveDb(DBW), take, async () => {
+      expect(await status({ name: 'ANANYA SEN' })).toBe(503);
+    });
+    const { version } = (await readDraft(c, p1.cookie, DBW)).body as { version: number };
+    const sent = await submit(c, p1.cookie, DBW, B0(version));
+    expect(sent.status, sent.text).toBe(200);
+    expect(await status({ name: 'ANANYA SEN' })).toBe(409);
+    const values = logValues([c, broken, fresh]).join('\n');
     for (const text of ['ANANYA', 'MONDAL', 'MITRA', 'SEN', DOB, OLD.dateOfBirth]) {
       expect(values).not.toContain(text);
     }
