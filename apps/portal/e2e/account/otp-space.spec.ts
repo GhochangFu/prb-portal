@@ -25,16 +25,19 @@ async function spaceAround(page: Page): Promise<{ above: number; below: number }
       const parent = node.parentElement;
       if (node.textContent?.trim() === '' || parent === null) continue;
       if (button.contains(node) || parent.closest('.rb-sr, [hidden]') !== null) continue;
-      const range = document.createRange();
-      range.selectNodeContents(node);
-      for (const rect of range.getClientRects()) {
-        // Only a text in the column of the button.
-        if (rect.width === 0 || rect.right <= box.left || rect.left >= box.right) continue;
-        // By the middle of the line: a text that is on the button has a space below 0.
-        const middle = (rect.top + rect.bottom) / 2;
-        if (middle < (box.top + box.bottom) / 2) above = Math.min(above, box.top - rect.bottom);
-        else below = Math.min(below, rect.top - box.bottom);
+      // The line box of the text: the box of the block that holds it.
+      let block = parent;
+      while (getComputedStyle(block).display === 'inline' && block.parentElement !== null) {
+        block = block.parentElement;
       }
+      if (block.contains(button)) continue;
+      const rect = block.getBoundingClientRect();
+      // Only a text in the column of the button.
+      if (rect.width === 0 || rect.right <= box.left || rect.left >= box.right) continue;
+      // By the middle of the line: a text that is on the button has a space below 0.
+      const middle = (rect.top + rect.bottom) / 2;
+      if (middle < (box.top + box.bottom) / 2) above = Math.min(above, box.top - rect.bottom);
+      else below = Math.min(below, rect.top - box.bottom);
     }
     return { above, below };
   });

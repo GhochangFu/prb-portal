@@ -107,7 +107,7 @@ export function OtpPanel(props: {
         </p>
       )}
       {/* R1-152: the row gives the button its space above and below. */}
-      <div className="rb-actions rb-account-actions">
+      <div className="rb-actions rb-otp-actions">
         <Button
           variant="primary"
           type="submit"

@@ -71,9 +71,8 @@ test('TC-R1-152-24 the name and the date change with a draft, and not after the 
   await expect(rowValue(page, 'personal', "Candidate's name")).toContainText('ANANYA ROY');
   await expect(rowValue(page, 'personal', 'Date of birth')).toHaveText('16 June 1995');
 
-  // The draft has the new values.
+  // The draft has the new date of birth.
   await page.goto(`${FORM}?section=personal`);
-  await expect(page.locator('main')).toContainText('ANANYA ROY');
   await expect(page.locator('main')).toContainText('16 June 1995');
   const sections: [string, Record<string, unknown>][] = [
     ['personal', {}],
@@ -87,6 +86,12 @@ test('TC-R1-152-24 the name and the date change with a draft, and not after the 
   }
   await bothFiles(page, upload, SI);
   await submitByRequest(page, SI);
+  // The submitted application has the new values.
+  const stored = await page.request.get(`/candidate/v1/drives/${SI}/application`);
+  expect(await stored.json()).toMatchObject({
+    applicant: { name: 'ANANYA ROY' },
+    profile: { personal: { dateOfBirth: '1995-06-16' } },
+  });
 
   // The list of the applications is late: the server refuses, and the other answers stay.
   await page.goto('/profile?edit=personal#personal');
