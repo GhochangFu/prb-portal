@@ -49,11 +49,7 @@ describe('a profile that changed after the start of a draft', () => {
     setClock(w, LAST);
     const version = await versionOf(c, p1.cookie, DBW);
     const saved = viewOf(
-      await saveSection(c, p1.cookie, DBW, 'education', version, {
-        class_x_year: 2012,
-        hs_passed: true,
-        hs_year: 2014,
-      }),
+      await saveSection(c, p1.cookie, DBW, 'education', version, { hs_passed: false }),
     );
     expect(saved.version).toBe(version + 1);
     expect(saved.profileChanged).toBe(true);

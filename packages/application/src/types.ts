@@ -23,4 +23,8 @@ export interface ProfileFormValues {
   values: DraftValues;
   fromProfile: string[];
   allowedOptions: Record<string, string[]>;
+  /** R1-152: each year field of the drive with the year of the profile. null: the profile has no
+   *  such level, so the field has no value and the body cannot give one. Absent: the drive has no
+   *  such field, or the values are those of a submitted application. */
+  examYears?: Record<string, number | null>;
 }

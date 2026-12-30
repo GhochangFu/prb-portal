@@ -80,6 +80,7 @@ const PAIR: DuplicatePairAnswer = {
   ],
   decision: null,
   unlink: null,
+  reopened: false,
 };
 
 // Every text of DUPLICATE_TEXT, the texts of its functions with sample values too.

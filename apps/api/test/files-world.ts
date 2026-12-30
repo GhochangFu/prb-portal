@@ -38,6 +38,7 @@ import type { ProfileWorld } from './profile-world.js';
 import { spanText } from './telemetry/hit.js';
 
 export {
+  EDU_B,
   EDU_W,
   P1,
   P4,

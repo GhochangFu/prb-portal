@@ -199,6 +199,10 @@ export interface DraftView {
   documents: DraftDocument[];
   /** The name of the account (R1-60, planner decision P5). */
   applicantName: string;
+  /** R1-152: each year field of the form with the year of the profile, also when the field is
+   *  hidden now. null: the profile has no such level. Absent: no year field, or a submitted
+   *  application. */
+  examYears?: Record<string, number | null>;
   /** R1-147: true when the profile changed after the start of the draft. Else no key; a submitted
    *  application never has it. */
   profileChanged?: boolean;

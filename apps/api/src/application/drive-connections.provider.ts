@@ -7,6 +7,7 @@
 import type { OnModuleDestroy } from '@nestjs/common';
 import {
   createDriveConnections,
+  listDrives,
   loadDriveConnectionsConfig,
   DriveNotFoundError,
   DriveNotReadyError,
@@ -19,6 +20,15 @@ import type { Kysely, Transaction } from 'kysely';
 export type DriveDb = Kysely<DriveDatabase>;
 export type DriveTrx = Transaction<DriveDatabase>;
 export { DriveNotFoundError, DriveNotReadyError, DriveUnavailableError };
+
+/**
+ * R1-152: the codes of the drives with the state ready, in the order of the code. A ready drive
+ * without a published version is in the list too.
+ */
+export async function readyDriveCodes(central: Kysely<unknown>): Promise<string[]> {
+  const drives = await listDrives(central);
+  return drives.filter((drive) => drive.state === 'ready').map((drive) => drive.driveCode);
+}
 
 /** The connections of the settings of the process environment. */
 function connectionsOfEnv(): DriveConnections {

@@ -18,7 +18,7 @@ import { readState } from '../state';
 import {
   ADDR1,
   ADDR3,
-  EDU1,
+  EDU3,
   LANG1,
   PERS1,
   addressBody,
@@ -172,7 +172,7 @@ export const test = base.extend<{ drives: Drives }>({
             category: old ? 'UR' : values.category,
           },
           address: addressBody(values.state === 'IN-WB' ? ADDR1 : ADDR3),
-          education: { items: EDU1 },
+          education: { items: EDU3 },
           languages: { items: LANG1 },
         };
         const sections = values.sections ?? ['personal', 'address', 'education', 'languages'];

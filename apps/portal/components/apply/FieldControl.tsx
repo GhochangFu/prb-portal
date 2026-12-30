@@ -5,7 +5,7 @@
 import { communityFieldOf, type DraftView } from '@prb/application/form';
 import { ChoiceGroup, DateOfBirth, SelectField, TextField, t, type Lang } from '@prb/ui';
 import type { ReactElement } from 'react';
-import type { FieldConfig } from './display';
+import { isProfileField, type FieldConfig } from './display';
 import { ProfileValue } from './ProfileValue';
 import { controlOf, inlineChoices, shownOptions } from './span';
 
@@ -32,8 +32,8 @@ export function FieldControl({
   view: DraftView;
   error: string | undefined;
 }): ReactElement {
-  if (view.fromProfile.includes(field.id)) {
-    return <ProfileValue lang={lang} field={field} view={view} />;
+  if (isProfileField(view, field.id)) {
+    return <ProfileValue lang={lang} field={field} view={view} error={error} />;
   }
   const label = field.label[lang];
   const hint = field.help?.[lang];

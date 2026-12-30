@@ -330,6 +330,10 @@ Rules:
   and all years.
 - Aadhaar is optional. If the candidate gives it, the system stores it encrypted and shows only the
   last 4 digits. (My call. The builder must follow the Aadhaar rules for storage.)
+- The candidate can change the name and the date of birth until the first submitted application, in
+  any drive (R1-152; owner decision of 2026-12-29). Then the 2 values are locked. The drive databases
+  decide, not the central summary. The duplicate check runs again after a change, and it opens a
+  matching pair again that staff decided as "not a duplicate" (owner answer of 2026-12-30).
 - The duplicate check compares name, date of birth and father's name, with tolerance for spelling
   differences. A match does not block the candidate. It goes to a PRB user, who checks it. The audit
   log records the decision.

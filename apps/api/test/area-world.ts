@@ -10,7 +10,7 @@ import type request from 'supertest';
 import { expect } from 'vitest';
 import type { ApiApp } from './account-world.js';
 import { bare, personal } from './drive-list-world.js';
-import { EDU1, LANG1, type MastersFileRow, type ProfileWorld } from './profile-world.js';
+import { EDU3, LANG1, type MastersFileRow, type ProfileWorld } from './profile-world.js';
 import { testDrive } from './files-world.js';
 import { fillDraft, readDraft, type Cand } from './submit-world.js';
 
@@ -142,7 +142,7 @@ export async function areaCand(
   const steps: [Parameters<ProfileWorld['put']>[0], JsonObject][] = [
     ['personal', personal('male', 'UR')],
     ...(address === null ? [] : [['address', addressBody(address)] as ['address', JsonObject]]),
-    ['education', { items: EDU1 }],
+    ['education', { items: EDU3 }],
     ['languages', { items: LANG1 }],
   ];
   for (const [version, [section, body]] of steps.entries()) {

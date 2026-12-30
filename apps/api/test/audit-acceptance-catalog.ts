@@ -201,10 +201,16 @@ const ACCOUNT_ROUTES: Record<string, Entry> = {
 
 const PROFILE_ROUTES: Record<string, Entry> = {
   [`GET ${C}/profile`]: unlogged('profile', OWN_READ),
-  [`PUT ${C}/profile/personal`]: audited('profile', 'candidate', 'profile.personal_update', {
-    tables: ['candidate_profile', 'duplicate_check_work'],
-    quiet: SAME_VALUES,
-  }),
+  [`PUT ${C}/profile/personal`]: audited(
+    'profile',
+    'candidate',
+    // R1-152: a save that changes the name or the date of birth has its own action.
+    ['profile.personal_update', 'account.identity_change'],
+    {
+      tables: ['candidate_profile', 'candidate_account', 'duplicate_check_work'],
+      quiet: SAME_VALUES,
+    },
+  ),
   [`PUT ${C}/profile/address`]: audited('profile', 'candidate', 'profile.address_update', {
     tables: ['candidate_profile'],
     quiet: SAME_VALUES,

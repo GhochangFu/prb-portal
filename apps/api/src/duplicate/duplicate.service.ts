@@ -88,6 +88,9 @@ export interface EntryView {
   score: number;
   fields: MatchFields;
   accounts: [EntryAccount, EntryAccount];
+  // The check opened the pair again after a decision, because a candidate changed the name or the
+  // date of birth (R1-152).
+  reopened: boolean;
   // The decision of the entry. For an unlinked pair: the confirm that made the link (reason null
   // for a link made before migration 0019).
   decision: {
@@ -308,6 +311,7 @@ export class DuplicateService {
           score: entry.score,
           fields: entry.fields,
           accounts: [a, b],
+          reopened: entry.reopened,
           ...(await this.historyOf(trx, entry)),
         };
       });
@@ -441,28 +445,34 @@ export class DuplicateService {
 
   // The decision and the unlink of the entry (planner decision D10). A link with unlinked_at set:
   // the decision is the confirm that made the link (linked_at, linked_by, link_reason) and the
-  // unlink is next to it. Each other entry: the decision of the entry columns, unlink null. The
+  // unlink is next to it. An unlink sets decided_at of the entry to its own time; another time is a
+  // later decision, after the pair opened again (R1-152). An open pair that opened again has no
+  // decision, and its last unlink. Each other entry: the decision of the entry columns, unlink null. The
   // staff IDs give only the names.
   private async historyOf(
     trx: Transaction<unknown>,
     entry: DuplicateEntry,
   ): Promise<Pick<EntryView, 'decision' | 'unlink'>> {
-    if (entry.status === 'open') return { decision: null, unlink: null };
+    if (entry.status === 'open' && !entry.reopened) return { decision: null, unlink: null };
     const link = await findLinkOfEntry(trx, entry.id);
     if (
       link !== undefined &&
       link.unlinkedAt !== null &&
       link.unlinkedBy !== null &&
       link.unlinkReasonCode !== null &&
-      link.unlinkReason !== null
+      link.unlinkReason !== null &&
+      (entry.status === 'open' || link.unlinkedAt.getTime() === entry.decidedAt?.getTime())
     ) {
       return {
-        decision: {
-          decision: 'duplicate',
-          reason: link.linkReason,
-          decidedAt: link.linkedAt.toISOString(),
-          decidedBy: { name: await staffNameOf(trx, link.linkedBy) },
-        },
+        decision:
+          entry.status === 'open'
+            ? null
+            : {
+                decision: 'duplicate',
+                reason: link.linkReason,
+                decidedAt: link.linkedAt.toISOString(),
+                decidedBy: { name: await staffNameOf(trx, link.linkedBy) },
+              },
         unlink: {
           reasonCode: link.unlinkReasonCode,
           reason: link.unlinkReason,
@@ -471,7 +481,12 @@ export class DuplicateService {
         },
       };
     }
-    if (entry.decidedAt === null || entry.decidedBy === null || entry.decisionReason === null) {
+    if (
+      entry.status === 'open' ||
+      entry.decidedAt === null ||
+      entry.decidedBy === null ||
+      entry.decisionReason === null
+    ) {
       return { decision: null, unlink: null };
     }
     return {

@@ -447,3 +447,23 @@ test('TC-R1-26-83 "Back to the queue" keeps the queue filters after a confirm', 
       url.pathname === '/duplicates' && sameQuery(url.searchParams, new URLSearchParams(queue)),
   );
 });
+
+test('TC-R1-152-68 a pair that opened again shows the note and the earlier unlink', async ({
+  page,
+  world,
+  playwright,
+}) => {
+  const dup = duplicateWorld(world, playwright);
+  await dup.reset();
+  const id = await dup.entry(await dup.named('C1'), await dup.named('C2'));
+  await dup.decide('SA1', id, 'duplicate');
+  await dup.unlink('SA1', id);
+  await dup.reopen(id);
+  await signIn(page, world, 'PU4');
+  await page.goto(`/duplicates/${id}`);
+  await expect(main(page)).toContainText(
+    'Staff decided before that these are 2 different persons.',
+  );
+  await expect(valueOf(main(page), 'Reason')).toHaveText(U1);
+  await expect(page.getByRole('button', { name: 'Confirm: same person' })).toBeVisible();
+});

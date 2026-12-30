@@ -13,6 +13,11 @@ import { formatDate, formatDateTime, t, toBengaliDigits, type Lang } from '@prb/
 /** A field of the form of the configuration. */
 export type FieldConfig = FormModel['fields'][number];
 
+/** True for a value of the profile: also an exam year that the profile does not have (R1-152). */
+export function isProfileField(view: DraftView, id: string): boolean {
+  return view.fromProfile.includes(id) || Object.hasOwn(view.examYears ?? {}, id);
+}
+
 /**
  * The text of a value of a field: the option label, apply.yes or apply.no, formatDate, or the
  * number in the digits of the language (with no group separator: many numbers are years). No
@@ -80,7 +85,7 @@ export function sectionGroupsOf<T extends { id: string }>(
   fields: readonly T[],
   view: DraftView,
 ): { profile: T[]; answers: T[] } {
-  const isProfile = (field: T) => view.fromProfile.includes(field.id);
+  const isProfile = (field: T) => isProfileField(view, field.id);
   const profile = profileFieldsShown(fields.filter(isProfile), view);
   const answers = fields.filter((field) => !isProfile(field));
   const community = answers.find((field) => field.id === communityFieldOf(view.form.fields));

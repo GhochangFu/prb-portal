@@ -2,6 +2,12 @@ import { WEST_BENGAL_STATE_CODE } from '@prb/profile/rules';
 import type { Category, Gender } from '@prb/profile/rules';
 import type { FieldConfig, LocalText, ProfileArea, RuleConfig } from '@prb/rules';
 
+/** R1-152: the levels of the education section that give the year of pass of a drive form. */
+export type ExamYearLevel = 'madhyamik' | 'higher_secondary' | 'graduation';
+
+/** R1-152: the year of pass of each level. null: the profile has no such level. */
+export type ExamYears = Readonly<Record<ExamYearLevel, number | null>>;
+
 /** The 6 profile values that the rules of a drive can read. No other profile value comes in. */
 export interface ProfileFacts {
   /** YYYY-MM-DD, from the account. */
@@ -18,6 +24,9 @@ export interface ProfileFacts {
   /** R1-87: the master code of the subdivision of the police station of the permanent address.
    *  null as above. Never the code of the police station. */
   permanentSubdivisionCode: string | null;
+  /** R1-152: only the form of a draft reads it (never the check before the start). Absent for a
+   *  submitted application: the stored year applies. */
+  examYears?: ExamYears;
 }
 
 /** The values of 1 engine run, by field ID. */
@@ -30,6 +39,13 @@ export const PROFILE_FIELDS = {
   domicile: 'domicile_state',
   ews: 'ews',
 } as const;
+
+/** R1-152: the year fields of the drive forms, and the profile level of each. */
+export const EXAM_YEAR_FIELDS: Readonly<Record<string, ExamYearLevel>> = {
+  class_x_year: 'madhyamik',
+  hs_year: 'higher_secondary',
+  graduation_year: 'graduation',
+};
 
 export const GENDER_CODES: Readonly<Record<Gender, string>> = {
   male: 'M',
@@ -99,6 +115,25 @@ const EWS_CATEGORY: Category = 'EWS';
 /** The field configuration with the ID, or undefined. */
 export function fieldOf(rules: RuleConfig, id: string): FieldConfig | undefined {
   return rules.form.fields.find((field) => field.id === id);
+}
+
+/**
+ * R1-152: each year field of the drive with the year of the profile, or null when the profile has
+ * no such level. A field that is not a number stays an answer. undefined: the facts have no years,
+ * or the drive has no year field.
+ */
+export function examYearsOf(
+  profile: ProfileFacts,
+  rules: RuleConfig,
+): Record<string, number | null> | undefined {
+  const { examYears } = profile;
+  if (examYears === undefined) {
+    return undefined;
+  }
+  const years = Object.entries(EXAM_YEAR_FIELDS)
+    .filter(([id]) => fieldOf(rules, id)?.type === 'number')
+    .map(([id, level]): [string, number | null] => [id, examYears[level]]);
+  return years.length === 0 ? undefined : Object.fromEntries(years);
 }
 
 /** True for a pick-list field that has the option code. */

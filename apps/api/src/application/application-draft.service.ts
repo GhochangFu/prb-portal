@@ -300,6 +300,7 @@ function profileFactsOf(input: ProfileInput): ProfileFacts {
     permanentStateCode,
     permanentDistrictCode: input.permanentDistrictCode,
     permanentSubdivisionCode: input.permanentSubdivisionCode,
+    ...(input.examYears === undefined ? {} : { examYears: input.examYears }),
   };
 }
 

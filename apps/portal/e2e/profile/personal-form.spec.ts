@@ -19,12 +19,13 @@ test.describe('the edit form of the personal details', () => {
     await expect(page).toHaveURL(/\?edit=personal#personal$/);
 
     const form = page.locator('form');
-    await expect(form.getByText('SK. RAHAMAN')).toBeVisible();
-    await expect(form.getByText('31 January 1999', { exact: true })).toBeVisible();
-    // R1-78 P11: the 2 values are a group with a name (ReadOnlyField), still with no input.
-    await expect(form.getByRole('textbox', { name: "Candidate's name" })).toHaveCount(0);
-    await expect(form.getByRole('textbox', { name: 'Date of birth' })).toHaveCount(0);
-    await expect(form.locator('input[name="name"], input[name="dateOfBirth"]')).toHaveCount(0);
+    // R1-152: the 2 values of the sign-up are inputs before the first submitted application.
+    await expect(form.getByRole('textbox', { name: "Candidate's name" })).toHaveValue(
+      'SK. RAHAMAN',
+    );
+    await expect(form.locator('#dateOfBirth-day')).toHaveValue('31');
+    await expect(form.locator('#dateOfBirth-month')).toHaveValue('01');
+    await expect(form.locator('#dateOfBirth-year')).toHaveValue('1999');
 
     const answers = recordAnswers(page);
     await chooseResidenceState(page);

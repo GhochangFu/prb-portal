@@ -1,6 +1,7 @@
 import type { DriveFacts } from '@prb/drives';
 import type { LocalText, RuleConfig } from '@prb/rules';
 import { categoryLabelOf } from './mapping.js';
+import type { ExamYears } from './mapping.js';
 import { precheckDrive } from './precheck.js';
 import type { PrecheckRule } from './precheck.js';
 import { GENERIC_RULE_TEXT, ageRuleText, ageValueText, ruleText } from './texts.js';
@@ -17,6 +18,8 @@ export interface ProfileInput {
   permanentDistrictCode: string | null;
   /** R1-87: the master code of the subdivision of the permanent address, else null. */
   permanentSubdivisionCode: string | null;
+  /** R1-152: the year of pass of the 3 levels, for the form of a draft. */
+  examYears?: ExamYears;
   /** ProfileView.completeSections */
   completeSections: readonly string[];
   /** ProfileView.pendingSections (R1-61 rule D5). The start rule does not use it; the final submit

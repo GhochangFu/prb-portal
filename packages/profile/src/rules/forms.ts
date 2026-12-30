@@ -24,6 +24,10 @@ const addressValues = z.strictObject({
 
 const personalForm = z.strictObject({
   version,
+  // R1-152: the name and the date of birth of the account. Optional: a body with no key does not
+  // change them. The rules are in @prb/accounts (the API checks them).
+  name: z.string().optional(),
+  dateOfBirth: z.string().optional(),
   fatherName: z.string(),
   motherName: z.string(),
   gender: z.string(),
@@ -78,6 +82,8 @@ function parseWith<T>(schema: z.ZodType<T>, body: unknown): FormResult<T> {
 
 export function parsePersonalForm(body: unknown): FormResult<{
   version: number;
+  name?: string | undefined;
+  dateOfBirth?: string | undefined;
   fatherName: string;
   motherName: string;
   gender: string;

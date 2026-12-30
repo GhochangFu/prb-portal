@@ -2281,17 +2281,17 @@ The state must be an active state of the masters. The address in an answer has `
 `{ code, nameEn, nameBn, active }`. The subdivision is the subdivision of the police station and is
 `null` for another state. No answer has the commissionerate.
 
-| Route                                          | Body                                                                                            | Answers                                                                                                                                |
-| ---------------------------------------------- | ----------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /profile`                                 | —                                                                                               | `200` `PV`. An account with no row gets version `0` and no write. `Cache-Control: no-store`.                                           |
-| `PUT /profile/personal`                        | `{ version, fatherName, motherName, gender, category }`                                         | `200` `PV`. `gender`: `male`, `female`, `transgender`. `category`: `UR`, `SC`, `ST`, `OBC`, `EWS`.                                     |
-| `PUT /profile/address`                         | `{ version, permanent, communicationSameAsPermanent, communication }`                           | `200` `PV`. The address form is above. `communication` is `null` when the 2 addresses are the same.                                    |
-| `PUT /profile/education`                       | `{ version, items: [{ level, board, year, rollNumber }] }`                                      | `200` `PV`. At most 10 items, each `level` 1 time, except `other` (it can repeat). `year` from 1950 to the year of today in IST.       |
-| `PUT /profile/languages`                       | `{ version, items: [{ language, ability }] }`                                                   | `200` `PV`. `language`: `bengali`, `nepali`; `ability`: `read_write_speak`, `none`.                                                    |
-| `PUT /profile/aadhaar`                         | `{ version, aadhaar }`: 12 digits, or 3 groups of 4 digits with 1 space between them, or `null` | `200` `PV`. `null` removes the number. A bad number gives `422` `aadhaar_invalid`. A JSON number gives `400`.                          |
-| `GET /masters/states`                          | —                                                                                               | `200` `[{ code, nameEn, nameBn }]`: the active states, sorted by `nameEn`, then `code`.                                                |
-| `GET /masters/districts`                       | —                                                                                               | `200` `[{ code, nameEn, nameBn }]`: the active districts, sorted by `nameEn`, then `code`.                                             |
-| `GET /masters/districts/:code/police-stations` | —                                                                                               | `200` the active police stations of the active subdivisions of an active district; `404` when the district is not there or not active. |
+| Route                                          | Body                                                                                            | Answers                                                                                                                                                                                  |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /profile`                                 | —                                                                                               | `200` `PV`. An account with no row gets version `0` and no write. `Cache-Control: no-store`.                                                                                             |
+| `PUT /profile/personal`                        | `{ version, fatherName, motherName, gender, category, name?, dateOfBirth? }`                    | `200` `PV`. `name` and `dateOfBirth` (R1-152) can be absent: then they do not change (see below). `gender`: `male`, `female`, `transgender`. `category`: `UR`, `SC`, `ST`, `OBC`, `EWS`. |
+| `PUT /profile/address`                         | `{ version, permanent, communicationSameAsPermanent, communication }`                           | `200` `PV`. The address form is above. `communication` is `null` when the 2 addresses are the same.                                                                                      |
+| `PUT /profile/education`                       | `{ version, items: [{ level, board, year, rollNumber }] }`                                      | `200` `PV`. At most 10 items, each `level` 1 time, except `other` (it can repeat). `year` from 1950 to the year of today in IST.                                                         |
+| `PUT /profile/languages`                       | `{ version, items: [{ language, ability }] }`                                                   | `200` `PV`. `language`: `bengali`, `nepali`; `ability`: `read_write_speak`, `none`.                                                                                                      |
+| `PUT /profile/aadhaar`                         | `{ version, aadhaar }`: 12 digits, or 3 groups of 4 digits with 1 space between them, or `null` | `200` `PV`. `null` removes the number. A bad number gives `422` `aadhaar_invalid`. A JSON number gives `400`.                                                                            |
+| `GET /masters/states`                          | —                                                                                               | `200` `[{ code, nameEn, nameBn }]`: the active states, sorted by `nameEn`, then `code`.                                                                                                  |
+| `GET /masters/districts`                       | —                                                                                               | `200` `[{ code, nameEn, nameBn }]`: the active districts, sorted by `nameEn`, then `code`.                                                                                               |
+| `GET /masters/districts/:code/police-stations` | —                                                                                               | `200` the active police stations of the active subdivisions of an active district; `404` when the district is not there or not active.                                                   |
 
 The masters routes have no cache: each request reads the database, so a master load shows at once.
 The district list has no state: the districts are the districts of West Bengal.
@@ -2322,6 +2322,23 @@ The decryption of the stored Aadhaar number is not a check. A stored number that
 The Aadhaar number is compared with the decrypted stored number: the same number writes nothing and
 makes no new encryption. Only a change encrypts it again, with the active key.
 
+### The name and the date of birth (R1-152)
+
+The candidate can change `name` and `dateOfBirth` until the first submitted application of the
+account, in any drive (owner decision of 2026-12-29). The rules are those of the sign-up
+(`@prb/accounts`). A body with the 2 stored values changes nothing.
+
+- The source of the lock is the drive databases, not `candidate_summary` (a copy that can be late).
+  After the version check, the API looks in each drive that is ready for a submitted application of
+  the account. One is there: `409` `identity_locked`. A drive does not answer in time: `503`
+  `drive_unavailable`, and nothing is saved.
+- A submit and a change take the same account key in the drive database (an advisory lock), so they
+  run one after the other. The change holds the key of each ready drive until the central write is
+  committed. 2 changes at the same moment: 1 writes, the other gets `409` `profile_changed`.
+- The change writes the audit event `account.identity_change` and 1 row in `duplicate_check_work`. A
+  match that staff decided stays decided.
+- `prb_app` can update only the columns that migration `central/0042_account_identity_change` gives.
+
 ### Profile error codes
 
 | Code                | Status | When                                                                                                                  |
@@ -2331,9 +2348,11 @@ makes no new encryption. Only a change encrypts it again, with the active key.
 | `forbidden`         | 403    | A `PUT` without the `Origin` of the portal.                                                                           |
 | `not_found`         | 404    | A police station list of a district that is not there or not active.                                                  |
 | `profile_changed`   | 409    | The `version` is not the stored version, and the values are not the stored values.                                    |
+| `identity_locked`   | 409    | R1-152: a new `name` or `dateOfBirth`, and the account has a submitted application. Nothing is saved.                 |
 | `payload_too_large` | 413    | A JSON body of more than 16384 bytes.                                                                                 |
 | `profile_invalid`   | 422    | A field fails a rule (also a master code). The body also has `fields` (see the field codes).                          |
 | `aadhaar_invalid`   | 422    | The Aadhaar number does not have 12 digits, starts with 0 or 1, or has a wrong Verhoeff check digit. No other detail. |
+| `drive_unavailable` | 503    | R1-152: a new `name` or `dateOfBirth`, and a drive database does not answer. Nothing is saved.                        |
 | `internal_error`    | 500    | An error of the database or of Redis. No detail. A stored Aadhaar number that does not decrypt is not a cause.        |
 
 ### Field codes
@@ -2341,22 +2360,23 @@ makes no new encryption. Only a change encrypts it again, with the active key.
 An item of `fields` is `{ path, code }`. The path is the key of the field in the body, for example
 `fatherName`, `permanent.pinCode` or `items.1.level`. An item never holds the value.
 
-| Code                | When                                                                                                                                                                          |
-| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `required`          | The value is empty after the spaces at the 2 ends are removed.                                                                                                                |
-| `too_long`          | The text has more code points than the limit (`line` 200, `districtName` 100, `policeStationName` 100, `postOffice` 100, `railwayStation` 100, `board` 200, `rollNumber` 30). |
-| `name_invalid`      | A name has a character that the name rule of R1-06 does not allow, or a lone surrogate.                                                                                       |
-| `name_mixed_script` | A name has Latin and Bengali letters.                                                                                                                                         |
-| `value_not_allowed` | The value is not in the list of the field (`gender`, `category`, `level`, `language`, `ability`).                                                                             |
-| `invalid_character` | A free text has a control character, a lone surrogate or another character that is not allowed.                                                                               |
-| `pin_invalid`       | The PIN code is not 6 digits that do not start with 0.                                                                                                                        |
-| `year_out_of_range` | The year is before 1950 or after the year of today in IST.                                                                                                                    |
-| `too_many`          | A list has more than 10 items.                                                                                                                                                |
-| `duplicate`         | A `level` (not `other`) or a `language` is 2 times in the list.                                                                                                               |
-| `not_allowed`       | `communication` is not `null` while `communicationSameAsPermanent` is `true`, or a field is set that the state does not use.                                                  |
-| `master_unknown`    | The master code is not in the table.                                                                                                                                          |
-| `master_inactive`   | The master row is not active.                                                                                                                                                 |
-| `master_mismatch`   | The police station is not in the district.                                                                                                                                    |
+| Code                    | When                                                                                                                                                                          |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `required`              | The value is empty after the spaces at the 2 ends are removed.                                                                                                                |
+| `too_long`              | The text has more code points than the limit (`line` 200, `districtName` 100, `policeStationName` 100, `postOffice` 100, `railwayStation` 100, `board` 200, `rollNumber` 30). |
+| `name_invalid`          | A name has a character that the name rule of R1-06 does not allow, or a lone surrogate.                                                                                       |
+| `name_mixed_script`     | A name has Latin and Bengali letters.                                                                                                                                         |
+| `date_of_birth_invalid` | R1-152: the date of birth is not a date, or fails the age rule of the sign-up.                                                                                                |
+| `value_not_allowed`     | The value is not in the list of the field (`gender`, `category`, `level`, `language`, `ability`).                                                                             |
+| `invalid_character`     | A free text has a control character, a lone surrogate or another character that is not allowed.                                                                               |
+| `pin_invalid`           | The PIN code is not 6 digits that do not start with 0.                                                                                                                        |
+| `year_out_of_range`     | The year is before 1950 or after the year of today in IST.                                                                                                                    |
+| `too_many`              | A list has more than 10 items.                                                                                                                                                |
+| `duplicate`             | A `level` (not `other`) or a `language` is 2 times in the list.                                                                                                               |
+| `not_allowed`           | `communication` is not `null` while `communicationSameAsPermanent` is `true`, or a field is set that the state does not use.                                                  |
+| `master_unknown`        | The master code is not in the table.                                                                                                                                          |
+| `master_inactive`       | The master row is not active.                                                                                                                                                 |
+| `master_mismatch`       | The police station is not in the district.                                                                                                                                    |
 
 ### Profile audit actions
 
@@ -2367,6 +2387,7 @@ database user.
 
 | Action                     | Actor                    | `old_value` and `new_value`                                                                  |
 | -------------------------- | ------------------------ | -------------------------------------------------------------------------------------------- |
+| `account.identity_change`  | `candidate`, the account | R1-152: the changed keys of a save that changes `name` or `dateOfBirth`.                     |
 | `profile.personal_update`  | `candidate`, the account | The changed keys of `fatherName`, `motherName`, `gender`, `category`.                        |
 | `profile.address_update`   | `candidate`, the account | The changed keys of `permanent`, `communicationSameAsPermanent`, `communication`.            |
 | `profile.education_update` | `candidate`, the account | `{ "education": [...] }`.                                                                    |
@@ -2513,6 +2534,13 @@ full number, and it shows only `XXXX XXXX` and the last 4 digits. When the store
 decrypt, the Aadhaar row says that the number cannot be read; it has `Remove`, and the candidate
 can enter the number again. The browser keeps no Aadhaar number (no `localStorage`, no
 `sessionStorage`, no URL); the form clears the field after a save.
+
+The personal form has the name and the date of birth as inputs until the first submitted
+application, and then as values with the reason (R1-152). The list of the applications can be late:
+then the server refuses the save, and the form keeps the other answers. `/profile/preview` and
+`/bn/profile/preview` show the full profile read only, with 1 link "Change" for each section and the
+button "My details are correct". The save that completes the profile opens it. The button only shows a
+confirmation and the link to the advertisements: nothing is stored, and it stops no application.
 
 | Variable                       | Values                                                                                                                                                                                                                                                                          |
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -4032,7 +4060,8 @@ compared with no tolerance.
 
 ### What starts a check
 
-1. The save of a new or different father's name or mother's name
+1. The save of a new or different father's name or mother's name, or of a new name or date of birth
+   (R1-152)
    (`PUT /candidate/v1/profile/personal`) writes 1 row in `duplicate_check_work` in the same
    transaction, also when both names change (the trigger `duplicate_check_enqueue` of migration
    `0010_duplicate_check`). So the save has 1 more `audit_change` row.
@@ -4044,16 +4073,26 @@ compared with no tolerance.
 3. The worker step for 1 work item is 1 transaction (`withAudit`, actor `duplicate-check`, action
    `duplicate.check`, `new_value` `{ "entries": n }`): claim the item, find the accounts with the
    same date of birth, a father's name and a mother's name, compare, write the new pairs as `open`
-   entries (a pair that is in the table already, decided or not, is not written again), mark the
-   item processed. An error rolls back the item: it stays pending for the next run.
+   entries, open some decided pairs again (see below), mark the item processed. An error rolls back the item: it stays pending for the next run.
+
+A pair that is in the table already is not written again. **A pair with the status `not_duplicate`
+opens again** (R1-152, owner answer of 2026-12-30) when it matches and the name or the date of birth
+of 1 of the 2 accounts changed after the decision. So a candidate cannot change the identity, wait
+for the decision, and change it back. The entry keeps its ID; it gets the score, the matched fields
+and the time of the new check, and it has no decision. The
+column `reopened` is true, and the pair page says that staff decided before and shows the last unlink.
+The old decision is in the audit log (the event `duplicate.reopen` has the entry). This
+also applies to a pair that was unlinked: a new confirm makes a second link row. A change of only a
+name of a parent does not open a decided pair (R1-08), and an open pair and a pair with an active
+link stay as they are.
 
 ### The tables
 
-| Table                  | Rows                                                                                                                                                          |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `duplicate_check_work` | 1 row for each save of a new father's name or mother's name: the account, the time, `processed_at` (null while pending).                                      |
-| `duplicate_entry`      | 1 row for each pair (`account_a` < `account_b`): score, the matched fields, status `open`, `duplicate` or `not_duplicate`, and the decision (by, at, reason). |
-| `candidate_link`       | 1 row for each confirmed pair: the 2 accounts, the entry, the staff member and the time. An unlink keeps the row and sets its 4 unlink columns (see below).   |
+| Table                  | Rows                                                                                                                                                                                                      |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `duplicate_check_work` | 1 row for each save of a new father's name, mother's name, name or date of birth: the account, the time, `processed_at` (null while pending), `identity_changed` (the name or the date of birth changed). |
+| `duplicate_entry`      | 1 row for each pair (`account_a` < `account_b`): score, the matched fields, status `open`, `duplicate` or `not_duplicate`, and the decision (by, at, reason).                                             |
+| `candidate_link`       | 1 row for each confirmed pair: the 2 accounts, the entry, the staff member and the time. An unlink keeps the row and sets its 4 unlink columns (see below).                                               |
 
 `prb_app` cannot remove a `candidate_link` row. It can set only `unlinked_at`, `unlinked_by`,
 `unlink_reason_code` and `unlink_reason` (migration `0011_candidate_unlink`); the 4 columns are
@@ -4072,13 +4111,14 @@ The entry ID comes only from the path: not a UUID gives `400`. The 2 accounts an
 from the server, never from the body. The console pages of the queue are `/duplicates` and
 `/duplicates/<id>` (see [The pages of the console](#the-pages-of-the-console)).
 
-| Route                                    | Body or query                                                                                                                  | Answer                                                                                                                                                                                    |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /admin/v1/duplicates`               | `status` (`open` by default, `duplicate`, `not_duplicate`), `limit` (1 to 100, default 50), `cursor`, `drive`, `olderThanDays` | `{ items: [{ id, status, detectedAt, score, accounts: [{ registrationNo, name, fatherName, motherName }] }], nextCursor, total, drives }`                                                 |
-| `GET /admin/v1/duplicates/:id`           | —                                                                                                                              | The entry with `fields` (`name`, `dateOfBirth`, `fatherName`, `motherName`), the 2 accounts (name, date of birth, `fatherName`, `motherName`, registration time), `decision` and `unlink` |
-| `POST /admin/v1/duplicates/:id/decision` | `{ "decision": "duplicate" \| "not_duplicate", "reason": "..." }` (1 to 1000 code points, not only spaces)                     | `200` `{ id, status, decidedAt }`. `duplicate` also writes 1 `candidate_link` row in the same transaction.                                                                                |
+| Route                                    | Body or query                                                                                                                  | Answer                                                                                                                                                                                                |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /admin/v1/duplicates`               | `status` (`open` by default, `duplicate`, `not_duplicate`), `limit` (1 to 100, default 50), `cursor`, `drive`, `olderThanDays` | `{ items: [{ id, status, detectedAt, score, accounts: [{ registrationNo, name, fatherName, motherName }] }], nextCursor, total, drives }`                                                             |
+| `GET /admin/v1/duplicates/:id`           | —                                                                                                                              | The entry with `fields` (`name`, `dateOfBirth`, `fatherName`, `motherName`), the 2 accounts (name, date of birth, `fatherName`, `motherName`, registration time), `reopened`, `decision` and `unlink` |
+| `POST /admin/v1/duplicates/:id/decision` | `{ "decision": "duplicate" \| "not_duplicate", "reason": "..." }` (1 to 1000 code points, not only spaces)                     | `200` `{ id, status, decidedAt }`. `duplicate` also writes 1 `candidate_link` row in the same transaction.                                                                                            |
 
-A decided entry takes no second decision. A new check does not open a decided pair again.
+A decided entry takes no second decision. Only the check opens a pair again (see
+[What starts a check](#what-starts-a-check)).
 
 The list (R1-26):
 
@@ -4101,8 +4141,9 @@ The pair:
 - `decision`: `{ decision, reason, decidedAt, decidedBy: { name } }`, or `null` for an open pair.
   For an unlinked pair, `decision` is the confirm that made the link (`reason` is `null` for a link
   made before the migration `0019_candidate_link_reason`).
-- `unlink`: `{ reasonCode, reason, unlinkedAt, unlinkedBy: { name } }` for an unlinked pair, else
-  `null`.
+- `unlink`: `{ reasonCode, reason, unlinkedAt, unlinkedBy: { name } }` for an unlinked pair, also
+  when it is open again, else `null`.
+- `reopened`: `true` when the check opened the pair again after a decision (R1-152).
 - The migration `0019_candidate_link_reason` adds the column `candidate_link.link_reason` (1 to
   1000 code points, or null): the reason of the confirm, set only at the insert of the link. No
   backfill: a link made before it has `null`.
@@ -4136,8 +4177,9 @@ transaction, the link row gets its 4 unlink columns, and the entry gets the stat
 `not_duplicate` with the time, the staff member and the free text of the unlink. No row is
 removed. Only the 1 link of the entry changes. `stillLinked` is `true` when the 2 accounts are
 still in 1 group through other active links (for example links A-C and B-C after the unlink of
-A-B); unlink those links too if they are wrong. The duplicate check does not link the pair again
-and does not open it again: the pair keeps its entry with the status `not_duplicate`.
+A-B); unlink those links too if they are wrong. The duplicate check does not link the pair again.
+The pair keeps its entry with the status `not_duplicate`, and it opens again only after a later
+change of the name or the date of birth of 1 of the 2 accounts (R1-152).
 
 | Error code             | Status | Cause                                                                                   |
 | ---------------------- | ------ | --------------------------------------------------------------------------------------- |
@@ -4152,20 +4194,22 @@ Runbook:
 - To find the entry ID of a link: read the `object_id` of the `duplicate.decide` event in the
   audit log, or a super admin or a PRB admin opens `/duplicates?status=duplicate` in the console
   (R1-26) and the pair page of the link, which has the form of the unlink.
-- A wrong unlink cannot be undone in this release: the pair stays `not_duplicate`. The trigger
+- A wrong unlink cannot be undone in this release: the pair stays `not_duplicate`
+  until a candidate changes the name or the date of birth. The trigger
   `candidate_link_unlink_once` refuses each change of a set unlink (`23514`), also with SQL.
 - All unlinks run one after the other (a transaction advisory lock with the key `7267, 1`), so
   `stillLinked` is always correct, also for 2 unlinks at the same time.
 
 ### Audit actions and log events of the duplicate check
 
-| Action                | When                                                                                                               |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `duplicate.check`     | The worker step of 1 work item (actor `duplicate-check`), `new_value` `{ "entries": n }`                           |
-| `duplicate.decide`    | A decision, with the reason; `old_value` `{ "status": "open" }`                                                    |
-| `duplicate.unlink`    | An unlink, with the reason; `old_value` `{ "status": "duplicate", "linked": true }`, `new_value` with `reasonCode` |
-| `duplicate.list_read` | A read of the queue list (no data change)                                                                          |
-| `duplicate.read`      | A read of 1 entry (no data change)                                                                                 |
+| Action                | When                                                                                                                                 |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `duplicate.check`     | The worker step of 1 work item (actor `duplicate-check`), `new_value` `{ "entries": n }`                                             |
+| `duplicate.reopen`    | The check opened a decided pair again (actor `duplicate-check`): 1 event for each entry, `old_value` `{ "status": "not_duplicate" }` |
+| `duplicate.decide`    | A decision, with the reason; `old_value` `{ "status": "open" }`                                                                      |
+| `duplicate.unlink`    | An unlink, with the reason; `old_value` `{ "status": "duplicate", "linked": true }`, `new_value` with `reasonCode`                   |
+| `duplicate.list_read` | A read of the queue list (no data change)                                                                                            |
+| `duplicate.read`      | A read of 1 entry (no data change)                                                                                                   |
 
 | Event                    | Level | Where  | Meaning                                                                                |
 | ------------------------ | ----- | ------ | -------------------------------------------------------------------------------------- |
@@ -4913,6 +4957,15 @@ the error paths get the prefix `rules.`), `posts` (optional) and `seatMatrix` (o
   `editWindow.fields`). The text of a rule on the field names the districts and the subdivisions
   with their master names (English and Bengali), never with the codes. A submitted application
   keeps the value of its profile snapshot.
+
+- The fields `class_x_year`, `hs_year` and `graduation_year` (R1-152): when a drive has 1 of them as
+  a `number` field, the year comes from the education section of the profile (`madhyamik`,
+  `higher_secondary`, `graduation`; `EXAM_YEAR_FIELDS` of `@prb/eligibility`). The candidate does not
+  answer it (a value in a section body gives `from_profile`), and no key of the file is necessary.
+  This also applies to each published version. The draft view has `examYears`: the year of each such
+  field, or `null` when the profile does not have the level. A required year that is missing gives
+  `required`. Do not write a year field in `editWindow.fields`: an edit after the submit reads the
+  submitted application, not the profile, so the candidate could change the year there.
 
 An error has only the keys `path`, `code` and `params`, and never the value. The errors are sorted
 by path, then by code. The codes of the file: `file_too_large`, `invalid_encoding`,

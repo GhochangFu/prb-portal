@@ -13,6 +13,8 @@ describe('the entry @prb/db/connections', () => {
       'DriveNotReadyError',
       'DriveUnavailableError',
       'createDriveConnections',
+      // R1-152: the read of the drive registry (the lock of the name and the date of birth).
+      'listDrives',
       'loadDriveConnectionsConfig',
     ]);
     // The same objects as the main entry.

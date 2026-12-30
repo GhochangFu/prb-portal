@@ -58,7 +58,7 @@ test.beforeEach(({ guideDrive }) => {
 });
 
 test.describe('R1-144 the guide of a drive', () => {
-  test('TC-R1-144-18, TC-R1-151-13 the script makes each screen from the sign-up to the PDF', async ({
+  test('TC-R1-144-18, TC-R1-151-13, TC-R1-152-61 the script makes each screen from the sign-up to the PDF', async ({
     browser,
     world,
     guideDrive,
@@ -108,6 +108,7 @@ test.describe('R1-144 the guide of a drive', () => {
       'mobile-code',
       'password',
       'profile-personal',
+      'profile-preview',
       'start',
       'form-personal',
       'form-papers',
@@ -137,6 +138,13 @@ test.describe('R1-144 the guide of a drive', () => {
       label: { en: 'Height in cm' },
       help: { en: 'Without shoes.' },
     });
+    // TC-R1-152-61: the year of the profile is a value of the page, not a field to fill.
+    expect(guide.steps.flatMap(({ fields }) => fields).map(({ id }) => id)).not.toContain(
+      'class_x_year',
+    );
+    expect(lines.join('\n')).not.toMatch(/no page asked for/);
+    const change = guide.steps.find(({ id }) => id === 'profile-preview');
+    expect(change?.fields.map(({ label }) => label.en)).toEqual(['My details are correct']);
     const bengali = guide.steps.flatMap(({ fields }) => fields).find(({ id }) => id === 'bengali');
     expect(bengali?.label.en).toBe('Can read and write Bengali');
     expect(bengali?.note?.en).toContain('hill area');

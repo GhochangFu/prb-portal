@@ -173,7 +173,12 @@ function SectionFields({
             <FieldGrid>
               {profileFields.map((field) => (
                 <FieldGridItem key={field.id} span={spanOf(field, view)}>
-                  <ProfileValue lang={lang} field={field} view={view} />
+                  <ProfileValue
+                    lang={lang}
+                    field={field}
+                    view={view}
+                    error={save.errorOf(field.id)}
+                  />
                 </FieldGridItem>
               ))}
             </FieldGrid>

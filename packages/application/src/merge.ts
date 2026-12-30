@@ -14,6 +14,14 @@ export interface Merged {
   result: CandidateResult;
 }
 
+/**
+ * The fields that take their value only from the profile, also when the profile gives none: the
+ * area fields (R1-87 P6) and the exam years (R1-152). A typed value of them is never used.
+ */
+export function profileOnlyFields(rules: RuleConfig, profile: ProfileFormValues): string[] {
+  return [...areaFieldsOf(rules), ...Object.keys(profile.examYears ?? {})];
+}
+
 /** The object of the values in the field order of the configuration, without the hidden fields. */
 function ordered<T>(
   rules: RuleConfig,
@@ -76,9 +84,8 @@ function settle<T>(
   result: CandidateResult;
 } {
   const kept = withoutStaleChoices(stored, profile);
-  // R1-87 (P6): the value of an area field comes only from the profile; a stored value with no
-  // profile value does not stay.
-  for (const id of areaFieldsOf(rules)) {
+  // A stored value of such a field with no profile value does not stay.
+  for (const id of profileOnlyFields(rules, profile)) {
     if (!Object.hasOwn(profile.values, id)) {
       kept.delete(id);
     }
@@ -112,7 +119,7 @@ export function mergeWithResult(
 ): Merged {
   const base = new Map<string, unknown>(knownStored(rules, storedValues));
   const fromProfile = new Set(profile.fromProfile);
-  const areas = new Set(areaFieldsOf(rules));
+  const profileOnly = new Set(profileOnlyFields(rules, profile));
   const answers: object =
     typeof sectionValues === 'object' && (sectionValues as unknown) !== null ? sectionValues : {};
   for (const field of rules.form.fields) {
@@ -120,9 +127,9 @@ export function mergeWithResult(
       continue;
     }
     base.delete(field.id);
-    // R1-87 (P6): an area field takes the profile value, never the answer of the body.
+    // A profile-only field takes the profile value, never the answer of the body.
     const value =
-      fromProfile.has(field.id) || areas.has(field.id)
+      fromProfile.has(field.id) || profileOnly.has(field.id)
         ? ownValue(profile.values, field.id)
         : ownValue(answers, field.id);
     if (value !== undefined && value !== null) {

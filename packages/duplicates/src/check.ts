@@ -5,15 +5,30 @@
 // back all of it and writes 1 log line; the next run tries the item again.
 import { randomUUID } from 'node:crypto';
 import { ACCOUNT_OBJECT_TYPE } from '@prb/accounts';
-import { errorFields, withAudit, type AuditContext, type AuditLogger } from '@prb/audit';
+import {
+  addAuditEvent,
+  errorFields,
+  withAudit,
+  type AuditContext,
+  type AuditLogger,
+} from '@prb/audit';
 import type { Kysely } from 'kysely';
-import { matchIdentity, type MatchFields } from './match/match.js';
+import { matchIdentity } from './match/match.js';
 import { findCandidates } from './search.js';
-import { claimWork, insertEntries, markWorkProcessed, pairOf, pendingWork } from './store.js';
-import type { WorkItem } from './store.js';
+import {
+  DUPLICATE_ENTRY_OBJECT_TYPE,
+  claimWork,
+  insertEntries,
+  markWorkProcessed,
+  pairOf,
+  pendingWork,
+  reopenEntries,
+} from './store.js';
+import type { NewEntry, WorkItem } from './store.js';
 
 export const DUPLICATE_CHECK_ACTOR = 'duplicate-check';
 export const DUPLICATE_CHECK_ACTION = 'duplicate.check';
+export const DUPLICATE_REOPEN_ACTION = 'duplicate.reopen';
 export const DUPLICATE_CHECK_BATCH = 100;
 
 export interface DuplicateCheckDeps {
@@ -27,7 +42,7 @@ export interface DuplicateCheckRun {
   processed: number; // the work items that this run marked
   skipped: number; // the work items that another run had
   failed: number;
-  entries: number; // the new entries
+  entries: number; // the entries that are new or open again
 }
 
 export type WorkResult = 'processed' | 'skipped' | 'failed';
@@ -40,19 +55,11 @@ class Skipped extends Error {
   }
 }
 
-interface EntryRow {
-  id: string;
-  accountA: string;
-  accountB: string;
-  score: number;
-  fields: MatchFields;
-}
-
 // The entries of the account: 1 for each other account that matches.
-async function matchesOf(db: Kysely<unknown>, accountId: string): Promise<EntryRow[]> {
+async function matchesOf(db: Kysely<unknown>, accountId: string): Promise<NewEntry[]> {
   const { subject, candidates } = await findCandidates(db, accountId);
   if (subject?.fatherName == null || subject.motherName === null) return [];
-  const rows: EntryRow[] = [];
+  const rows: NewEntry[] = [];
   for (const candidate of candidates) {
     const result = matchIdentity(subject, candidate);
     if (!('score' in result) || !result.match) continue;
@@ -87,9 +94,20 @@ export async function checkWorkItem(
       async (trx) => {
         if (!(await claimWork(trx, work.id))) throw new Skipped();
         const rows = await matchesOf(trx, work.accountId);
-        const count = rows.length === 0 ? 0 : await insertEntries(trx, { rows, now });
+        const added = await insertEntries(trx, { rows, now });
+        const reopened = await reopenEntries(trx, { rows, now });
+        for (const id of reopened) {
+          await addAuditEvent(trx, {
+            ...context,
+            action: DUPLICATE_REOPEN_ACTION,
+            objectType: DUPLICATE_ENTRY_OBJECT_TYPE,
+            objectId: id,
+            oldValue: { status: 'not_duplicate' },
+            newValue: { status: 'open' },
+          });
+        }
         await markWorkProcessed(trx, work.id, now);
-        return count;
+        return added + reopened.length;
       },
       { isolationLevel: 'read committed', newValue: (count) => ({ entries: count }) },
     );

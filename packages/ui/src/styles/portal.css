@@ -2008,6 +2008,11 @@ html[lang='bn'] .rb-portal .rb-drive-card h2 {
 .rb-portal .rb-account-actions {
   margin: var(--space-4) 0;
 }
+/* The button of the OTP panel (R1-152): 16 px to the text above and below it. A hint has a margin of
+ * -4 px at its top, so the row has 20 px. */
+.rb-portal .rb-otp-actions {
+  margin: var(--space-5) 0;
+}
 .rb-portal .rb-contact-banner {
   margin-bottom: var(--space-4);
 }
@@ -2185,6 +2190,14 @@ html[lang='bn'] .rb-portal .rb-profile-card .rb-profile-name {
 .rb-portal .rb-profile-main > .rb-notice {
   margin: 0;
 }
+.rb-portal .rb-profile-previewlink {
+  margin: 0 0 0.75rem;
+}
+.rb-portal .rb-profile-previewlink a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
+}
 .rb-portal .rb-profile-notice-link {
   display: inline-flex;
   align-items: center;
@@ -2309,7 +2322,8 @@ html[lang='bn'] .rb-portal .rb-profile-sec-head h2 {
 }
 /* The note on the required fields: the first text of the form body, before the fields (WCAG
    3.3.2, lead review of #109). No margin: the grid gap of the body sets the space. */
-.rb-portal .rb-profile-note {
+.rb-portal .rb-profile-note,
+.rb-portal .rb-profile-identity-note {
   margin: 0;
   font-size: var(--density-help);
   line-height: 1rem;
@@ -2325,6 +2339,7 @@ html[lang='bn'] .rb-portal .rb-profile-sec-head h2 {
 /* Bengali line heights of the small texts (the form of `.rb-stepcard-saved`). */
 html[lang='bn'] .rb-portal .rb-profile-saved,
 html[lang='bn'] .rb-portal .rb-profile-note,
+html[lang='bn'] .rb-portal .rb-profile-identity-note,
 html[lang='bn'] .rb-portal .rb-profile-values dt,
 html[lang='bn'] .rb-portal .rb-profile-values .rb-dd-sub,
 html[lang='bn'] .rb-portal .rb-profile-block > .rb-legend {
@@ -2333,6 +2348,7 @@ html[lang='bn'] .rb-portal .rb-profile-block > .rb-legend {
 @media (width < 768px) {
   html[lang='bn'] .rb-portal .rb-profile-saved,
   html[lang='bn'] .rb-portal .rb-profile-note,
+  html[lang='bn'] .rb-portal .rb-profile-identity-note,
   html[lang='bn'] .rb-portal .rb-profile-values dt,
   html[lang='bn'] .rb-portal .rb-profile-values .rb-dd-sub,
   html[lang='bn'] .rb-portal .rb-profile-block > .rb-legend {

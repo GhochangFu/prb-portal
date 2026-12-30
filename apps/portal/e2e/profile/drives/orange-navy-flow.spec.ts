@@ -5,7 +5,7 @@ import { logInOnPage, signUpToStep3 } from '../../account/flows';
 import { N1 } from '../../account/support';
 import { collectCspMessages } from '../../helpers';
 import { ORIGIN } from '../world';
-import { EDUCATION, NAME, W, fillService, stepCard } from './layout-world';
+import { NAME, W, fillService, stepCard } from './layout-world';
 import { closeRules, declarationBox, openRules } from './legacy-world';
 import { CONF, fillPreview, submitAndWait } from './submit-world';
 import { P1, T1, expect, pngFile, test } from './upload-world';
@@ -100,13 +100,10 @@ test('TC-R1-96-43 TC-R1-96-52 the candidate flow has no CSP message and the corr
   await fillService(page);
   await next(page);
   await heading(page, 'Education');
-  await page.locator('#class_x_year').fill(String(EDUCATION.class_x_year));
   await main(page)
     .getByRole('group', { name: 'Higher Secondary passed', exact: true })
     .getByRole('radio', { name: 'Yes' })
     .check();
-  await page.locator('#hs_year').fill(String(EDUCATION.hs_year));
-  await page.locator('#graduation_year').fill(String(EDUCATION.graduation_year));
   await next(page);
 
   // The documents.

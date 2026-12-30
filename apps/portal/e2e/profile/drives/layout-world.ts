@@ -12,13 +12,8 @@ export const NAME = 'WBP Constable / Lady Constable 2024';
 export const NAME_BN = 'পশ্চিমবঙ্গ পুলিশ কনস্টেবল / লেডি কনস্টেবল ২০২৪';
 export const SAVED = 'Draft saved at 12:00 pm';
 export const AFTER_CLOSE = '2024-04-06T06:30:00.000Z';
-/** The body of the section `education` (the values of SECTIONS of upload-world.ts). */
-export const EDUCATION = {
-  class_x_year: 2011,
-  hs_passed: true,
-  hs_year: 2013,
-  graduation_year: 2016,
-};
+/** The body of the section `education`. The 3 exam years come from the profile (R1-152, EDU3). */
+export const EDUCATION = { hs_passed: true };
 
 /** D0 then the start: a new account, logged in, POST of the draft (201). The page is not opened. */
 export async function started(

@@ -67,6 +67,7 @@ export type HttpErrorCode =
   | 'grant_not_found' // 404
   | 'staff_not_found' // 404
   | 'profile_invalid' // 422: the body also has fields
+  | 'identity_locked' // 409: the account has a submitted application (R1-152)
   | 'profile_changed' // 409: an old profile version (R1-12); an old checklist digest (R1-16 OQ6)
   | 'aadhaar_invalid' // 422
   // The codes of the duplicate check (R1-08).

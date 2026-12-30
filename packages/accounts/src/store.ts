@@ -429,3 +429,29 @@ export async function updateContact(
   const result = await write(() => statement.execute(trx));
   return result.rows.length === 1;
 }
+
+// The name and the date of birth of an account. A candidate can change them until the first
+// submitted application (R1-152).
+export interface Identity {
+  name: string;
+  dateOfBirth: string; // YYYY-MM-DD
+}
+
+// Call it inside withAudit, after the check of the submitted applications (they are in the drive
+// databases). next: values of normalizeName and checkDateOfBirth. Returns true when 1 row changed;
+// false: other old values, a staff lock (R1-116) or no account.
+export async function updateIdentity(
+  trx: Transaction<unknown>,
+  input: { id: string; old: Identity; next: Identity; now: Date },
+): Promise<boolean> {
+  if (!UUID_PATTERN.test(input.id)) return false;
+  const { old, next } = input;
+  const result = await write(() =>
+    sql<{ id: string }>`update public.candidate_account
+      set name = ${next.name}, date_of_birth = ${next.dateOfBirth}::date, updated_at = ${input.now}
+      where id = ${input.id}::uuid and name = ${old.name}
+        and date_of_birth = ${old.dateOfBirth}::date and staff_locked_at is null
+      returning id::text as id`.execute(trx),
+  );
+  return result.rows.length === 1;
+}

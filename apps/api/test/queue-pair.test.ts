@@ -28,6 +28,7 @@ const PAIR_KEYS = [
   'detectedAt',
   'fields',
   'id',
+  'reopened',
   'score',
   'status',
   'unlink',

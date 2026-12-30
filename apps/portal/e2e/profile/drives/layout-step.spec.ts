@@ -255,14 +255,15 @@ test.describe('the step card of layout A', () => {
     }
   });
 
-  test('TC-R1-59-22 steps 2 and 3 have only "For this advertisement"', async ({
+  test('TC-R1-59-22 step 2 has only "For this advertisement", step 3 also the exam years of the profile', async ({
     page,
     drives,
     apply,
   }) => {
     for (const [make, title, names] of [
       [draftD1, 'Service', ['service_group', 'nco', 'msp']],
-      [draftD2, 'Education', ['class_x_year', 'hs_passed']],
+      // R1-152: the years are values of the profile.
+      [draftD2, 'Education', ['hs_passed']],
     ] as const) {
       await make(page, drives, apply);
       await page.goto(W);
@@ -272,11 +273,12 @@ test.describe('the step card of layout A', () => {
       ).toHaveCount(1);
       await expect(
         stepCard(page).getByRole('heading', { level: 3, name: 'From your profile' }),
-      ).toHaveCount(0);
-      await expect(stepCard(page).getByRole('link', { name: 'Edit profile' })).toHaveCount(0);
+      ).toHaveCount(title === 'Education' ? 1 : 0);
+      await expect(stepCard(page).getByRole('link', { name: 'Edit profile' })).toHaveCount(
+        title === 'Education' ? 1 : 0,
+      );
       const controls = await controlNames(page);
-      if (title === 'Service') expect(controls).toEqual(names);
-      else expect(controls.slice(0, names.length)).toEqual(names);
+      expect(controls).toEqual(names);
     }
   });
 

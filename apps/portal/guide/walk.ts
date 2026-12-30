@@ -202,6 +202,10 @@ export async function walk(options: WalkOptions): Promise<WalkResult> {
       await page.locator(`${MAIN} form button[type="submit"]`).click();
       await next(() => Promise.resolve(!new URL(page.url()).searchParams.has('edit')));
     }
+    // The last section opens the preview of the full profile (R1-152).
+    await next(() => Promise.resolve(new URL(page.url()).pathname === '/profile/preview'));
+    const confirm = button(message('profile.preview.confirm'));
+    await screen({ id: 'profile-preview' }, { root: MAIN, marks: { confirm }, only: ['confirm'] });
     unused(drive.profile, used, 'profile');
   }
 

@@ -68,7 +68,13 @@ import {
   type SectionChange,
   type SectionDiff,
 } from '@prb/profile';
-import type { CandidateAccount } from '@prb/accounts';
+import {
+  ACCOUNT_OBJECT_TYPE,
+  findAccountById,
+  updateIdentity,
+  type CandidateAccount,
+  type Identity,
+} from '@prb/accounts';
 import type { Request } from 'express';
 import type { Kysely, Transaction } from 'kysely';
 import type { Logger } from 'pino';
@@ -76,7 +82,13 @@ import type { AccountRuntime } from '../account/account.runtime.js';
 import { sessionAccountOf, sessionOf } from '../account/request.js';
 import { auditContextOf } from '../audit/request-audit.js';
 import { ACCOUNT_RUNTIME } from '../account/tokens.js';
+import {
+  readyDriveCodes,
+  type DriveConnectionsHolder,
+} from '../application/drive-connections.provider.js';
+import { DRIVE_CONNECTIONS } from '../application/tokens.js';
 import { AadhaarReader, aadhaarViewOf, type StoredAadhaar } from './aadhaar-reader.js';
+import { checkIdentity, withOpenIdentity } from './identity.js';
 
 // A change of a section with a body form (all sections except Aadhaar).
 type FormChange = Exclude<SectionChange, { section: 'aadhaar' }>;
@@ -89,14 +101,17 @@ const ACTIONS: Record<FormChange['section'], string> = {
   languages: 'profile.languages_update',
 };
 
+// R1-152: a save of the personal details that changes the name or the date of birth.
+const IDENTITY_ACTION = 'account.identity_change';
+
 const OBJECT_TYPE = 'candidate_profile';
 
 // The value of a stored Aadhaar number in the audit event: the marker of the audit trigger for a
 // redacted column. The audit event never holds the number, its digits or the ciphertext.
 export const AADHAAR_AUDIT_MARKER = { redacted: true, changed: true } as const;
 
-// The stored version moved between the read and the write (another change won): no row was
-// written. The error rolls back the audit row too.
+// The stored version, or the name and the date of birth of the account (R1-152), moved between the
+// read and the write (another change won, or a staff lock came): no row was written. The error rolls back the audit row too.
 class VersionMoved extends Error {
   override readonly name = 'VersionMoved';
 }
@@ -145,8 +160,32 @@ interface SavePlan {
   // row. The version check of the write refuses a row that changed after the read (409).
   refuse?: (row: ProfileRow | undefined) => FieldError[];
   masters?: MasterCheck;
+  // R1-152: the name and the date of birth of the body. An absent key is no change.
+  identity?: Partial<Identity>;
   // The Aadhaar value of the answer after a write; undefined: the stored number does not change.
   aadhaarAfter?: AadhaarView | null;
+}
+
+// R1-152: the account after the change, and the changed values for the audit event (null: no change).
+function identityChange(
+  account: CandidateAccount,
+  identity: Partial<Identity> = {},
+): { next: CandidateAccount; diff: SectionDiff | null } {
+  const next = { ...account, ...identity };
+  const keys = (['name', 'dateOfBirth'] as const).filter((key) => next[key] !== account[key]);
+  if (keys.length === 0) return { next: account, diff: null };
+  const pick = (from: Identity): Record<string, string> =>
+    Object.fromEntries(keys.map((key) => [key, from[key]]));
+  return { next, diff: { oldValue: pick(account), newValue: pick(next) } };
+}
+
+// The 2 parts of a change as 1 audit value. null: the values are the stored values.
+function joined(identity: SectionDiff | null, section: SectionDiff | null): SectionDiff | null {
+  if (identity === null || section === null) return identity ?? section;
+  return {
+    oldValue: { ...identity.oldValue, ...section.oldValue },
+    newValue: { ...identity.newValue, ...section.newValue },
+  };
 }
 
 // The plan of a section with a body form.
@@ -270,6 +309,7 @@ export class ProfileService {
   constructor(
     @Inject(ACCOUNT_RUNTIME) private readonly runtime: AccountRuntime,
     @Inject(LOGGER) private readonly logger: Logger,
+    @Inject(DRIVE_CONNECTIONS) private readonly drives: DriveConnectionsHolder,
   ) {}
 
   // A session with no account gives 401. A stored Aadhaar number that does not decrypt gives 1 log
@@ -297,18 +337,22 @@ export class ProfileService {
     }
   }
 
-  // The personal details. Throws BadRequestException (400), CodedHttpException (422
-  // profile_invalid, 409 profile_changed).
+  // The personal details, with the name and the date of birth of the account (R1-152). Throws
+  // BadRequestException (400), CodedHttpException (422 profile_invalid, 409 profile_changed, and for
+  // a change of the name or the date of birth 409 identity_locked, 503 drive_unavailable).
   savePersonal(req: Request, body: unknown): Promise<ProfileView> {
     const form = parsePersonalForm(body);
     if (!form.ok) throw new BadRequestException();
+    const identity = checkIdentity(form.value, this.runtime.now());
     const checked = checkPersonal(form.value);
-    if (!checked.ok) throw profileInvalid(checked.fields);
+    if (!checked.ok) throw profileInvalid([...identity.fields, ...checked.fields]);
+    if (identity.fields.length > 0) throw profileInvalid(identity.fields);
     const values = checked.value;
     const stateCode = form.value.permanentStateCode ?? null;
     return this.save(req, form.value.version, {
       section: 'personal',
       action: ACTIONS.personal,
+      identity: identity.values,
       diff: (row) => sectionDiff(row, personalChange(values, stateCode, row)),
       change: (_accountId, row) => personalChange(values, stateCode, row),
       // R1-93 (owner answer Q7 b): the confirmation of a new state, the lock of a stored state, and
@@ -448,25 +492,26 @@ export class ProfileService {
         if (fields.length > 0) throw profileInvalid(fields);
       }
 
-      const diff = plan.diff(row, storedOf(row));
+      const identity = identityChange(account, plan.identity);
+      const diff = joined(identity.diff, plan.diff(row, storedOf(row)));
       if (diff === null) return await this.unchanged(req, account, row, aadhaarOf(row), section);
       if (version !== (row?.version ?? 0)) throw this.conflict(req, account.id, section);
 
       const change = plan.change(account.id, row);
       const context = auditContextOf(req, {
-        action: plan.action,
-        objectType: OBJECT_TYPE,
+        action: identity.diff === null ? plan.action : IDENTITY_ACTION,
+        objectType: identity.diff === null ? OBJECT_TYPE : ACCOUNT_OBJECT_TYPE,
         objectId: account.id,
         oldValue: diff.oldValue,
         newValue: diff.newValue,
       });
       let written: number | undefined;
-      try {
+      const write = (): Promise<number> =>
         // Read committed, also when the database default is another level: the check of the
         // masters after the lock must see a load that committed while the save waited, and a
         // conditional update that lost the version must change no row (VersionMoved, then 409),
         // not fail with a serialization error.
-        written = await withAudit(
+        withAudit(
           db,
           context,
           async (trx) => {
@@ -479,10 +524,25 @@ export class ProfileService {
             }
             const next = await writeSection(trx, account.id, version, change, this.runtime.now());
             if (next === undefined) throw new VersionMoved();
+            if (identity.diff !== null) {
+              const changed = await updateIdentity(trx, {
+                id: account.id,
+                old: account,
+                next: identity.next,
+                now: this.runtime.now(),
+              });
+              if (!changed) throw new VersionMoved();
+            }
             return next;
           },
           { isolationLevel: 'read committed' },
         );
+      try {
+        // R1-152: only a change of the name or the date of birth reads the drives.
+        written =
+          identity.diff === null
+            ? await write()
+            : await withOpenIdentity(this.drives, await readyDriveCodes(db), account.id, write);
       } catch (error) {
         if (error instanceof MastersRefused) throw profileInvalid(error.fields);
         if (!(error instanceof VersionMoved)) throw error;
@@ -490,8 +550,13 @@ export class ProfileService {
       if (written === undefined) {
         // Another change won. The same values as the change give the answer of a retry; else 409.
         const fresh = await readProfileRow(db, account.id);
-        if (plan.diff(fresh, storedOf(fresh)) === null) {
-          return await this.unchanged(req, account, fresh, aadhaarOf(fresh), section);
+        const now = (await findAccountById(db, account.id)) ?? account;
+        const same = joined(
+          identityChange(now, plan.identity).diff,
+          plan.diff(fresh, storedOf(fresh)),
+        );
+        if (same === null) {
+          return await this.unchanged(req, now, fresh, aadhaarOf(fresh), section);
         }
         throw this.conflict(req, account.id, section);
       }
@@ -501,7 +566,7 @@ export class ProfileService {
         'profile updated',
       );
       return await this.viewOf(
-        account,
+        identity.next,
         changedRow(row, account.id, change, written),
         plan.aadhaarAfter === undefined ? aadhaarOf(row) : plan.aadhaarAfter,
       );

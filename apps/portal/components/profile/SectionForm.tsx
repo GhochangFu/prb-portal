@@ -8,9 +8,26 @@
 // not check the fields itself (noValidate): the rules of @prb/profile/rules run at Save. The method
 // is post: a Save before the script runs must not put the values of the fields (for example the
 // Aadhaar number) in the URL.
-import { Button, ErrorSummary, Notice, languageHref, PORTAL_ROUTES, t, type Lang } from '@prb/ui';
+import {
+  Button,
+  ErrorSummary,
+  Notice,
+  languageHref,
+  PORTAL_ROUTES,
+  t,
+  type Lang,
+  type MessageKey,
+} from '@prb/ui';
 import { useId, type ReactElement, type ReactNode, type SyntheticEvent } from 'react';
-import type { SectionSave } from './useSectionSave';
+import type { SaveNotice, SectionSave } from './useSectionSave';
+
+// The text of each notice of a refused save.
+const NOTICE_KEYS: Readonly<Record<SaveNotice, MessageKey>> = {
+  conflict: 'profile.conflict',
+  failed: 'profile.failed',
+  identity_locked: 'profile.identity.refused',
+  drive_unavailable: 'profile.identity.unavailable',
+};
 
 export interface SectionFormProps {
   lang: Lang;
@@ -46,7 +63,7 @@ export function SectionForm({
           <ErrorSummary lang={lang} errors={save.errors} />
           {save.notice === undefined ? null : (
             <Notice tone="danger" announce>
-              {t(lang, save.notice === 'conflict' ? 'profile.conflict' : 'profile.failed')}
+              {t(lang, NOTICE_KEYS[save.notice])}
             </Notice>
           )}
           <p className="rb-profile-note">{t(lang, 'field.requiredNote')}</p>

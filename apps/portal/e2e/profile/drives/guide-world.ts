@@ -63,6 +63,17 @@ interface DriveConfig {
 }
 
 const MORE_FIELDS = [
+  // R1-152: the year comes from the profile, so the script fills no year.
+  {
+    id: 'class_x_year',
+    section: 'papers',
+    type: 'number',
+    required: true,
+    label: { en: 'Class X: year of pass', bn: 'মাধ্যমিক: পাশের বছর' },
+    min: 1970,
+    max: 2018,
+    decimals: 0,
+  },
   {
     id: 'height_cm',
     section: 'papers',

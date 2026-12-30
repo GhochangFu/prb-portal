@@ -52,6 +52,8 @@ const DRAFT_KEYS = [
   'form',
   'values',
   'fromProfile',
+  // R1-152: the drive has year fields.
+  'examYears',
   'allowedOptions',
   'visibleFields',
   'sections',
@@ -104,7 +106,8 @@ describe('the start of an application draft', () => {
       place: null,
     });
     expect(body.values).toStrictEqual(P1_FORM);
-    expect(Object.keys(body.values as object)).toEqual(PROFILE_KEYS);
+    expect(Object.keys(body.values as object)).toEqual(Object.keys(P1_FORM));
+    expect(body.examYears).toEqual({ class_x_year: 2011, hs_year: 2013, graduation_year: 2016 });
     expect(body.fromProfile).toStrictEqual(PROFILE_KEYS);
     expect(body.allowedOptions).toStrictEqual({});
     expect(statesOf(res)).toEqual(['not_started', 'not_started', 'not_started']);
@@ -123,7 +126,8 @@ describe('the start of an application draft', () => {
       saved_sections: [],
       version: 1,
     });
-    expect(row?.field_values).toStrictEqual(P1_FORM);
+    // R1-152: the row has each profile value of the drive, also of the 2 hidden year fields.
+    expect(row?.field_values).toStrictEqual({ ...P1_FORM, hs_year: 2013, graduation_year: 2016 });
     expect(await driveRows(w, DBW, 'application')).toEqual([]);
     // R1-23 (owner decision 2026-12-15, drive 0014): the start writes 1 outbox row of the draft
     // key (the negative draft id).
@@ -161,7 +165,7 @@ describe('the start of an application draft', () => {
     expect(events[0]?.new_value).toStrictEqual({
       driveCode: DBW,
       configVersion: 1,
-      values: P1_FORM,
+      values: { ...P1_FORM, hs_year: 2013, graduation_year: 2016 },
     });
     // R1-23 (drive 0014): the outbox row of the draft is the second change.
     const changes = await driveChanges(w, DBW);
@@ -447,6 +451,16 @@ describe('the start of an application draft', () => {
 
     const old = await cand(w, c, { ...P1, dob: '1983-12-31' });
     await refused(old.cookie, DBW, 'not_eligible');
+  });
+
+  it('TC-R1-152-36 a candidate who did not confirm the preview of the profile can start', async () => {
+    const w = world();
+    setClock(w, T1);
+    const c = await w.c();
+    // The profile is complete by the requests of the sections only: no page and no confirmation.
+    const p1 = await cand(w, c, P1);
+    const res = await start(c, p1.cookie, DBW);
+    expect(res.status, res.text).toBe(201);
   });
 
   it('TC-R1-14-01 (body) a start body with a key gives 400', async () => {

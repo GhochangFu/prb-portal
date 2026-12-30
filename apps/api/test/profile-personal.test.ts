@@ -358,10 +358,10 @@ describe('the personal details of the profile', () => {
       expect(accountBefore).toBeDefined();
 
       await expectNoChange(w, id, async () => {
-        // (a) to (e): 1 extra key.
+        // (a) to (e): 1 extra key. R1-152: the name and the date of birth are keys of the form now.
         const extras: Record<string, unknown>[] = [
-          { name: 'ANANYA M' },
-          { dateOfBirth: '2003-08-15' },
+          { registrationNo: 'WBPRB26R0000009' },
+          { updatedAt: '2026-12-09' },
           { mobile: '9876500004' },
           { email: 'x@example.test' },
           { aadhaar: '234123412346' },

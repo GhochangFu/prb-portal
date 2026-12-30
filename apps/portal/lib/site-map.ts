@@ -2,6 +2,7 @@
 import { type GatedPage, POLICY_SLUGS, PORTAL_ROUTES } from '@prb/ui';
 import { ACCOUNT_ROUTES } from './account-paths';
 import { GATED_PAGES, pathOfText } from './page-texts';
+import { PREVIEW_PATH } from './profile-paths';
 
 /**
  * Each page of the portal: `listed` is always in the sitemap. `notListed` is not: a page that needs
@@ -28,6 +29,7 @@ export const SITE_PAGES = {
     PORTAL_ROUTES.applications,
     PORTAL_ROUTES.admit,
     PORTAL_ROUTES.profile,
+    PREVIEW_PATH,
     '/drives/[code]',
     '/drives/[code]/apply',
     '/drives/[code]/how-to-apply',

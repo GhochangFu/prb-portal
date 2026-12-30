@@ -14,10 +14,10 @@ import type request from 'supertest';
 import { expect } from 'vitest';
 import { P1 as PASSWORD, type ApiApp, type Row } from './account-world.js';
 import { personal } from './drive-list-world.js';
-import { ADDR1, EDU1, LANG1, type ProfileWorld } from './profile-world.js';
+import { ADDR1, EDU3, LANG1, type ProfileWorld } from './profile-world.js';
 import {
   APP,
-  EDU_W,
+  EDU_B,
   SIGNATURE,
   SVC_H,
   T1,
@@ -290,7 +290,7 @@ export async function account(w: ProfileWorld, c: ApiApp, person: Person): Promi
         communication: null,
       },
     ],
-    ['education', { items: EDU1 }],
+    ['education', { items: EDU3 }],
     ['languages', { items: LANG1 }],
   ];
   for (const [version, [section, body]] of steps.entries()) {
@@ -308,7 +308,7 @@ export async function account(w: ProfileWorld, c: ApiApp, person: Person): Promi
 }
 
 /** The sections of A1 on a copy of v2: govt_employed Yes with Kolkata Police, Home Guard with 3
- *  years, EDU_W. `values` changes the value of a field in its section. */
+ *  years, EDU_B. `values` changes the value of a field in its section. */
 export function editSections(
   options: { service?: 'H' | 'N'; values?: JsonObject } = {},
 ): [string, JsonObject][] {
@@ -317,7 +317,7 @@ export function editSections(
   const sections: Record<string, JsonObject> = {
     personal: { govt_employed: true, govt_organisation: 'Kolkata Police', criminal_case: false },
     service,
-    education: { ...EDU_W },
+    education: { ...EDU_B },
   };
   const sectionOf: Record<string, string> = {
     govt_employed: 'personal',

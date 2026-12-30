@@ -367,11 +367,13 @@ test.describe('the behaviour of the profile forms in layout A', () => {
         keys: [
           'category',
           'community',
+          'dateOfBirth',
           'fatherName',
           'gender',
           'husbandName',
           'maritalStatus',
           'motherName',
+          'name',
           'obcCommunity',
           'religion',
           'religionOther',

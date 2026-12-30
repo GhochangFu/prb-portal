@@ -211,7 +211,7 @@ test.describe('the v2 form', () => {
       ['personal', 'Personal details', V2_PERSONAL],
       ['department', 'Department', { departmental: false }],
       ['post', 'Post', { post_option: 'UB', paper_language: 'BN' }],
-      ['education', 'Education', { class_x_year: 2011, hs_year: 2013, graduation_year: 2016 }],
+      ['education', 'Education', {}],
     ];
     for (const [index, [section, , values]] of sections.entries()) {
       expect((await apply.save(page, section, index + 1, values, SI)).status()).toBe(200);

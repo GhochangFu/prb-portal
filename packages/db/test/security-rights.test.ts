@@ -73,7 +73,8 @@ const APP_CENTRAL = [
   ...insertColumns('candidate_account', 'created_at', 'updated_at'),
   ...insert('candidate_profile'),
   ...update('candidate_account', 'password_hash', 'password_changed_at', 'mobile', 'email'),
-  ...update('candidate_account', 'updated_at'),
+  // R1-152: the name and the date of birth change until the first submitted application.
+  ...update('candidate_account', 'updated_at', 'name', 'date_of_birth'),
   ...update('candidate_profile', 'version', 'updated_at', 'father_name', 'mother_name', 'gender'),
   ...update('candidate_profile', 'category', 'marital_status', 'husband_name', 'community'),
   ...update('candidate_profile', 'religion', 'religion_other', 'residence_state_code'),
@@ -94,6 +95,8 @@ const APP_CENTRAL = [
   ),
   // The jobs of the worker.
   ...insert('notification_log', 'duplicate_check_work', 'duplicate_entry'),
+  // R1-152: the check opens a decided pair again.
+  ...update('duplicate_entry', 'score', 'match_fields', 'detected_at', 'reopened'),
   ...update('duplicate_check_work', 'processed_at'),
   ...update('hold_check_work', 'processed_at', 'attempts', 'next_attempt_at', 'failed_at'),
   ...insert('candidate_summary', 'drive_statistic', 'drive_statistic_run'),

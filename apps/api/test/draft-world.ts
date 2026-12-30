@@ -19,7 +19,7 @@ import { DRIVE_CONNECTIONS } from '../src/application/tokens.js';
 import { HOLD_DRIVES } from '../src/hold/tokens.js';
 import { IPA, ORIGIN, UA, type ApiApp, type Row } from './account-world.js';
 import { cand, seedVersion, useDriveListWorld, type Cand } from './drive-list-world.js';
-import type { ProfileWorld } from './profile-world.js';
+import { eduOf, type ProfileWorld } from './profile-world.js';
 
 export {
   T1,
@@ -104,15 +104,25 @@ export const P8: CandValues = {
 };
 export const P9: CandValues = { dob: '1995-06-15', gender: 'male', category: 'UR', state: 'IN-AS' };
 
-// The 5 profile values of P1 in wbp_cons_2024 (TC-R1-14-01).
+// The profile values of P1 in the draft of wbp_cons_2024 at the start (TC-R1-14-01). R1-152: the
+// other 2 years show only for hs_passed Yes.
 export const P1_FORM = {
   birth_date: '1995-06-15',
   gender: 'M',
   category: 'G',
   domicile_state: '36',
   ews: false,
+  class_x_year: 2011,
 };
-export const PROFILE_KEYS = ['birth_date', 'gender', 'category', 'domicile_state', 'ews'];
+export const YEAR_KEYS = ['class_x_year', 'hs_year', 'graduation_year'];
+export const PROFILE_KEYS = [
+  'birth_date',
+  'gender',
+  'category',
+  'domicile_state',
+  'ews',
+  ...YEAR_KEYS,
+];
 
 // The bodies of the test-case file for wbp_cons_2024.
 export const SVC_N = { service_group: 'N', nco: false, msp: false };
@@ -126,7 +136,19 @@ export function SVC_H(y: unknown, m: unknown, d: unknown): Record<string, unknow
     msp: false,
   };
 }
+// R1-152: the years come from the profile (EDU3), so the body of the section has only hs_passed.
+// EDU_W: the values of the section in the draft.
+export const EDU_B = { hs_passed: true };
 export const EDU_W = { class_x_year: 2011, hs_passed: true, hs_year: 2013, graduation_year: 2016 };
+// The years of Madhyamik, Higher Secondary and graduation. null: the profile has no such level.
+export type Years = [number | null, number | null, number | null];
+// Saves the education section of the profile with the years.
+export async function setYears(w: ProfileWorld, cookie: string, years: Years): Promise<void> {
+  const profile = await w.getProfile(cookie);
+  const { version } = profile.body as { version: number };
+  const res = await w.put('education', cookie, { version, items: eduOf(...years) });
+  expect(res.status, res.text).toBe(200);
+}
 // The service of TC-R1-14-37 and TC-R1-14-44: group E with 0 years, 0 months and 0 days.
 export const SVC_E = { ...SVC_H(0, 0, 0), service_group: 'E' };
 
@@ -454,12 +476,12 @@ export async function withDraft(
 }
 
 // The draft of TC-R1-14-10 in wbp_cons_2024: personal saved with {}, service with SVC-N and
-// education with EDU-W (version 4). The answer of the last PUT.
+// education with EDU_B (version 4). The answer of the last PUT.
 export async function fullDraft(c: ApiApp, cookie: string): Promise<request.Response> {
   const steps: [string, Record<string, unknown>][] = [
     ['personal', {}],
     ['service', SVC_N],
-    ['education', EDU_W],
+    ['education', EDU_B],
   ];
   let last: request.Response | undefined;
   for (const [index, [section, values]] of steps.entries()) {

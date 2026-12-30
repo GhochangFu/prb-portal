@@ -4,7 +4,7 @@
 // message text (L10): the portal makes the texts from the codes.
 import { describe, expect, it } from 'vitest';
 import {
-  EDU_W,
+  EDU_B,
   P1,
   P4,
   P6,
@@ -17,9 +17,11 @@ import {
   expectNothingWritten,
   saverOf,
   setClock,
+  setYears,
   statesOf,
   useDraftWorld,
   withDraft,
+  type Years,
 } from './draft-world.js';
 
 const world = useDraftWorld();
@@ -145,34 +147,34 @@ describe('the checks of the configuration on a save', () => {
     const c = await w.c();
     const p1 = await withDraft(w, c, P1);
     const draft = saverOf(c, p1.cookie, DBW);
-    const noGraduation = { class_x_year: 2011, hs_passed: true, hs_year: 2013 };
-    const noHs = { class_x_year: 2011, hs_passed: true, graduation_year: 2016 };
+    // R1-152: the years come from the profile. The limits of the drive apply to them.
+    const save = async (years: Years) => {
+      await setYears(w, p1.cookie, years);
+      return draft.save('education', EDU_B);
+    };
 
-    for (const values of [
-      EDU_W,
-      { ...EDU_W, class_x_year: 1970 },
-      { ...EDU_W, class_x_year: 2023 },
-      { ...EDU_W, hs_year: 2024 },
-      noGraduation,
-      { ...EDU_W, class_x_year: 2023, hs_year: 2013 },
-    ]) {
-      const res = await draft.save('education', values);
-      expect(res.status, `${JSON.stringify(values)} ${res.text}`).toBe(200);
+    for (const years of [
+      [2011, 2013, 2016],
+      [1970, 2013, 2016],
+      [2023, 2013, 2016],
+      [2011, 2024, 2016],
+      [2011, 2013, null],
+    ] satisfies Years[]) {
+      const res = await save(years);
+      expect(res.status, `${JSON.stringify(years)} ${res.text}`).toBe(200);
     }
-    await expectNothingWritten(w, async () => {
-      expectInvalid(await draft.save('education', { ...EDU_W, class_x_year: 1969 }), [
-        { fieldId: 'class_x_year', code: 'below_min', params: { min: 1970 } },
-      ]);
-      expectInvalid(await draft.save('education', { ...EDU_W, class_x_year: 2024 }), [
-        { fieldId: 'class_x_year', code: 'above_max', params: { max: 2023 } },
-      ]);
-      expectInvalid(await draft.save('education', { ...EDU_W, hs_year: 2025 }), [
-        { fieldId: 'hs_year', code: 'above_max', params: { max: 2024 } },
-      ]);
-      expectInvalid(await draft.save('education', noHs), [
-        { fieldId: 'hs_year', code: 'required' },
-      ]);
-    });
+    const refused: [Years, { fieldId: string; code: string; params?: Record<string, unknown> }][] =
+      [
+        [[1969, 2013, 2016], { fieldId: 'class_x_year', code: 'below_min', params: { min: 1970 } }],
+        [[2024, 2013, 2016], { fieldId: 'class_x_year', code: 'above_max', params: { max: 2023 } }],
+        [[2011, null, 2016], { fieldId: 'hs_year', code: 'required' }],
+      ];
+    for (const [years, issue] of refused) {
+      await setYears(w, p1.cookie, years);
+      await expectNothingWritten(w, async () => {
+        expectInvalid(await draft.save('education', EDU_B), [issue]);
+      });
+    }
   });
 
   it('TC-R1-14-23 a value that is not an option of the drive gives not_in_list', async () => {
@@ -288,11 +290,6 @@ describe('the checks of the configuration on a save', () => {
     const c = await w.c();
     const p4 = await withDraft(w, c, P4, 'wbp_si_2024');
     const draft = saverOf(c, p4.cookie, 'wbp_si_2024');
-    const edu = (x: number, h: number, g?: number): Record<string, unknown> => ({
-      class_x_year: x,
-      hs_year: h,
-      ...(g === undefined ? {} : { graduation_year: g }),
-    });
     const hsAfterX = {
       fieldId: 'hs_year',
       code: 'cross_field',
@@ -304,15 +301,27 @@ describe('the checks of the configuration on a save', () => {
       params: { ruleId: 'grad_after_hs' },
     };
 
-    const a = await draft.save('education', edu(2010, 2012, 2014));
+    // R1-152: the years come from the profile, so the body is empty.
+    await setYears(w, p4.cookie, [2010, 2012, 2014]);
+    const a = await draft.save('education', {});
     expect(a.status, a.text).toBe(200);
-    await expectNothingWritten(w, async () => {
-      expectInvalid(await draft.save('education', edu(2010, 2011, 2014)), [hsAfterX]);
-      expectInvalid(await draft.save('education', edu(2010, 2012, 2013)), [gradAfterHs]);
-      expectInvalid(await draft.save('education', edu(2010, 2011, 2012)), [hsAfterX, gradAfterHs]);
-      expectInvalid(await draft.save('education', edu(2010, 2012)), [
-        { fieldId: 'graduation_year', code: 'required' },
-      ]);
-    });
+    const refused: [
+      Years,
+      { fieldId: string; code: string; params?: Record<string, unknown> }[],
+    ][] = [
+      [[2010, 2011, 2014], [hsAfterX]],
+      [[2010, 2012, 2013], [gradAfterHs]],
+      [
+        [2010, 2011, 2012],
+        [hsAfterX, gradAfterHs],
+      ],
+      [[2010, 2012, null], [{ fieldId: 'graduation_year', code: 'required' }]],
+    ];
+    for (const [years, issues] of refused) {
+      await setYears(w, p4.cookie, years);
+      await expectNothingWritten(w, async () => {
+        expectInvalid(await draft.save('education', {}), issues);
+      });
+    }
   });
 });

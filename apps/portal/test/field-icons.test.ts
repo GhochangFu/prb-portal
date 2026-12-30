@@ -6,7 +6,7 @@ import { Icon, type IconName } from '@prb/ui';
 import { cleanup, render, screen } from '@testing-library/react';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { createElement, type ReactElement } from 'react';
+import { cloneElement, createElement, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -147,9 +147,19 @@ describe('the icons of the portal screens', () => {
       personal: PERSONAL,
       permanentState: state,
     } as never);
-    expect(iconsOf(personal)).toMatchObject({ fatherName: 'user', motherName: 'user' });
+    expect(iconsOf(personal)).toMatchObject({
+      // R1-152: fields until the first submitted application.
+      name: 'user',
+      'dateOfBirth-day': 'calendar',
+      fatherName: 'user',
+      motherName: 'user',
+    });
     cleanup();
-    expect(lockedIcons(personal)).toMatchObject({
+    const submitted = [{ name: 'Test Drive 2026', applicationNo: 'ER26000005' }];
+    const locked = cloneElement(personal, {
+      applications: { submitted, inProgress: [] },
+    } as never);
+    expect(lockedIcons(locked)).toMatchObject({
       "Candidate's name": 'user',
       'Date of birth': 'calendar',
       'State of permanent residence': 'pin',

@@ -106,17 +106,20 @@ export function OtpPanel(props: {
           {reason}
         </p>
       )}
-      <Button
-        variant="primary"
-        type="submit"
-        busy={control.verifying}
-        busyLabel={at(lang, 'account.action.verifying')}
-        disabled={!hydrated}
-        inactive={reason !== null}
-        {...(reason === null ? {} : { describedBy: reasonId })}
-      >
-        {at(lang, 'account.action.verify')}
-      </Button>
+      {/* R1-152: the row gives the button its space above and below. */}
+      <div className="rb-actions rb-otp-actions">
+        <Button
+          variant="primary"
+          type="submit"
+          busy={control.verifying}
+          busyLabel={at(lang, 'account.action.verifying')}
+          disabled={!hydrated}
+          inactive={reason !== null}
+          {...(reason === null ? {} : { describedBy: reasonId })}
+        >
+          {at(lang, 'account.action.verify')}
+        </Button>
+      </div>
     </form>
   );
 }

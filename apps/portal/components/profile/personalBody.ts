@@ -18,14 +18,20 @@ function optional(form: FormData, name: string): string | null {
 /**
  * The body of PUT /profile/personal from the form. husbandName is null unless the marital status
  * is 'married'; religionOther is null unless the religion is 'other'; an empty text is null. The
- * 2 state keys are sent only when the form has the state field (R1-93).
+ * 2 state keys are sent only when the form has the state field (R1-93). identity: the checked name
+ * and date of birth, only when the form asks them (R1-152).
  */
-export function personalBodyOf(form: FormData, version: number): PersonalBody {
+export function personalBodyOf(
+  form: FormData,
+  version: number,
+  identity: { name?: string; dateOfBirth?: string } = {},
+): PersonalBody {
   const maritalStatus = optional(form, 'maritalStatus');
   const religion = optional(form, 'religion');
   const category = textOf(form, 'category');
   return {
     version,
+    ...identity,
     fatherName: textOf(form, 'fatherName'),
     motherName: textOf(form, 'motherName'),
     gender: textOf(form, 'gender'),

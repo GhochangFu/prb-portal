@@ -44,6 +44,19 @@ afterAll(async () => {
   await world.stop();
 });
 
+// The columns of an entry that prb_app can change: the decision, and (R1-152, 0042) the new detection
+// of a pair that opens again.
+const ENTRY_UPDATABLE = [
+  'score',
+  'match_fields',
+  'status',
+  'detected_at',
+  'decided_at',
+  'decided_by',
+  'decision_reason',
+  'reopened',
+];
+
 // column, type, null allowed (in the order of the table)
 const COLUMNS: Record<string, [string, string, boolean][]> = {
   duplicate_entry: [
@@ -57,6 +70,8 @@ const COLUMNS: Record<string, [string, string, boolean][]> = {
     ['decided_at', 'timestamp with time zone', true],
     ['decided_by', 'uuid', true],
     ['decision_reason', 'text', true],
+    // R1-152 (0042): the check opened the pair again.
+    ['reopened', 'boolean', false],
   ],
   candidate_link: [
     ['id', 'uuid', false],
@@ -77,6 +92,8 @@ const COLUMNS: Record<string, [string, string, boolean][]> = {
     ['account_id', 'uuid', false],
     ['created_at', 'timestamp with time zone', false],
     ['processed_at', 'timestamp with time zone', true],
+    // R1-152 (0042): the work item is a change of the name or the date of birth.
+    ['identity_changed', 'boolean', false],
   ],
 };
 
@@ -292,7 +309,7 @@ describe('R1-08 the central duplicate check tables', () => {
     // R1-108: the file of the record request (0038) too.
     // R1-84: the file of the edit count (0039) too.
     // R1-131: the file of the official PDF (0040) too.
-    expect(first.lines).toContain('central: applied 23');
+    expect(first.lines).toContain('central: applied 24');
     expect(first.lines).toContain(`  ${MIGRATION}`);
     expect(first.lines).toContain(`  ${UNLINK_MIGRATION}`);
     expect(first.lines).toContain(`  ${PUBLISH_MIGRATION}`);
@@ -391,7 +408,7 @@ describe('R1-08 the central duplicate check tables', () => {
         );
         if (r.rows[0]?.ok === true) updatable.push(column);
       }
-      expect(updatable).toEqual(['status', 'decided_at', 'decided_by', 'decision_reason']);
+      expect(updatable).toEqual(ENTRY_UPDATABLE);
     });
 
     const app = open(world.appUrl);
@@ -669,7 +686,7 @@ describe('R1-50 the unlink columns of candidate_link', () => {
     // R1-108: the file of the record request (0038) too.
     // R1-84: the file of the edit count (0039) too.
     // R1-131: the file of the official PDF (0040) too.
-    expect(first.lines).toContain('central: applied 22');
+    expect(first.lines).toContain('central: applied 23');
     expect(first.lines).toContain(`  ${UNLINK_MIGRATION}`);
 
     await withAdmin(world, CENTRAL, async (client) => {
@@ -723,12 +740,7 @@ describe('R1-50 the unlink columns of candidate_link', () => {
         return columns;
       };
       expect(await updatable('candidate_link')).toEqual(UNLINK_COLUMNS);
-      expect(await updatable('duplicate_entry')).toEqual([
-        'status',
-        'decided_at',
-        'decided_by',
-        'decision_reason',
-      ]);
+      expect(await updatable('duplicate_entry')).toEqual(ENTRY_UPDATABLE);
       for (const right of ['DELETE', 'TRUNCATE']) {
         const r = await client.query<{ ok: boolean }>(
           "select has_table_privilege('public.candidate_link', $1) as ok",
@@ -925,7 +937,7 @@ describe('R1-26 the reason of the confirm on candidate_link', () => {
     // R1-108: the file of the record request (0038) too.
     // R1-84: the file of the edit count (0039) too.
     // R1-131: the file of the official PDF (0040) too.
-    expect(first.lines).toContain('central: applied 18');
+    expect(first.lines).toContain('central: applied 19');
     expect(first.lines).toContain(`  ${LINK_REASON_MIGRATION}`);
     expect(first.lines).toContain(`  ${WITHDRAW_MIGRATION}`);
 

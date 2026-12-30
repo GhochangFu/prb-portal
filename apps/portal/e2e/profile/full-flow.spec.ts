@@ -138,6 +138,8 @@ test.describe('the full flow of the profile', () => {
       .getByLabel('No')
       .check();
     await save(page, 'Language saved.');
+    // R1-152: the last section completes the profile, so the preview opens.
+    await expect(page).toHaveURL(/\/profile\/preview\?saved=languages$/);
 
     // Reload the profile.
     await page.goto('/profile');

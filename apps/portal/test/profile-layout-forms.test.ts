@@ -8,7 +8,7 @@
 import type { AddressView, ProfileView } from '@prb/profile';
 import { formatNumber, t, type Lang, type MessageKey } from '@prb/ui';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
-import { createElement, type ReactElement } from 'react';
+import { cloneElement, createElement, type ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SectionSave } from '../components/profile/useSectionSave';
 
@@ -315,7 +315,11 @@ function expectTexts(root: HTMLElement, lang: Lang, keys: readonly MessageKey[],
 }
 
 function expectNoOldLayout(root: HTMLElement, at: string): void {
-  expect(root.querySelectorAll('.rb-w-xs, .rb-w-sm, .rb-w-md'), at).toHaveLength(0);
+  // R1-152: the 3 boxes of a date have their own widths, as in each form.
+  const old = [...root.querySelectorAll('.rb-w-xs, .rb-w-sm, .rb-w-md')].filter(
+    (element) => !element.matches('[name^="dateOfBirth-"], :has([name^="dateOfBirth-"])'),
+  );
+  expect(old, at).toHaveLength(0);
   expect(root.querySelectorAll('.rb-panel, .rb-grid-2, .rb-review'), at).toHaveLength(0);
 }
 
@@ -447,6 +451,11 @@ describe('the edit forms of the profile in layout A', () => {
         fireEvent.change(control(personal, 'religion'), { target: { value: 'other' } });
         expect([...names(personal)].sort(), at).toStrictEqual(
           [
+            // R1-152: the name and the date of birth until the first submitted application.
+            'name',
+            'dateOfBirth-day',
+            'dateOfBirth-month',
+            'dateOfBirth-year',
             'fatherName',
             'motherName',
             'gender',
@@ -494,7 +503,14 @@ describe('the edit forms of the profile in layout A', () => {
         ]) {
           expect(spanOf(control(personal, id)), `${at} ${id}`).toBe(1);
         }
-        const groups = personal.querySelectorAll('[role="group"].rb-rofield');
+        // R1-152: the name and the date of birth are values after the first submitted application.
+        const submitted = [{ name: 'Test Drive 2026', applicationNo: 'ER26000005' }];
+        const locked = render(
+          cloneElement(personalOf(profile, lang), {
+            applications: { submitted, inProgress: [] },
+          } as never),
+        ).container;
+        const groups = locked.querySelectorAll('[role="group"].rb-rofield');
         // R1-93: the locked state of permanent residence is a 3rd read-only value (FULL only).
         expect(groups, at).toHaveLength(profile.permanentState === null ? 2 : 3);
         const [nameGroup, birthGroup, stateGroup] = [...groups];

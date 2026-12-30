@@ -109,6 +109,20 @@ export const EDU1 = [
     grade: null,
   },
 ];
+// R1-152: the education of an applicant: the levels that give the 3 year fields of a drive form.
+export const eduOf = (madhyamik: number | null, hs: number | null, graduation: number | null) =>
+  (
+    [
+      ['madhyamik', madhyamik],
+      ['higher_secondary', hs],
+      ['graduation', graduation],
+    ] as const
+  ).flatMap(([level, year]) =>
+    year === null
+      ? []
+      : [{ level, board: 'Test Board', year, rollNumber: null, marks: 60, grade: null }],
+  );
+export const EDU3 = eduOf(2011, 2013, 2016);
 export const LANG1 = [
   { language: 'bengali', ability: 'read_write_speak' },
   { language: 'nepali', ability: 'none' },

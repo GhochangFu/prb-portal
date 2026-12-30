@@ -7,7 +7,7 @@ import { J } from '@prb/files/test-support';
 import type { Locator, Page } from '@playwright/test';
 import pg from 'pg';
 import { readState } from '../state';
-import { ADDR1, ADDR2, EDU1, ORIGIN, type AccountInput, type Row } from '../world';
+import { ADDR1, ADDR2, EDU3, ORIGIN, type AccountInput, type Row } from '../world';
 import { SVC_H, type Apply } from './apply-world';
 import type { CandValues, Drives } from './drives-world';
 import { EDUCATION, W, draftD3 } from './layout-world';
@@ -153,7 +153,7 @@ export async function draftD4s(
     ['personal', version === 2 ? V2_PERSONAL : {}],
     ['department', { departmental: false }],
     ['post', { post_option: 'UB', paper_language: 'BN' }],
-    ['education', { class_x_year: 2011, hs_year: 2013, graduation_year: 2016 }],
+    ['education', {}],
   ];
   for (const [index, [section, values]] of sections.entries()) {
     const res = await apply.save(page, section, index + 1, values, SI);
@@ -352,8 +352,9 @@ export async function fullProfile(
   }));
   await putProfileSection(page, 'education', () => ({
     items: [
-      { ...EDU1[0], marks: 78.25, grade: null },
-      { ...EDU1[1], marks: null, grade: 'A+' },
+      { ...EDU3[0], marks: 78.25, grade: null },
+      { ...EDU3[1], marks: null, grade: 'A+' },
+      EDU3[2],
     ],
   }));
 }

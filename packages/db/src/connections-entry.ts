@@ -8,4 +8,5 @@ export {
   type DriveRegistryRow,
 } from './drive-connections.js';
 export { DriveNotFoundError, DriveNotReadyError, DriveUnavailableError } from './errors.js';
+export { listDrives } from './registry.js';
 export type { DriveDatabase } from './schema.js';

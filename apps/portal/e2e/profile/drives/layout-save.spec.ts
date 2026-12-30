@@ -6,7 +6,6 @@ import { V1280 } from '../../helpers';
 import { ORIGIN } from '../world';
 import { DBW, T1, expect, test } from './apply-world';
 import {
-  EDUCATION,
   SAVED,
   W,
   draftD1,
@@ -121,10 +120,7 @@ test.describe('the save of a step in layout A', () => {
     await draftD2(page, drives, apply);
     await page.goto(W);
     await expect(h2(page, 'Education')).toBeVisible();
-    await textbox(page, 'Class X: year of pass').fill(String(EDUCATION.class_x_year));
     await group(page, 'Higher Secondary passed').getByRole('radio', { name: 'Yes' }).check();
-    await textbox(page, 'Higher Secondary: year of pass').fill(String(EDUCATION.hs_year));
-    await main(page).locator('[id="graduation_year"]').fill(String(EDUCATION.graduation_year));
     await main(page).getByRole('button', { name: SAVE }).click();
     await expect(h2(page, 'Photo, signature and documents')).toBeFocused();
     // R1-60 (P21): the upload step has a step card; the saved text is in its head, and the live

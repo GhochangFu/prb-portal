@@ -144,6 +144,19 @@ export const EDU1 = [
     grade: null,
   },
 ];
+// R1-152: the application form takes the 3 exam years of a drive from the profile, so the candidate of
+// a drive test has the 3 levels.
+export const EDU3 = [
+  ...EDU1.map((item) => ({ ...item, year: item.level === 'madhyamik' ? 2011 : 2013 })),
+  {
+    level: 'graduation',
+    board: 'Example University',
+    year: 2016,
+    rollNumber: null,
+    marks: 60,
+    grade: null,
+  },
+];
 export const LANG1 = [
   { language: 'bengali', ability: 'read_write_speak' },
   { language: 'nepali', ability: 'none' },

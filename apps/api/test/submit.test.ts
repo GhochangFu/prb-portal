@@ -87,7 +87,7 @@ describe('the final submit', () => {
       // field; the profile of P1 has Madhyamik and Higher Secondary.
       post: null,
       post_preferences: null,
-      education_level: 'higher_secondary',
+      education_level: 'graduation',
       is_sports: false,
     });
     expect((row?.extra_fields as Row).service_years).toBe(3);
@@ -197,7 +197,7 @@ describe('the final submit', () => {
     expect(si).toMatchObject({
       post: 'UB',
       post_preferences: ['UB'],
-      education_level: 'higher_secondary',
+      education_level: 'graduation',
       is_sports: false,
     });
     expect(si?.extra_fields as Row).not.toHaveProperty('post_option');

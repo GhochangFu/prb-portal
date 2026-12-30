@@ -229,14 +229,16 @@ describe('R1-116 the staff lock in the database', () => {
     ];
     const lock = Object.keys(NOT_LOCKED);
     const change = ['mobile', 'email', 'password_hash', 'password_changed_at', 'updated_at'];
+    // R1-152 (0042): prb_app changes the name and the date of birth, and prb_admin is a member of it.
+    const identity = ['name', 'date_of_birth'];
     expect(Object.fromEntries(columns)).toEqual({
       'prb_app SELECT': [...account, ...lock],
       'prb_app INSERT': account,
-      'prb_app UPDATE': change,
+      'prb_app UPDATE': [...identity, ...change],
       'prb_app REFERENCES': null,
       'prb_admin SELECT': [...account, ...lock],
       'prb_admin INSERT': account,
-      'prb_admin UPDATE': [...change, ...lock],
+      'prb_admin UPDATE': [...identity, ...change, ...lock],
       'prb_admin REFERENCES': null,
       'prb_read SELECT': account.filter((name) => name !== 'password_hash'),
       'prb_read INSERT': null,
