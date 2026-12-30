@@ -11,19 +11,28 @@ import { formatDateTime, t, type Lang } from '@prb/ui';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { submitApplication } from '../../../lib/candidate-api.client';
+import {
+  askDraftPdf,
+  submitApplication,
+  type DraftPdfState,
+  type SubmitResult,
+} from '../../../lib/candidate-api.client';
 import { SUBMITTED_STEP, applyLogInHref, sectionHref } from '../../../lib/drive-paths';
 import { requestSettle, requestSettleWithNotice } from '../ApplyLive';
 import {
   DECLARATION_ID,
+  DRAFT_ID,
   PLACE_ID,
   checklistErrorOf,
   declarationErrorOf,
+  draftErrorOf,
   placeErrorOf,
   submitErrorsOf,
   submitNoticeOf,
   type SubmitNotice,
 } from './notice';
+
+type Part = 'checklist' | 'declaration' | 'place' | 'draft';
 
 export interface Submit {
   errors: readonly { field: string; message: string }[];
@@ -39,12 +48,14 @@ export interface Submit {
   busy: boolean;
   /** The checklist items that the server named as not ticked (checklist_not_ticked); else []. */
   checklistItems: readonly string[];
-  errorOf: (field: 'checklist' | 'declaration' | 'place') => string | undefined;
+  errorOf: (field: Part) => string | undefined;
   submit: (form: HTMLFormElement) => void;
+  /** R1-153: asks for the draft PDF of the place. undefined: refused, and the page shows why. */
+  askDraft: (place: string) => Promise<DraftPdfState | undefined>;
 }
 
 /** The ids of the controls of each part of the preview form. */
-function belongsTo(field: string, part: 'checklist' | 'declaration' | 'place'): boolean {
+function belongsTo(field: string, part: Part): boolean {
   switch (part) {
     case 'checklist':
       return field.startsWith('preview-check-');
@@ -52,11 +63,20 @@ function belongsTo(field: string, part: 'checklist' | 'declaration' | 'place'): 
       return field === DECLARATION_ID;
     case 'place':
       return field === PLACE_ID;
+    case 'draft':
+      return field === DRAFT_ID;
   }
 }
 
-export function useSubmit(options: { lang: Lang; view: DraftView }): Submit {
-  const { lang, view } = options;
+export function useSubmit(options: {
+  lang: Lang;
+  view: DraftView;
+  /** R1-153: the draft PDF is not necessary, or it is open and ticked. */
+  draftChecked: () => boolean | Promise<boolean>;
+  /** The server refused the draft PDF of the page. */
+  onDraftOld: () => void;
+}): Submit {
+  const { lang, view, draftChecked, onDraftOld } = options;
   const router = useRouter();
   const [errors, setErrors] = useState<readonly { field: string; message: string }[]>([]);
   const [notice, setNotice] = useState<SubmitNotice | undefined>(undefined);
@@ -66,46 +86,20 @@ export function useSubmit(options: { lang: Lang; view: DraftView }): Submit {
   // true from the start of a run to its end: a second press in this time sends no second request.
   const running = useRef(false);
 
-  /** true when the page goes to another page: the form then stays busy. */
-  const run = async (form: HTMLFormElement): Promise<boolean> => {
-    // The old errors and the old notice go first, in their own render: the error summary or the
-    // notice then mounts again and takes the focus.
+  // The old errors and the old notice go first, in their own render: the error summary or the
+  // notice then mounts again and takes the focus.
+  const clear = (): void => {
     flushSync(() => {
       setErrors([]);
       setNotice(undefined);
       setCarried(undefined);
       setChecklistItems([]);
     });
-    const data = new FormData(form);
-    const ticked = data.getAll('checklist').filter((item) => typeof item === 'string');
-    const found: { field: string; message: string }[] = [];
-    const missing = view.checklist.find((item) => !ticked.includes(item.id));
-    if (missing !== undefined) found.push(checklistErrorOf(lang, missing.id));
-    if (data.get('declaration') === null) found.push(declarationErrorOf(lang));
-    const place = parsePlace(data.get('place') ?? '');
-    if (!place.ok) found.push(placeErrorOf(lang, place.code));
-    if (found.length > 0 || !place.ok) {
-      setErrors(found);
-      return false;
-    }
-    setBusy(true);
-    const result = await submitApplication(view.driveCode, {
-      version: view.version,
-      checklist: view.checklist.map((item) => item.id),
-      declaration: true,
-      place: place.place,
-      language: lang,
-      // The values that the boxes show (owner decision OQ6): the server refuses with
-      // profile_changed when the profile changed them since the page was read.
-      checklistDigest: checklistDigestOf(view),
-    });
+  };
+
+  /** A refusal of the server. true when the page goes to another page. */
+  const refused = (result: Exclude<SubmitResult, { status: 'submitted' }>): boolean => {
     switch (result.status) {
-      case 'submitted':
-        // The confirmation puts the focus on its heading (useSettleOnMount).
-        requestSettle();
-        router.replace(sectionHref(view.driveCode, SUBMITTED_STEP, lang));
-        router.refresh();
-        return true;
       case 'unauthorized':
         window.location.assign(applyLogInHref(view.driveCode, lang));
         return true;
@@ -133,6 +127,7 @@ export function useSubmit(options: { lang: Lang; view: DraftView }): Submit {
           router.refresh();
           break;
         }
+        if (result.code === 'draft_pdf_not_confirmed') onDraftOld();
         setErrors(submitErrorsOf(lang, view, result));
         setNotice(submitNoticeOf(lang, view, result));
         break;
@@ -149,6 +144,68 @@ export function useSubmit(options: { lang: Lang; view: DraftView }): Submit {
     return false;
   };
 
+  /** true when the page goes to another page: the form then stays busy. */
+  const run = async (form: HTMLFormElement): Promise<boolean> => {
+    clear();
+    const data = new FormData(form);
+    const ticked = data.getAll('checklist').filter((item) => typeof item === 'string');
+    const found: { field: string; message: string }[] = [];
+    const missing = view.checklist.find((item) => !ticked.includes(item.id));
+    if (missing !== undefined) found.push(checklistErrorOf(lang, missing.id));
+    if (data.get('declaration') === null) found.push(declarationErrorOf(lang));
+    const place = parsePlace(data.get('place') ?? '');
+    if (!place.ok) found.push(placeErrorOf(lang, place.code));
+    const draft = draftChecked();
+    if (!(draft === true || (await draft))) found.push(draftErrorOf(lang));
+    if (found.length > 0 || !place.ok) {
+      setErrors(found);
+      return false;
+    }
+    setBusy(true);
+    const result = await submitApplication(view.driveCode, {
+      version: view.version,
+      checklist: view.checklist.map((item) => item.id),
+      declaration: true,
+      place: place.place,
+      language: lang,
+      // The values that the boxes show (owner decision OQ6): the server refuses with
+      // profile_changed when the profile changed them since the page was read.
+      checklistDigest: checklistDigestOf(view),
+    });
+    if (result.status === 'submitted') {
+      // The confirmation puts the focus on its heading (useSettleOnMount).
+      requestSettle();
+      router.replace(sectionHref(view.driveCode, SUBMITTED_STEP, lang));
+      router.refresh();
+      return true;
+    }
+    return refused(result);
+  };
+
+  const askDraft = async (typed: string): Promise<DraftPdfState | undefined> => {
+    if (running.current) return undefined;
+    clear();
+    const place = parsePlace(typed);
+    if (!place.ok) {
+      setErrors([placeErrorOf(lang, place.code)]);
+      return undefined;
+    }
+    running.current = true;
+    setBusy(true);
+    const result = await askDraftPdf(view.driveCode, {
+      version: view.version,
+      place: place.place,
+      language: lang,
+    });
+    if (result.status === 'ok') {
+      setBusy(false);
+      running.current = false;
+      return result.draft;
+    }
+    if (!refused(result)) running.current = false;
+    return undefined;
+  };
+
   return {
     errors,
     notice,
@@ -157,6 +214,7 @@ export function useSubmit(options: { lang: Lang; view: DraftView }): Submit {
     busy,
     checklistItems,
     errorOf: (part) => errors.find((error) => belongsTo(error.field, part))?.message,
+    askDraft,
     submit: (form) => {
       if (busy || running.current) return;
       running.current = true;

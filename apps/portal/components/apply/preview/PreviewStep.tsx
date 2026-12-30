@@ -13,8 +13,10 @@ import { useSettleOnMount } from '../ApplyLive';
 import { checklistNodeOf } from './checklistText';
 import { declarationTextOf } from './declarationText';
 import { DECLARATION_ID, PLACE_ID, checkboxIdOf } from './notice';
+import { DraftPdfBox } from './DraftPdfBox';
 import { LockNote } from './LockNote';
 import { PreviewGroups } from './PreviewGroups';
+import { useDraftPdf } from './useDraftPdf';
 import { useSubmit } from './useSubmit';
 
 const CHECKLIST_ID = 'preview-checklist';
@@ -50,7 +52,14 @@ export function PreviewStep({
   step: number;
   total: number;
 }): ReactElement {
-  const submit = useSubmit({ lang, view });
+  const draft = useDraftPdf(view);
+  const [place, setPlace] = useState('');
+  const submit = useSubmit({
+    lang,
+    view,
+    draftChecked: () => view.draftPdf === undefined || draft.checked(),
+    onDraftOld: draft.drop,
+  });
   const title = t(lang, 'apply.step.preview');
   // An error or a refusal notice: the title starts with "Error:" (ux §10 2.4.2).
   useDocumentTitle(
@@ -100,6 +109,12 @@ export function PreviewStep({
       method="post"
       noValidate
       onSubmit={onSubmit}
+      onInput={(event) => {
+        const target = event.target as HTMLInputElement;
+        if (target.id !== PLACE_ID) return;
+        setPlace(target.value);
+        draft.placeIs(target.value);
+      }}
       aria-busy={submit.busy ? 'true' : undefined}
     >
       <StepCard
@@ -215,6 +230,20 @@ export function PreviewStep({
                 autoComplete="off"
                 error={submit.errorOf('place')}
               />
+              {view.draftPdf === undefined ? null : (
+                <DraftPdfBox
+                  lang={lang}
+                  view={view}
+                  pdf={draft}
+                  error={draft.ticked ? undefined : submit.errorOf('draft')}
+                  busy={submit.busy}
+                  onAsk={() => {
+                    void submit.askDraft(place).then((made) => {
+                      if (made !== undefined) draft.start(made, place);
+                    });
+                  }}
+                />
+              )}
               <LockNote lang={lang} view={view} />
             </div>
           </div>

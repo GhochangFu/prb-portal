@@ -113,6 +113,8 @@ export function submitNoticeOf(
           return plain(t(lang, 'apply.changed'));
         case 'profile_changed':
           return plain(t(lang, 'submit.error.profileChanged'));
+        case 'draft_pdf_not_confirmed':
+          return plain(t(lang, 'preview.draft.changed'));
         case 'not_eligible':
           // The view has the version that the server checked: its rules that fail.
           return plain(
@@ -155,6 +157,8 @@ export function checkboxIdOf(itemId: string): string {
 /** The id of the declaration box and of the place field. */
 export const DECLARATION_ID = 'preview-declaration';
 export const PLACE_ID = 'preview-place';
+/** The id of the box of the draft PDF (R1-153). */
+export const DRAFT_ID = 'preview-draft';
 
 const PLACE_KEYS: Readonly<
   Record<'place_required' | 'place_too_long' | 'place_invalid', MessageKey>
@@ -186,6 +190,11 @@ export function checklistErrorOf(
 /** The error of the declaration box. */
 export function declarationErrorOf(lang: Lang): { field: string; message: string } {
   return { field: DECLARATION_ID, message: t(lang, 'preview.error.declaration') };
+}
+
+/** The error of a draft PDF that is not opened and ticked (R1-153). */
+export function draftErrorOf(lang: Lang): { field: string; message: string } {
+  return { field: DRAFT_ID, message: t(lang, 'preview.error.draft') };
 }
 
 /** The field errors of a result: checklist_not_ticked, declaration_not_ticked, place_*. Else []. */

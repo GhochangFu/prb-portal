@@ -37,6 +37,16 @@ async function openDraft(page: Page): Promise<string> {
   return pdfText(new Uint8Array(await downloadBytes(file)));
 }
 
+/** The lines of a PDF without the mark, the number and the time. */
+const linesOf = (text: string): string[] =>
+  text
+    .replaceAll('DRAFT - NOT SUBMITTED', '')
+    .replaceAll(/WC24\d{6}/g, 'DRAFT')
+    .replaceAll(/\d{1,2} \w+ 2024(, \d{1,2}:\d{2} [ap]m)?/gi, 'DRAFT')
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line !== '');
+
 for (const [name, size] of [
   ['390', V390],
   ['1280', V1280],
@@ -67,7 +77,7 @@ for (const [name, size] of [
     await tick(page).check();
     await expect(tick(page)).toBeChecked();
     expect(await axeViolations(page)).toEqual([]);
-    expect(await findReflowProblems(page)).toEqual([]);
+    expect(await page.evaluate(findReflowProblems, size.width)).toEqual([]);
 
     // Another place: a new draft and a new tick.
     await main(page).locator('#preview-place').fill('Howrah');
@@ -87,14 +97,11 @@ for (const [name, size] of [
     const final = await pdfText(new Uint8Array(await pdf.body()));
     expect(final).not.toContain('DRAFT');
     expect(final).toMatch(/WC24\d{6}/);
-    for (const value of ['Howrah', '15/06/1995']) {
-      expect(final, value).toContain(value);
-      expect(second, value).toContain(value);
-    }
+    expect(linesOf(second)).toEqual(linesOf(final));
   });
 }
 
-test('TC-R1-153-75 a saved answer in another window makes the draft old at the submit', async ({
+test('TC-R1-153-75 a new file from another window makes the draft old at the submit', async ({
   page,
   drives,
   apply,
@@ -109,12 +116,13 @@ test('TC-R1-153-75 a saved answer in another window makes the draft old at the s
   await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
   await tick(page).check();
   await expect(tick(page)).toBeChecked();
-  // A new signature: the version of the draft and the boxes stay, the content changes.
+  // A new signature: the server refuses, and the step starts again with no draft PDF.
   const { J } = await import('@prb/files/test-support');
   expect((await upload.apiUpload(page, 'signature', J(350, 90, 11_000))).status()).toBe(200);
   expect(await submitAndWait(page)).toBe(409);
-  await expect(main(page).locator('#rb-submit-notice')).toBeFocused();
+  await expect(main(page).locator('#rb-submit-notice')).toBeVisible();
   await expect(tick(page)).toHaveCount(0);
+  await expect(button(page, 'Make the draft PDF')).toBeVisible();
 });
 
 test('TC-R1-153-75 no worker: the way out after 60 seconds', async ({

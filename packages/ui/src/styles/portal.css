@@ -4218,6 +4218,26 @@ html[lang='bn'] .rb-portal .rb-drive-card :is(.rb-rule-ok, .rb-rule-no, .rb-rule
 .rb-portal .rb-preview-confirm > .rb-choices {
   margin: 0 0 0.75rem;
 }
+.rb-portal .rb-draftpdf {
+  margin-top: 1rem;
+  padding-top: 0.75rem;
+  border-top: var(--border-card) solid var(--line-soft);
+}
+.rb-portal .rb-draftpdf > :is(h3, p) {
+  margin: 0 0 0.5rem;
+}
+.rb-portal .rb-draftpdf-status:empty {
+  display: none;
+}
+.rb-portal .rb-draftpdf-actions {
+  margin-top: 0.75rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.rb-portal .rb-draftpdf > .rb-choices {
+  margin-top: 0.75rem;
+}
 .rb-portal .rb-preview-lock {
   margin-top: 0.75rem;
 }

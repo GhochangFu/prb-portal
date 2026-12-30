@@ -176,6 +176,7 @@ const KEYS: Record<string, string[]> = {
   application_edit: ['id'],
   application_file: ['id'],
   application_document: ['id'],
+  application_draft_pdf: ['id'], // R1-153
   application_hold: ['id'],
   application_message: ['id'],
   document_todo: ['application_id', 'kind'],

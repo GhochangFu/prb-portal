@@ -1,12 +1,13 @@
 // R1-153 part 3: the draft PDF with a real Chromium. The spec needs no service: it prints the HTML
 // of @prb/documents and reads the PDF on the Node side.
-import { chromium, expect, test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import {
   applicationHtmlOf,
   createChromiumRenderer,
   documentModelOf,
   findTemplate,
   legacyLinesDocumentModelOf,
+  type LegacyLinesModelOptions,
   type PdfRenderer,
 } from '@prb/documents';
 import { E1, FT_EFR, PDF_EFR, efrView, viewA1 } from '@prb/documents/test-support';
@@ -34,7 +35,7 @@ function templateOf(code: string, lines = false) {
 function legacyHtml(draft: boolean): string {
   const model = legacyLinesDocumentModelOf(efrView(E1), {
     formTitle: FT_EFR,
-    pdf: PDF_EFR,
+    pdf: PDF_EFR as unknown as LegacyLinesModelOptions['pdf'],
     checksumKey: draft ? '' : 'test-key-of-the-draft-spec-000000000000',
     draft,
   });
@@ -77,24 +78,16 @@ for (const [name, html, count] of [
   });
 }
 
-test('TC-R1-153-64 the mark is large and does not hide the text below it', async () => {
-  const browser = await chromium.launch({
-    executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH || undefined,
+test('TC-R1-153-64 the mark is large and does not hide the text below it', async ({ page }) => {
+  await page.setContent(legacyHtml(true));
+  const mark = page.locator('.draft-mark');
+  const box = await mark.boundingBox();
+  expect(box?.width ?? 0).toBeGreaterThan(300);
+  const style = await mark.evaluate((element) => {
+    const { position, backgroundColor } = getComputedStyle(element);
+    return { position, backgroundColor };
   });
-  try {
-    const page = await browser.newPage();
-    await page.setContent(legacyHtml(true));
-    const mark = page.locator('.draft-mark');
-    const box = await mark.boundingBox();
-    expect(box?.width ?? 0).toBeGreaterThan(300);
-    const style = await mark.evaluate((element) => {
-      const { position, backgroundColor } = getComputedStyle(element);
-      return { position, backgroundColor };
-    });
-    expect(style).toEqual({ position: 'fixed', backgroundColor: 'rgba(0, 0, 0, 0)' });
-  } finally {
-    await browser.close();
-  }
+  expect(style).toEqual({ position: 'fixed', backgroundColor: 'rgba(0, 0, 0, 0)' });
 });
 
 test('TC-R1-153-76 the time of 40 draft PDFs, 2 at a time', async () => {
