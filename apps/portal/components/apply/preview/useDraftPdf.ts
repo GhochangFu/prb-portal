@@ -3,8 +3,8 @@
 // place that is typed; the worker makes it, and the page reads the state each 2 seconds, then each 5
 // seconds. "Open" loads the PDF from the file store into the page; "Download" goes to the link of
 // the store, so it also works when the browser cannot show a PDF or cannot load the file. The tick
-// goes to the server. A change of the place, or a refusal of the server, makes the draft old. A new
-// version of the answers mounts the step again (its key), and the draft starts again too.
+// goes to the server. A change of the place, a refusal of the server, or a draft that the server
+// replaced or removed makes the draft old: the box then offers a new one. A new version of the answers mounts the step again (its key), and the draft starts again too.
 import { parsePlace, type DraftView } from '@prb/application/form';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -63,7 +63,10 @@ export function useDraftPdf(view: DraftView): DraftPdf {
   const [busy, setBusy] = useState(false);
   const [file, setFile] = useState<LoadedFile | undefined>(undefined);
   const [ticked, setTicked] = useState(false);
+  /** The place of the draft. */
   const place = useRef('');
+  /** The place that is typed now, also before a draft and during its request. */
+  const now = useRef('');
   // The answer of the server to the tick.
   const sent = useRef<boolean | Promise<boolean>>(false);
   // The draft of the page: an answer of an older one changes nothing.
@@ -75,6 +78,18 @@ export function useDraftPdf(view: DraftView): DraftPdf {
     },
     [],
   );
+
+  const reset = useCallback((next: DraftPdfState | undefined, isOld: boolean) => {
+    current.current = next?.id;
+    sent.current = false;
+    setDraft(next);
+    setOld(isOld);
+    setSlow(false);
+    setNoLoad(false);
+    setBusy(false);
+    setFile(undefined);
+    setTicked(false);
+  }, []);
 
   const id = draft?.id;
   const waits = draft?.state === 'requested' && !ticked;
@@ -91,6 +106,10 @@ export function useDraftPdf(view: DraftView): DraftPdf {
       timer = setTimeout(() => {
         void readDraftPdf(driveCode, id).then((state) => {
           if (!live) return;
+          if (state === 'gone') {
+            reset(undefined, true);
+            return;
+          }
           if (state !== undefined) setDraft(state);
           next();
         });
@@ -101,19 +120,7 @@ export function useDraftPdf(view: DraftView): DraftPdf {
       live = false;
       clearTimeout(timer);
     };
-  }, [driveCode, id, waits]);
-
-  const reset = useCallback((next: DraftPdfState | undefined, isOld: boolean) => {
-    current.current = next?.id;
-    sent.current = false;
-    setDraft(next);
-    setOld(isOld);
-    setSlow(false);
-    setNoLoad(false);
-    setBusy(false);
-    setFile(undefined);
-    setTicked(false);
-  }, []);
+  }, [driveCode, id, waits, reset]);
 
   /** Runs 1 call for the draft of the page. */
   const run = (work: (id: string) => Promise<void>): void => {
@@ -122,6 +129,13 @@ export function useDraftPdf(view: DraftView): DraftPdf {
     void work(id).finally(() => {
       if (current.current === id) setBusy(false);
     });
+  };
+  /** The server gave no link: the draft can be replaced or removed. */
+  const noLink = async (of: string): Promise<void> => {
+    const state = await readDraftPdf(driveCode, of);
+    if (current.current !== of) return;
+    if (state === 'gone') reset(undefined, true);
+    else setNoLoad(true);
   };
   const opened = (of: string): void => {
     setDraft((before) => (before?.id === of ? { ...before, opened: true } : before));
@@ -138,9 +152,12 @@ export function useDraftPdf(view: DraftView): DraftPdf {
     checked: () => sent.current,
     start: (next, typed) => {
       place.current = normal(typed);
-      reset(next, false);
+      // The place changed during the request.
+      if (now.current === place.current) reset(next, false);
+      else reset(undefined, true);
     },
     placeIs: (typed) => {
+      now.current = normal(typed);
       if (draft !== undefined && normal(typed) !== place.current) reset(undefined, true);
     },
     drop: () => {
@@ -150,9 +167,13 @@ export function useDraftPdf(view: DraftView): DraftPdf {
       run(async (of) => {
         setNoLoad(false);
         const url = await openDraftPdf(driveCode, of);
-        const loaded = url === undefined ? undefined : await fetchLink(url, MAX_BYTES);
+        if (url === undefined) {
+          await noLink(of);
+          return;
+        }
+        const loaded = await fetchLink(url, MAX_BYTES);
         if (current.current !== of) return;
-        if (loaded?.status !== 'ready') {
+        if (loaded.status !== 'ready') {
           setNoLoad(true);
           return;
         }
@@ -164,11 +185,11 @@ export function useDraftPdf(view: DraftView): DraftPdf {
       run(async (of) => {
         setNoLoad(false);
         const url = await openDraftPdf(driveCode, of);
-        if (current.current !== of) return;
         if (url === undefined) {
-          setNoLoad(true);
+          await noLink(of);
           return;
         }
+        if (current.current !== of) return;
         // The answer of the store says "attachment": the page stays.
         window.location.assign(url);
         opened(of);
@@ -202,10 +223,10 @@ export function useDraftPdf(view: DraftView): DraftPdf {
         }
         sent.current = false;
         setTicked(false);
-        const now = await readDraftPdf(driveCode, of);
+        const after = await readDraftPdf(driveCode, of);
         if (current.current !== of) return;
-        if (now === undefined) reset(undefined, true);
-        else setDraft(now);
+        if (after === undefined || after === 'gone') reset(undefined, true);
+        else setDraft(after);
       });
     },
   };

@@ -670,16 +670,20 @@ export async function askDraftPdf(
   }
 }
 
-/** GET …/draft-pdf/<id>: the state, or undefined (no answer, or a newer draft PDF). */
+/** GET …/draft-pdf/<id>: the state; `gone`: replaced or removed; undefined: no answer. */
 export async function readDraftPdf(
   driveCode: string,
   id: string,
-): Promise<DraftPdfState | undefined> {
+): Promise<DraftPdfState | 'gone' | undefined> {
   try {
     const res = await fetch(`${draftPath(driveCode)}/draft-pdf/${encodeURIComponent(id)}`, {
       credentials: 'same-origin',
       cache: 'no-store',
     });
+    if (res.status === 404) {
+      const code = refusalOf(await errorOf(res), ['draft_pdf_not_found'] as const);
+      return code === undefined ? undefined : 'gone';
+    }
     return res.status === 200 ? draftPdfStateOf(await errorOf(res)) : undefined;
   } catch {
     return undefined;

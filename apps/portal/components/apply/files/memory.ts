@@ -17,6 +17,7 @@ export function fileKeyOf(driveCode: string, slot: string, checkedAt: string | n
 
 export interface FileMemory {
   get: (key: string, load: () => Promise<LoadedFile>) => Promise<LoadedFile>;
+  /** The file of a new upload: it replaces the older versions of its slot. */
   put: (key: string, file: Promise<LoadedFile>) => void;
 }
 
@@ -50,6 +51,10 @@ export function createFileMemory(maxLoads = 2): FileMemory {
       return file;
     },
     put(key, file) {
+      const slot = key.slice(0, key.lastIndexOf(' ') + 1);
+      for (const old of [...files.keys()]) {
+        if (slot !== '' && old.startsWith(slot)) files.delete(old);
+      }
       files.set(key, file);
     },
   };

@@ -46,6 +46,9 @@ export const LEGACY_PAGES_WORST = Object.freeze({
 /** A letter of the texts of the default declarations: a little wider than the mean letter. */
 const DECLARATION_LETTER = 'd';
 
+/** The field of the post (STANDARD_FIELDS.post): the PDF prints its option in place of the name. */
+const LEGACY_POST_FIELD = 'post_option';
+
 /** The widest text of the list. */
 function widest(texts: readonly string[]): string {
   return texts.reduce((best, text) => (textWidthOf(text) > textWidthOf(best) ? text : best), '');
@@ -112,7 +115,7 @@ export function legacyPagesWorstText(
       authority: authority === undefined ? '-' : valueOf(authority),
     };
   });
-  const post = widest([facts.names.en, ...optionsOf(fields.get('post'))]);
+  const post = widest([facts.names.en, ...optionsOf(fields.get(LEGACY_POST_FIELD))]);
   return {
     form_title:
       facts.formTitle?.en ?? `APPLICATION FORM FOR THE POST OF ${facts.names.en.toUpperCase()}`,

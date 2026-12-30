@@ -138,7 +138,14 @@ export async function runDraftPdf(
     const made = await change(drive, 'application.draft_pdf_made', run.jobId, row.publicId, (trx) =>
       markDraftPdfMade(trx, row.publicId, now()),
     );
-    if (!made) return { status: 'exists' };
+    if (!made) {
+      // The sweep removed the row during the render: no later sweep reads it, so the job deletes the
+      // PDF that it stored.
+      if ((await findDraftPdf(db, row.publicId))?.removedAt != null) {
+        await deps.store.removeDraftDocument(draftPdfKeyOf(target.driveCode, row.publicId));
+      }
+      return { status: 'exists' };
+    }
     const waitMs = now().getTime() - row.requestedAt.getTime();
     deps.logger.info({ ...fields, event: 'draft_pdf_made', waitMs }, 'draft pdf made');
     return { status: 'made' };

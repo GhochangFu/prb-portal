@@ -88,10 +88,13 @@ function notFound(): CodedHttpException {
   return new CodedHttpException(404, 'draft_pdf_not_found');
 }
 
-/** The latest row serves the same content again: it is confirmed, or its PDF is there or is made. */
+/**
+ * The latest row serves the same content again: it is confirmed, or its PDF is there or is made. A
+ * row whose files are removed (24 hours) serves no request: the candidate cannot open it.
+ */
 function serves(row: DraftPdfRow, digest: string): boolean {
-  if (row.sourceDigest !== digest) return false;
-  return row.confirmedAt !== null || (row.state !== 'failed' && row.removedAt === null);
+  if (row.sourceDigest !== digest || row.removedAt !== null) return false;
+  return row.confirmedAt !== null || row.state !== 'failed';
 }
 
 @Injectable()
@@ -181,11 +184,13 @@ export class ApplicationDraftPdfService {
     });
   }
 
-  /** GET draft-pdf/:id: the state of the latest draft PDF of the account. */
+  /** GET draft-pdf/:id: the state of the latest draft PDF of the account; 404 when it is removed. */
   read(req: Request, driveCode: string, id: string): Promise<DraftPdfAnswer> {
     return this.drafts.guarded(req, driveCode, async () => {
       const db = await this.dbOf(req, driveCode);
-      return this.answerOf(await this.rowOf(req, db, id));
+      const row = await this.rowOf(req, db, id);
+      if (row.removedAt !== null) throw notFound();
+      return this.answerOf(row);
     });
   }
 
@@ -195,9 +200,8 @@ export class ApplicationDraftPdfService {
       const db = await this.dbOf(req, driveCode);
       const row = await this.rowOf(req, db, id);
       await this.requireDraft(req, db);
-      if (row.state !== 'made' || row.removedAt !== null) {
-        throw new CodedHttpException(409, 'draft_pdf_not_ready');
-      }
+      if (row.removedAt !== null) throw notFound();
+      if (row.state !== 'made') throw new CodedHttpException(409, 'draft_pdf_not_ready');
       let link: { url: string; expiresAt: Date };
       try {
         link = await this.files.get().store.presignGet(draftPdfKeyOf(driveCode, row.publicId), {
