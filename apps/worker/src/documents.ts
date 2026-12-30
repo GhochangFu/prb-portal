@@ -1,5 +1,6 @@
 // The document workers (R1-17 lead decisions L1, L6): 1 worker on `documents` (the jobs
-// application-pdf, confirmation and, R1-22, edit-notice, 2 jobs at a time) and 1 on `documents-sweep`. The renderer is
+// application-pdf, confirmation and, R1-22, edit-notice, 2 jobs at a time), 1 on
+// `draft-documents` (the draft PDF of R1-153, 2 jobs at a time) and 1 on `documents-sweep`. The renderer is
 // the Chromium renderer of the settings (the browser starts at the first job). The confirmation
 // job adds its messages with the notifier of @prb/notify on the queue `notification`. Without the
 // file settings it starts nothing and writes 1 warn line.
@@ -7,8 +8,10 @@ import { errorFields } from '@prb/audit';
 import { createChromiumRenderer } from '@prb/documents';
 import {
   documentJobOptions,
+  draftPdfJobOptions,
   PERMANENT_DOCUMENT_ERRORS,
   type DocumentJobData,
+  type DraftPdfJobData,
 } from '@prb/documents/jobs';
 import type { FileStore } from '@prb/files';
 import {
@@ -23,7 +26,13 @@ import type { Redis } from 'ioredis';
 import type { Logger } from 'pino';
 import type { WorkerConfig } from './config.js';
 import { createDocumentsProcessor } from './processors/documents.processor.js';
-import { DOCUMENT_JOBS, DOCUMENTS_SWEEP_INTERVAL_MS, QUEUES } from './queues.js';
+import {
+  DOCUMENT_JOBS,
+  DOCUMENTS_SWEEP_INTERVAL_MS,
+  DRAFT_PDF_JOBS,
+  DRAFT_PDF_SWEEP_INTERVAL_MS,
+  QUEUES,
+} from './queues.js';
 import type { WorkerOptions } from './worker.js';
 
 /** The failed reasons (the codes) of a job that a retry cannot fix. */
@@ -120,6 +129,19 @@ export function startDocuments(
       }
       return false;
     };
+  const draftQueue = new Queue(QUEUES.draftDocuments, { connection, ...common });
+  // A job of a request that is still `requested`: BullMQ does not add an ID that it keeps, so a
+  // finished job is replaced.
+  const addDraftPdf = async (data: DraftPdfJobData): Promise<boolean> => {
+    const jobOptions = draftPdfJobOptions(data);
+    const job = await draftQueue.getJob(jobOptions.jobId);
+    if (job !== undefined) {
+      if (!(await job.isFailed()) && !(await job.isCompleted())) return false;
+      await job.remove();
+    }
+    await draftQueue.add(DRAFT_PDF_JOBS.make, data, jobOptions);
+    return true;
+  };
   const deps = {
     config,
     logger,
@@ -130,6 +152,7 @@ export function startDocuments(
       pdf: adder(DOCUMENT_JOBS.applicationPdf),
       confirmation: adder(DOCUMENT_JOBS.confirmation),
       editNotice: adder(DOCUMENT_JOBS.editNotice),
+      draftPdf: addDraftPdf,
     },
   };
   const documents = new Worker(
@@ -143,18 +166,22 @@ export function startDocuments(
   );
   const sweep = new Worker(
     QUEUES.documentsSweep,
-    createDocumentsProcessor(deps, [DOCUMENT_JOBS.sweep]),
+    createDocumentsProcessor(deps, [DOCUMENT_JOBS.sweep, DRAFT_PDF_JOBS.sweep]),
     { connection, concurrency: 1, ...common },
   );
-  // The wait for the print copy is no failure: the job writes application_pdf_waiting (info).
-  context.logFailures(
-    documents,
-    (error) => errorFields(error).errorCode === 'print_copy_not_ready',
+  const drafts = new Worker(
+    QUEUES.draftDocuments,
+    createDocumentsProcessor(deps, [DRAFT_PDF_JOBS.make]),
+    { connection, concurrency: 2, ...common },
   );
+  // The wait for the print copy is no failure: the job writes application_pdf_waiting (info).
+  const waits = (error: Error) => errorFields(error).errorCode === 'print_copy_not_ready';
+  context.logFailures(documents, waits);
+  context.logFailures(drafts, waits);
   context.logFailures(sweep);
   return {
-    workers: [documents, sweep],
-    queues: [documentsQueue, sweepQueue],
+    workers: [documents, drafts, sweep],
+    queues: [documentsQueue, draftQueue, sweepQueue],
     close: async () => {
       try {
         await notificationQueue?.close();
@@ -168,6 +195,11 @@ export function startDocuments(
         DOCUMENT_JOBS.sweep,
         { every: DOCUMENTS_SWEEP_INTERVAL_MS },
         { name: DOCUMENT_JOBS.sweep, opts: context.sweepTemplate },
+      );
+      await sweepQueue.upsertJobScheduler(
+        DRAFT_PDF_JOBS.sweep,
+        { every: DRAFT_PDF_SWEEP_INTERVAL_MS },
+        { name: DRAFT_PDF_JOBS.sweep, opts: context.sweepTemplate },
       );
     },
   };

@@ -166,7 +166,7 @@ interface LogFields {
 // It never reads the draft and never reads the current profile. R1-22 P10: the profile values of
 // the fields of `editWindow.fields` of the version come from the row (an edited category shows);
 // the other profile values come from the snapshot.
-function viewOf(
+export function viewOf(
   row: DocumentApplicationRow,
   version: { facts: DriveFacts; rules: Parameters<typeof buildDraftView>[0]['rules'] },
 ): DraftView {
@@ -243,7 +243,7 @@ function viewOf(
  * failed or skipped the file. Only print copies: Chromium so decodes only images that the print
  * job re-encoded, never the bytes that the candidate uploaded (gate finding F3).
  */
-function imageSource(
+export function imageSource(
   row: ApplicationImageRow,
 ): { key: string; sizeBytes: number; sha256: string } | 'waiting' | 'missing' {
   if (row.printState === 'made') {
@@ -262,7 +262,7 @@ function sha256Base64(bytes: Uint8Array): string {
 }
 
 // A store error is `storage_unavailable`.
-async function storeCall<T>(call: () => Promise<T>): Promise<T> {
+export async function storeCall<T>(call: () => Promise<T>): Promise<T> {
   try {
     return await call();
   } catch (error) {
@@ -422,23 +422,26 @@ async function runOnDrive(
  * undefined (the model of the PDF of the submit does not change). The legacy model has the checksum of the key: it goes only into the model and
  * the HTML, never into a log line, an error or an audit value.
  */
-function modelOf(
-  deps: PdfJobDeps,
+export function modelOf(
+  deps: Pick<PdfJobDeps, 'checksumKey'>,
   template: DocumentTemplate,
   view: DraftView,
   language: 'en' | 'bn',
   facts: DriveFacts,
   editedAt: Date | undefined,
+  draft = false,
 ): ApplicationDocumentModel | LegacyApplicationDocumentModel | LegacyLinesApplicationDocumentModel {
   if (template.model === 'legacy' || template.model === 'legacy_lines') {
-    if (deps.checksumKey === undefined) throw new DocumentJobError('checksum_key_missing');
-    const options = { formTitle: facts.formTitle?.en, checksumKey: deps.checksumKey, editedAt };
+    // R1-153: a draft PDF has no checksum, so it needs no key.
+    const checksumKey = draft ? '' : deps.checksumKey;
+    if (checksumKey === undefined) throw new DocumentJobError('checksum_key_missing');
+    const options = { formTitle: facts.formTitle?.en, checksumKey, editedAt, draft };
     if (template.model === 'legacy') return legacyDocumentModelOf(view, options);
     // R1-88: the lines of the drive version. A template of the lines needs a `pdf` block.
     if (facts.pdf === undefined) throw new DocumentJobError('template_invalid');
     return legacyLinesDocumentModelOf(view, { ...options, pdf: facts.pdf });
   }
-  return documentModelOf(view, language, { editedAt });
+  return documentModelOf(view, language, { editedAt, draft });
 }
 
 interface PdfSource {
@@ -529,7 +532,7 @@ async function makeLocked(
   }
 }
 
-async function readImage(
+export async function readImage(
   store: FileStore,
   source: { key: string; sizeBytes: number; sha256: string },
 ): Promise<Uint8Array> {
@@ -541,7 +544,7 @@ async function readImage(
   return bytes;
 }
 
-async function render(renderer: PdfRenderer, html: string): Promise<Uint8Array> {
+export async function render(renderer: PdfRenderer, html: string): Promise<Uint8Array> {
   try {
     return await renderer.render(html);
   } catch (error) {

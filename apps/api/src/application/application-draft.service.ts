@@ -927,6 +927,10 @@ export class ApplicationDraftService {
       profileChanged:
         applicant.profileChangedAt !== undefined && applicant.profileChangedAt > row.createdAt,
       ...(submitted === undefined ? {} : { submitted }),
+      draftPdf:
+        this.runtime.config.draftPdf === 'off'
+          ? undefined
+          : { fallback: this.runtime.config.draftPdf === 'fallback' },
       ...(areaNames === undefined ? {} : { areaNames }),
       onTextError: (ruleId) => {
         this.logger.warn(

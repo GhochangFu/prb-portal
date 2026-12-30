@@ -13,7 +13,9 @@
 // that has an old text version; owner decision 2026-12-15: R1-60 owns them), the rules of the
 // version of the draft (409 not_eligible), the checklist (400 for an ID that is not a box; 422
 // checklist_not_ticked), the declaration (422 declaration_not_ticked), the place (422
-// place_required, place_too_long, place_invalid).
+// place_required, place_too_long, place_invalid), the draft PDF (R1-153: 409
+// draft_pdf_not_confirmed: the latest draft PDF of the candidate is not confirmed, or its digest is
+// not the digest of the content that this submit stores).
 //
 // 1 transaction (withAudit, read committed): the key of the account in the drive (R1-152:
 // lockAccountInDrive) comes first, then the read of the account and the profile, so a change of the
@@ -42,6 +44,7 @@ import {
   checklistDigestOf,
   checklistOf,
   declarationOf,
+  draftPdfDigestOf,
   driveYearOf,
   effectiveValues,
   isApplicationComplete,
@@ -54,12 +57,15 @@ import {
   uploadSlotsOf,
   DECLARATION_IDS,
   type DraftDeclarations,
+  type DraftPdfKind,
+  type DraftPdfSource,
   type DraftValues,
   type DraftView,
   type SubmitBody,
 } from '@prb/application';
 import type { CandidateAccount } from '@prb/accounts';
 import { withAudit } from '@prb/audit';
+import { latestDraftPdf } from '@prb/documents/draft';
 import { DRIVE_CODE_PATTERN, latestDayOf } from '@prb/drives';
 import { windowOf } from '@prb/eligibility';
 import {
@@ -90,7 +96,7 @@ import {
 } from './application.store.js';
 import { DeclarationTextsHolder } from './declaration-texts.provider.js';
 import type { DriveTrx } from './drive-connections.provider.js';
-import { lockDraft, markDraftSubmitted, readDraft } from './draft.store.js';
+import { lockDraft, markDraftSubmitted, readDraft, type DraftRow } from './draft.store.js';
 import { readCheckedFiles } from './file.store.js';
 import { DECLARATION_TEXT_VERSIONS } from './tokens.js';
 
@@ -113,6 +119,35 @@ interface Submitted {
   configVersion: number;
   audit: Record<string, unknown>;
   hold: HoldRuleResult;
+}
+
+type ProfileOfAccount = Awaited<ReturnType<typeof profileOf>>;
+
+/** The content of a draft that passed the checks of `ready`. */
+export interface ReadyDraft {
+  drive: Drive;
+  effective: DraftValues;
+  result: ReturnType<typeof effectiveValues>['result'];
+  items: ReturnType<typeof checklistOf>;
+  declarations: DraftDeclarations;
+  paymentState: ReturnType<typeof paymentStateOf>;
+  /** The content of the draft PDF (R1-153). */
+  sourceOf: (place: string, language: 'en' | 'bn') => DraftPdfSource;
+}
+
+// Each required slot has a checked file, else 409 upload_incomplete with the slots in order.
+function checkUploads(
+  drive: Drive,
+  effective: DraftValues,
+  files: readonly { slot: string }[],
+): void {
+  const checked = new Set(files.map((file) => file.slot));
+  const slots = uploadSlotsOf(drive.facts, drive.rules, effective)
+    .map((slot) => slot.slot)
+    .filter((slot) => !checked.has(slot));
+  if (slots.length > 0) {
+    throw new CodedHttpException(409, 'upload_incomplete', { lists: { slots } });
+  }
 }
 
 @Injectable()
@@ -225,50 +260,17 @@ export class ApplicationSubmitService {
     // keys of the hold rule, so "first" follows the commit order of linked submits.
     await lockHoldRuleOfAccount(trx, { central: this.runtime.db, accountId });
     const now = this.runtime.now();
-    // The drive at the version of the draft, with the window of the current version.
-    const drive = await this.drafts.versionDrive(req, input.current, row.configVersion);
-    if (windowOf(drive.facts, now) !== 'open') {
-      throw new CodedHttpException(409, 'drive_not_open');
-    }
-    if (parsed.version !== row.version) throw new CodedHttpException(409, 'draft_changed');
-    // Rule D5 (R1-61 P9): a profile section that the final submit needs (the marital status,
-    // marks or a grade) gives the same refusal as an incomplete profile, in 1 answer.
-    const facts = submitFactsOf(profile.input);
+    const ready = await this.ready(trx, {
+      req,
+      current: input.current,
+      profile,
+      draft: row,
+      version: parsed.version,
+      checklistDigest: parsed.checklistDigest,
+      now,
+    });
+    const { drive, effective, result, items, declarations, paymentState } = ready;
     const { rules } = drive;
-    const formProfile = profileFormValues(facts, rules);
-    const { effective, result } = effectiveValues(
-      rules,
-      row.fieldValues,
-      formProfile,
-      // R1-153: no issue date after the day of the submit in India.
-      latestDayOf(drive.facts, now),
-    );
-    // The boxes and the values that the preview shows now (the same function as the portal).
-    const items = checklistOf({
-      previewChecklist: drive.facts.previewChecklist,
-      rules,
-      visibleFields: result.visibleFields,
-      community: profile.snapshot.personal.community,
-    });
-    const digest = checklistDigestOf({
-      checklist: items,
-      values: effective,
-      applicant: { name: profile.snapshot.personal.name },
-      profile: draftProfileOf(profile.snapshot),
-    });
-    if (digest !== parsed.checklistDigest) throw new CodedHttpException(409, 'profile_changed');
-    const states = sectionStates(rules, row.savedSections, row.fieldValues, formProfile, result);
-    const sections = states.filter((state) => state.state !== 'complete').map((state) => state.id);
-    if (sections.length > 0) {
-      throw new CodedHttpException(409, 'section_incomplete', { lists: { sections } });
-    }
-    await this.checkUploads(trx, drive, accountId, effective);
-    const declarations = this.currentDeclarations(row.declarations);
-    if (result.overall !== 'eligible') {
-      throw new CodedHttpException(409, 'not_eligible', {
-        lists: { rules: [...result.failedRules, ...result.unknownRules] },
-      });
-    }
     const checklist = this.checkedList(
       items.map((item) => item.id),
       parsed,
@@ -276,8 +278,12 @@ export class ApplicationSubmitService {
     if (!parsed.declaration) throw new CodedHttpException(422, 'declaration_not_ticked');
     const place = parsePlace(parsed.place);
     if (!place.ok) throw new CodedHttpException(422, place.code);
-    // R1-69 P7: before the number, so a bad amount (it throws) uses no number of the sequence.
-    const paymentState = paymentStateOf(result.fee);
+    // R1-153: before the number, so a refusal uses no number of the sequence.
+    const draftPdf = await this.confirmedDraftPdf(
+      trx,
+      accountId,
+      ready.sourceOf(place.place, parsed.language),
+    );
     const seq = await nextApplicationSeq(trx);
     const applicationNo = applicationNumberOf(
       applicationPrefixOf(drive.code),
@@ -343,28 +349,115 @@ export class ApplicationSubmitService {
         checklist,
         declaration,
         declarations,
+        ...(draftPdf === null ? {} : { draftPdf }),
       },
     };
   }
 
-  // Each required slot has a checked file, else 409 upload_incomplete with the slots in order.
-  private async checkUploads(
+  /**
+   * The checks of the content of a draft, from the window to the rules, in the order of the file
+   * comment: for the submit and for the draft PDF (R1-153). The caller holds the lock of the draft.
+   * `checklistDigest`: only the submit has it.
+   */
+  async ready(
     trx: DriveTrx,
-    current: Drive,
-    accountId: string,
-    effective: DraftValues,
-  ): Promise<void> {
-    const checked = new Set(
-      (await readCheckedFiles(trx, accountId))
-        .filter((file) => file.checkedAt !== null)
-        .map((file) => file.slot),
-    );
-    const slots = uploadSlotsOf(current.facts, current.rules, effective)
-      .map((slot) => slot.slot)
-      .filter((slot) => !checked.has(slot));
-    if (slots.length > 0) {
-      throw new CodedHttpException(409, 'upload_incomplete', { lists: { slots } });
+    input: {
+      req: Request;
+      current: Drive;
+      profile: ProfileOfAccount;
+      draft: DraftRow;
+      version: number;
+      checklistDigest?: string;
+      now: Date;
+    },
+  ): Promise<ReadyDraft> {
+    const { profile, draft: row, now } = input;
+    // The drive at the version of the draft, with the window of the current version.
+    const drive = await this.drafts.versionDrive(input.req, input.current, row.configVersion);
+    if (windowOf(drive.facts, now) !== 'open') {
+      throw new CodedHttpException(409, 'drive_not_open');
     }
+    if (input.version !== row.version) throw new CodedHttpException(409, 'draft_changed');
+    // Rule D5 (R1-61 P9): a profile section that the final submit needs (the marital status,
+    // marks or a grade) gives the same refusal as an incomplete profile, in 1 answer.
+    const facts = submitFactsOf(profile.input);
+    const { rules } = drive;
+    const formProfile = profileFormValues(facts, rules);
+    const { effective, result } = effectiveValues(
+      rules,
+      row.fieldValues,
+      formProfile,
+      // R1-153: no issue date after the day of the submit in India.
+      latestDayOf(drive.facts, now),
+    );
+    const draftProfile = draftProfileOf(profile.snapshot);
+    // The boxes and the values that the preview shows now (the same function as the portal).
+    const items = checklistOf({
+      previewChecklist: drive.facts.previewChecklist,
+      rules,
+      visibleFields: result.visibleFields,
+      community: profile.snapshot.personal.community,
+    });
+    if (input.checklistDigest !== undefined) {
+      const digest = checklistDigestOf({
+        checklist: items,
+        values: effective,
+        applicant: { name: profile.snapshot.personal.name },
+        profile: draftProfile,
+      });
+      if (digest !== input.checklistDigest) throw new CodedHttpException(409, 'profile_changed');
+    }
+    const states = sectionStates(rules, row.savedSections, row.fieldValues, formProfile, result);
+    const sections = states.filter((state) => state.state !== 'complete').map((state) => state.id);
+    if (sections.length > 0) {
+      throw new CodedHttpException(409, 'section_incomplete', { lists: { sections } });
+    }
+    const files = (await readCheckedFiles(trx, row.candidateId)).filter(
+      (file) => file.checkedAt !== null,
+    );
+    checkUploads(drive, effective, files);
+    const declarations = this.currentDeclarations(row.declarations);
+    if (result.overall !== 'eligible') {
+      throw new CodedHttpException(409, 'not_eligible', {
+        lists: { rules: [...result.failedRules, ...result.unknownRules] },
+      });
+    }
+    // R1-69 P7: a bad amount throws here, before a number of the sequence.
+    const paymentState = paymentStateOf(result.fee);
+    return {
+      drive,
+      effective,
+      result,
+      items,
+      declarations,
+      paymentState,
+      sourceOf: (place, language) => ({
+        format: 1,
+        configVersion: drive.version,
+        columns: applicationColumnsOf(rules, effective, result.fee),
+        profile: draftProfile,
+        place,
+        language,
+        declarations,
+        paymentState,
+        files: files.map((file) => ({ slot: file.slot, sha256: file.sha256 })),
+      }),
+    };
+  }
+
+  // R1-153: the confirmed draft PDF of exactly this content, for the audit event. null: DRAFT_PDF is
+  // off.
+  private async confirmedDraftPdf(
+    trx: DriveTrx,
+    accountId: string,
+    source: DraftPdfSource,
+  ): Promise<{ id: string; kind: DraftPdfKind } | null> {
+    if (this.runtime.config.draftPdf === 'off') return null;
+    const row = await latestDraftPdf(trx, accountId);
+    if (row?.confirmedKind == null || row.sourceDigest !== draftPdfDigestOf(source)) {
+      throw new CodedHttpException(409, 'draft_pdf_not_confirmed');
+    }
+    return { id: row.publicId, kind: row.confirmedKind };
   }
 
   // The 2 upload declarations of the draft (R1-60), each at the current text version; else 422

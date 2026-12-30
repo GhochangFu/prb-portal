@@ -215,6 +215,8 @@ const draftView = z.object({
   examYears: z.record(z.string(), z.number().nullable()).exactOptional(),
   // R1-153: an API of before it does not send the key.
   latestDay: z.iso.date().exactOptional(),
+  // R1-153: no key when the draft PDF is off.
+  draftPdf: z.object({ fallback: z.boolean() }).exactOptional(),
   // R1-147: an API of before it does not send the 2 keys.
   profileChanged: z.boolean().exactOptional(),
   edited: z.boolean().exactOptional(),

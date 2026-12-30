@@ -49,6 +49,9 @@ export interface CandidateConfig {
   // and the life of the facts in the memory of the process (0: no cache).
   publicDrivesIpLimit: number; // 1 to 100000, default 120
   publicDrivesCacheSeconds: number; // 0 to 300, default 60
+  // R1-153: the draft PDF before the submit. fallback: necessary, with a way out when no PDF can be
+  // made. required: no way out. off: not necessary.
+  draftPdf: 'fallback' | 'required' | 'off'; // default fallback
   // AADHAAR_ENC_KEYS and AADHAAR_ENC_ACTIVE_KEY_ID. JSON.stringify and inspect show only the key
   // IDs.
   aadhaarKeys: AadhaarKeyRing;
@@ -132,6 +135,7 @@ function candidateSchema(env: NodeJS.ProcessEnv) {
     PORTAL_ORIGIN: portalOriginSchema(env),
     PUBLIC_DRIVES_IP_LIMIT: wholeNumber(1, 100000, 120),
     PUBLIC_DRIVES_CACHE_SECONDS: wholeNumber(0, 300, 60),
+    DRAFT_PDF: z.enum(['fallback', 'required', 'off']).default('fallback'),
   });
 }
 
@@ -205,6 +209,7 @@ export function loadApiConfig(env: NodeJS.ProcessEnv): ApiConfig {
       portalOrigin: s.PORTAL_ORIGIN,
       publicDrivesIpLimit: s.PUBLIC_DRIVES_IP_LIMIT,
       publicDrivesCacheSeconds: s.PUBLIC_DRIVES_CACHE_SECONDS,
+      draftPdf: s.DRAFT_PDF,
       aadhaarKeys: loadAadhaarKeyRing(env),
     },
     telemetry: loadTelemetryConfig(env),

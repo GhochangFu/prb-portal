@@ -39,6 +39,9 @@ export interface ApplicationDocumentModel {
   edited?: { text: string }[];
 }
 
+/** R1-153: the text of the draft PDF for the number and the time of the submit. */
+export const DRAFT_TEXT = 'DRAFT';
+
 type FieldConfig = FormModel['fields'][number];
 
 /** The text of a stored value (the rule of displayValue of the portal). */
@@ -125,12 +128,13 @@ export function declarationText(
 /**
  * The view must have the state 'submitted'. Throws Error('view_not_submitted'). `editedAt`
  * (R1-22 Q13 (b)): the time of the edit of the PDF; the date is the calendar date in Asia/Kolkata
- * (formatDate of @prb/ui, as the other dates of the PDF).
+ * (formatDate of @prb/ui, as the other dates of the PDF). `draft` (R1-153): the draft PDF before the
+ * submit prints DRAFT_TEXT for the number and the time, and each other value stays the same.
  */
 export function documentModelOf(
   view: DraftView,
   language: Lang,
-  options: { editedAt?: Date | undefined } = {},
+  options: { editedAt?: Date | undefined; draft?: boolean | undefined } = {},
 ): ApplicationDocumentModel {
   if (
     view.state !== 'submitted' ||
@@ -158,13 +162,13 @@ export function documentModelOf(
     .map((item) => ({ text: declarationText(language, view.declaration, item, view.values) }))
     .filter((item) => item.text !== '');
   return {
-    application_no: view.applicationNo,
+    application_no: options.draft === true ? DRAFT_TEXT : view.applicationNo,
     drive_name: view.names[language],
     advertisement_no: view.advertisementNo,
     name: view.applicant.name,
     father_name: view.applicant.fatherName ?? '',
     mother_name: view.applicant.motherName ?? '',
-    submitted_on: formatDateTime(view.submittedAt, language),
+    submitted_on: options.draft === true ? DRAFT_TEXT : formatDateTime(view.submittedAt, language),
     place: view.place,
     sections,
     declarations,

@@ -61,7 +61,7 @@ describe('R1-153 the draft PDF', () => {
     expect(draft).toMatchObject({
       application_no: 'DRAFT',
       submitted_at: 'DRAFT',
-      checksum: '',
+      checksum: 'DRAFT',
       barcode_page_1: [],
       barcode_page_2: [],
     });

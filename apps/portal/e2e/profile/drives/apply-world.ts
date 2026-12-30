@@ -109,6 +109,7 @@ export const test = base.extend<{ apply: Apply }>({
       await asAdmin(database, async (c) => {
         await c.query('set session_replication_role = replica');
         await c.query('delete from public.application_draft');
+        await c.query('delete from public.application_draft_pdf');
         // R1-16 P18: each test starts with no application and with the number WC24000001.
         await c.query('delete from public.summary_outbox');
         // R1-17: the documents and the messages of an application go first (foreign keys).

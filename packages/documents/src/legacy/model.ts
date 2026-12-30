@@ -20,7 +20,7 @@ import {
 import { obcCommunityName } from '@prb/profile/rules';
 import { t, type MessageKey } from '@prb/ui/text';
 import { labelsOf } from '../labels.js';
-import { declarationText } from '../model.js';
+import { declarationText, DRAFT_TEXT } from '../model.js';
 import { code39Bars } from './code39.js';
 import { ewsTextOf, legacyCodeOf } from './codes.js';
 import { LegacyFormError } from './errors.js';
@@ -64,6 +64,11 @@ export interface LegacyModelOptions {
    * that the job read). Absent for the PDF of the submit (edit_no 0): the model has no `edited`.
    */
   editedAt?: Date | undefined;
+  /**
+   * R1-153: the draft PDF before the submit. It has no number, no time, no barcode and no checksum,
+   * and its watermark is DRAFT_TEXT. Each other value stays the same. `checksumKey` is not used.
+   */
+  draft?: boolean | undefined;
 }
 
 /** The count of the watermark tiles of each page (planner decision P6: 4 columns, 12 rows). */
@@ -530,22 +535,26 @@ function fixedPartsOf(view: DraftView, options: LegacyModelOptions, levels: read
   const gender = legacyCodeOf('gender', read.value(FIELD.gender));
   const category = legacyCodeOf('category', read.value(FIELD.category));
   const serviceGroup = legacyCodeOf('serviceGroup', read.value(FIELD.serviceGroup));
-  const watermark = watermarkOf({ name, category, dateOfBirth, serviceGroup });
+  const draft = options.draft === true;
+  const watermark = draft ? DRAFT_TEXT : watermarkOf({ name, category, dateOfBirth, serviceGroup });
   const barcode = (page: number) =>
-    code39Bars(barcodeTextOf({ applicationNo, gender, category, dateOfBirth, page }));
+    draft ? [] : code39Bars(barcodeTextOf({ applicationNo, gender, category, dateOfBirth, page }));
   const barcodePage1 = barcode(1);
   const barcodePage2 = barcode(2);
-  const checksum = checksumOf(
-    options.checksumKey,
-    checksumMessageOf({
-      applicationNo,
-      name,
-      dateOfBirth,
-      mobile: contact.mobile,
-      category,
-      gender,
-    }),
-  );
+  // The template needs a text at the place of the checksum.
+  const checksum = draft
+    ? DRAFT_TEXT
+    : checksumOf(
+        options.checksumKey,
+        checksumMessageOf({
+          applicationNo,
+          name,
+          dateOfBirth,
+          mobile: contact.mobile,
+          category,
+          gender,
+        }),
+      );
 
   const post = read.option(FIELD.post) || view.names.en;
   const fatherName = view.applicant.fatherName ?? '';
@@ -634,13 +643,19 @@ function formTitleOf(view: DraftView, options: LegacyModelOptions): string {
   return options.formTitle ?? `APPLICATION FORM FOR THE POST OF ${view.names.en.toUpperCase()}`;
 }
 
+/** The number of the application, or DRAFT_TEXT in a draft PDF (R1-153). */
+function numberOf(view: DraftView, options: LegacyModelOptions): string {
+  return options.draft === true ? DRAFT_TEXT : submittedOf(view).applicationNo;
+}
+
 /** The time of the submit and, after an edit, the line `Edited on` (R1-22 Q13 (b)). */
 function timesOf(
   view: DraftView,
   options: LegacyModelOptions,
 ): Pick<LegacyApplicationDocumentModel, 'submitted_at' | 'edited'> {
   return {
-    submitted_at: legacyDateTimeOf(submittedOf(view).submittedAt),
+    submitted_at:
+      options.draft === true ? DRAFT_TEXT : legacyDateTimeOf(submittedOf(view).submittedAt),
     ...(options.editedAt === undefined
       ? {}
       : { edited: [{ text: legacyDateTimeOf(options.editedAt, 'editedAt') }] }),
@@ -678,7 +693,7 @@ export function legacyDocumentModelOf(
 
   return {
     label: { title: labelsOf('en').title ?? '' },
-    application_no: submittedOf(view).applicationNo,
+    application_no: numberOf(view, options),
     name: parts.name,
     father_name: parts.fatherName,
     mother_name: parts.motherName,
@@ -796,7 +811,7 @@ export function legacyLinesDocumentModelOf(
 
   return {
     label: { title: labelsOf('en').title ?? '' },
-    application_no: submittedOf(view).applicationNo,
+    application_no: numberOf(view, options),
     name: parts.name,
     father_name: parts.fatherName,
     mother_name: parts.motherName,

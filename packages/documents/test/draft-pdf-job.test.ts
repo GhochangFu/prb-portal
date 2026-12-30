@@ -51,6 +51,12 @@ async function sourceOf(w: DocumentsWorld, applicationId: string): Promise<Draft
     ),
   );
   if (row === undefined) throw new Error('no application');
+  const files = await w.sql<{ slot: string; sha256: string }>(DATABASE, (client) =>
+    client.query(
+      "select f.slot, f.sha256 from application_file f join application a on a.candidate_id = f.candidate_id where a.id = $1::bigint and f.state = 'checked'",
+      [applicationId],
+    ),
+  );
   const { profileVersion: _version, ...profile } = row.profile_snapshot as Record<string, unknown>;
   return {
     format: 1,
@@ -75,7 +81,7 @@ async function sourceOf(w: DocumentsWorld, applicationId: string): Promise<Draft
     language: 'en',
     declarations: row.declarations,
     paymentState: row.payment_state,
-    files: [],
+    files,
   };
 }
 
@@ -194,6 +200,17 @@ describe('R1-153 the job draft-pdf', () => {
     });
   });
 
+  it('TC-R1-153-65 another photo than the photo of the record gives no PDF', async () => {
+    const w = world();
+    const { applicationId, candidateId } = await w.seed();
+    const source = await sourceOf(w, applicationId);
+    source.files = source.files.map((file) => ({ ...file, sha256: 'A'.repeat(43) + '=' }));
+    const id = await request(w, candidateId, source);
+    await expect(runDraftPdf(deps(w).deps, job(id), run())).rejects.toMatchObject({
+      code: 'checksum_mismatch',
+    });
+  });
+
   it('TC-R1-153-65 the data and the options of the job', () => {
     const id = newUploadId();
     expect(parseDraftPdfJobData(job(id))).toEqual(job(id));
@@ -274,8 +291,8 @@ describe('R1-153 the clean-up of the draft PDFs', () => {
     for (const other of [
       key,
       'draft-documents/',
-      `draft-documents/${DRIVE}/../${newUploadId()}.pdf`,
-      `x/draft-documents/${DRIVE}/${newUploadId()}.pdf`,
+      `draft-documents/${DRIVE}/../${newUploadId()}.json`,
+      `x/draft-documents/${DRIVE}/${newUploadId()}.json`,
     ]) {
       await expect(w.store.removeDraftDocument(other), other).rejects.toThrow('file_storage_error');
     }

@@ -23,4 +23,13 @@ export type {
 } from './confirmation-job.js';
 export { DOCUMENTS_SWEEP_LIMIT, runDocumentsSweep } from './sweep-job.js';
 export type { SweepCursors } from './sweep-job.js';
+export { runDraftPdf, runDraftPdfSweep } from './draft-job.js';
+export type { DraftPdfJobDeps } from './draft-job.js';
+export {
+  DRAFT_PDF_JOB,
+  DRAFT_PDF_QUEUE,
+  draftPdfJobOptions,
+  parseDraftPdfJobData,
+} from '../draft.js';
+export type { DraftPdfJobData } from '../draft.js';
 export { EDIT_NOTICE_PURPOSE, editNoticeJobId, runEditNotice } from './edit-notice-job.js';

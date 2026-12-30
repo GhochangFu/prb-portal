@@ -210,6 +210,10 @@ export interface DraftView {
   /** R1-153: the latest date (`YYYY-MM-DD`) that a field with `notFuture` accepts at the time of
    *  the read. Absent: a view with no time (the PDF job), or an API of before R1-153. */
   latestDay?: string;
+  /** R1-153: the draft PDF is necessary before the submit. `fallback`: the candidate can check the
+   *  preview page instead when no PDF can be made. Absent: not necessary, or a submitted
+   *  application. */
+  draftPdf?: { fallback: boolean };
   /** R1-147: true when the profile changed after the start of the draft. Else no key; a submitted
    *  application never has it. */
   profileChanged?: boolean;

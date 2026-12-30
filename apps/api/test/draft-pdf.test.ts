@@ -3,11 +3,12 @@
 import type { DraftView } from '@prb/application';
 import { draftPdfKeyOf, draftSourceKeyOf, DRAFT_PDF_QUEUE } from '@prb/documents/draft';
 import { createFileStore } from '@prb/files';
+import { J } from '@prb/files/test-support';
 import { driveDb, withAdmin } from '@prb/test-world';
 import { Queue } from 'bullmq';
 import { Redis } from 'ioredis';
 import type request from 'supertest';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { DraftPdfQueueHolder } from '../src/application/draft-pdf-queue.provider.js';
 import type { ApiApp, Row } from './account-world.js';
 import { filesConfig, rootPut } from './files-world.js';
@@ -16,7 +17,6 @@ import {
   APP,
   B0,
   P4,
-  SIGNATURE,
   T1,
   applicationOf,
   call,
@@ -36,12 +36,6 @@ import {
 const world = useSubmitWorld();
 const DBW = 'wbp_cons_2024';
 type Mode = 'fallback' | 'required' | 'off';
-
-beforeEach(async () => {
-  await world().pg.guardOff(driveDb(DBW), (c) =>
-    c.query('delete from public.application_draft_pdf'),
-  );
-});
 
 async function setup(mode: Mode = 'fallback'): Promise<{ w: ProfileWorld; c: ApiApp }> {
   const w = world();
@@ -144,7 +138,7 @@ describe('R1-153 the draft PDF before the submit', () => {
     const opened = await open(c, made.cookie, id);
     expect(opened.status, opened.text).toBe(200);
     const { url, expiresAt } = opened.body as { url: string; expiresAt: string };
-    expect(Date.parse(expiresAt) - Date.parse(T1)).toBeLessThanOrEqual(60_000);
+    expect(Date.parse(expiresAt) - Date.now()).toBeLessThanOrEqual(60_000);
     expect(new URL(url).searchParams.get('X-Amz-Expires')).toBe('60');
     expect(new URL(url).searchParams.get('response-content-disposition')).toBe(
       'attachment; filename="application-draft.pdf"',
@@ -225,9 +219,7 @@ describe('R1-153 the draft PDF before the submit', () => {
 
     const file = await draftD4(w, c, P4);
     await confirmed(w, c, file);
-    const bytes = Uint8Array.from(SIGNATURE);
-    bytes[bytes.length - 1] = (bytes.at(-1) ?? 0) ^ 1;
-    const signature = await up(c, file.cookie, DBW, 'signature', bytes);
+    const signature = await up(c, file.cookie, DBW, 'signature', J(350, 90, 11000));
     expect(signature.status, signature.text).toBe(200);
     const next = (signature.body as DraftView).version;
     expect(codeOf(await submit(c, file.cookie, DBW, B0(next)))).toEqual(refused);

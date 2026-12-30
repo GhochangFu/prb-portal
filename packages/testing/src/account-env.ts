@@ -15,6 +15,8 @@ export interface AccountTestEnv {
   OTP_TTL_SECONDS: '600';
   AADHAAR_ENC_KEYS: string; // k1:<KEY1>,k2:<KEY2>, each the base64 text of 32 new random bytes
   AADHAAR_ENC_ACTIVE_KEY_ID: 'k2';
+  // R1-153: a test of the draft PDF sets another mode.
+  DRAFT_PDF: 'off';
 }
 
 // The base64 text of 32 new random bytes: 1 test key.
@@ -34,5 +36,6 @@ export function accountTestEnv(): AccountTestEnv {
     OTP_TTL_SECONDS: '600',
     AADHAAR_ENC_KEYS: `k1:${newKey()},k2:${newKey()}`,
     AADHAAR_ENC_ACTIVE_KEY_ID: 'k2',
+    DRAFT_PDF: 'off',
   };
 }

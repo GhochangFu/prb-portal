@@ -51,13 +51,14 @@ function longHtml(draft: boolean): string {
 }
 
 async function pagesOf(pdf: Uint8Array): Promise<string[]> {
-  const document = await getDocument({ data: pdf.slice() }).promise;
+  const loading = getDocument({ data: pdf.slice() });
+  const document = await loading.promise;
   const pages: string[] = [];
   for (let page = 1; page <= document.numPages; page += 1) {
     const { items } = await (await document.getPage(page)).getTextContent();
     pages.push(items.map((item) => ('str' in item ? item.str : '')).join(' '));
   }
-  await document.destroy();
+  await loading.destroy();
   return pages;
 }
 

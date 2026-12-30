@@ -248,6 +248,8 @@ export function buildDraftView(input: {
   now?: Date;
   /** R1-147: the profile changed after the start of the draft (not used with `submitted`). */
   profileChanged?: boolean;
+  /** R1-153: the draft PDF is necessary before the submit (not used with `submitted`). */
+  draftPdf?: { fallback: boolean } | undefined;
 }): DraftView {
   const { facts, rules, draft, profile, birthDate, onTextError, files, applicant, submitted } =
     input;
@@ -315,6 +317,9 @@ export function buildDraftView(input: {
     applicantName: input.applicantName,
     ...(latestDay === undefined ? {} : { latestDay }),
     ...(profile.examYears === undefined ? {} : { examYears: { ...profile.examYears } }),
+    ...(submitted === undefined && input.draftPdf !== undefined
+      ? { draftPdf: { fallback: input.draftPdf.fallback } }
+      : {}),
     ...(submitted?.edited === true ? { edited: true } : {}),
     ...(submitted === undefined && input.profileChanged === true ? { profileChanged: true } : {}),
   };

@@ -105,6 +105,7 @@ describe('loadApiConfig, candidate accounts', () => {
       portalOrigin: 'https://portal.prb.example.test',
       publicDrivesIpLimit: 120,
       publicDrivesCacheSeconds: 60,
+      draftPdf: 'off',
       aadhaarKeys: expect.any(AadhaarKeyRing) as unknown,
     });
     expect(config.apiGroup).toBe('candidate');
@@ -319,7 +320,8 @@ describe('loadApiConfig, candidate accounts', () => {
   });
 
   it('TC-R1-153-71 DRAFT_PDF: fallback, required or off, default fallback', () => {
-    expect(loadApiConfig(s1()).candidate?.draftPdf).toBe('fallback');
+    const { DRAFT_PDF: _off, ...unset } = s1();
+    expect(loadApiConfig(unset).candidate?.draftPdf).toBe('fallback');
     for (const value of ['fallback', 'required', 'off']) {
       expect(loadApiConfig({ ...s1(), DRAFT_PDF: value }).candidate?.draftPdf).toBe(value);
     }

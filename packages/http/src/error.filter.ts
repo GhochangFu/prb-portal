@@ -102,6 +102,11 @@ export type HttpErrorCode =
   | 'place_too_long' // 422
   | 'place_invalid' // 422
   | 'application_submitted' // 409: a change of a submitted application
+  // The draft PDF before the submit (R1-153).
+  | 'draft_pdf_not_found' // 404
+  | 'draft_pdf_not_ready' // 409: no PDF to open, or no way out
+  | 'draft_pdf_not_opened' // 409
+  | 'draft_pdf_not_confirmed' // 409: the submit, also after a change of the content
   // The codes of the configuration publish (R1-29).
   | 'approver_is_preparer' // 403
   | 'version_not_found' // 404

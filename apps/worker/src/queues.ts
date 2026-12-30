@@ -4,6 +4,8 @@ import { NOTIFICATION_QUEUE } from '@prb/notify';
 // queue: a long chain check or daily copy of the queue `audit` must not stop the link. Each
 // summary job has its own queue too: a long rebuild must not stop the copy or the statistics. The
 // queue `notification` has the name of @prb/notify: the API adds its jobs (plan change P8).
+import { DRAFT_PDF_JOB, DRAFT_PDF_QUEUE } from '@prb/documents/jobs';
+
 export const QUEUES = {
   system: 'system',
   audit: 'audit',
@@ -18,6 +20,7 @@ export const QUEUES = {
   filePrintSweep: 'file-print-sweep',
   documents: 'documents',
   documentsSweep: 'documents-sweep',
+  draftDocuments: DRAFT_PDF_QUEUE,
   driveAlert: 'drive-alert',
 } as const;
 
@@ -64,6 +67,12 @@ export const DOCUMENT_JOBS = {
   sweep: 'documents-sweep',
 } as const;
 export const DOCUMENTS_SWEEP_INTERVAL_MS = 60_000;
+
+// The draft PDF before the submit (R1-153): the API adds draft-pdf to its own queue
+// `draft-documents`. The sweep is on the queue `documents-sweep`; its name is also the ID of its
+// job scheduler.
+export const DRAFT_PDF_JOBS = { make: DRAFT_PDF_JOB, sweep: 'draft-pdf-sweep' } as const;
+export const DRAFT_PDF_SWEEP_INTERVAL_MS = 30_000;
 
 // The alerts to the super admins (R1-108), on the queue with the same name. The name is also the ID
 // of its job scheduler.

@@ -539,6 +539,7 @@ export function useDraftWorld(
     for (const database of await driveDatabases({ pg })) {
       await pg.guardOff(database, async (c) => {
         await c.query('delete from public.application_draft');
+        await c.query('delete from public.application_draft_pdf');
         // R1-16 (planner decision P18): no application and no outbox row; numbers start at 1.
         await c.query('delete from public.summary_outbox');
         // R1-17 and R1-68: the documents, the messages and the hold rows of an application go

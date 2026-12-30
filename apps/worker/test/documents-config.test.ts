@@ -79,6 +79,7 @@ describe('the checksum key of the worker', () => {
         add: {
           pdf: () => Promise.resolve(true),
           confirmation: () => Promise.resolve(true),
+          draftPdf: () => Promise.resolve(true),
           editNotice: () => Promise.resolve(true),
         },
       },
