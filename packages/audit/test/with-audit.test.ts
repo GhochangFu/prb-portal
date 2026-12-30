@@ -279,6 +279,8 @@ describe('withAudit', () => {
         application_document: ['SELECT', 'INSERT'],
         // R1-14: the draft of an application; no delete.
         application_draft: ['SELECT', 'INSERT', 'UPDATE'],
+        // R1-153: a draft PDF; UPDATE only on named columns, no delete of a row.
+        application_draft_pdf: ['SELECT', 'INSERT'],
         // R1-22: the edit records of an application; no update, no delete.
         application_edit: ['SELECT', 'INSERT'],
         // R1-15: the upload links of a candidate; no delete.
@@ -301,6 +303,7 @@ describe('withAudit', () => {
         application: [],
         application_document: [],
         application_draft: [],
+        application_draft_pdf: [],
         application_edit: [],
         application_file: [],
         application_hold: ['SELECT'],

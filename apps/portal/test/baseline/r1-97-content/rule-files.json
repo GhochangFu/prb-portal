@@ -56,7 +56,7 @@
   "packages/rules/src/index.ts": "8068c7a288f9dd47af2e5ff906f14f950f0cca3365fc4d4ebfd95a4222081933",
   "packages/rules/src/leaf.ts": "80674023d5ee65881fc78e48e79890f64486e31474192ed2747807cfa1953e3b",
   "packages/rules/src/limits.ts": "fc6cee38af08e16d22aa47ec34434540a87e73f471a7caaad9d647e12c6364ec",
-  "packages/rules/src/references.ts": "40b894c515cbfe7f2f244a8c322cdc46958e0fa139e106684e203c0d34b1df56",
+  "packages/rules/src/references.ts": "6a140895e3b4dbec493775000740e20c798cc3cbe1db23febb5d521f7907c7f9",
   "packages/rules/src/schema.ts": "d8b1259360f50ec5800d2c8ff8b60d90811bf82b4554d1b1fd4e713910ed3e88",
   "packages/rules/src/snapshot.ts": "102cea1585499ab30898532a6831630a6217a55f22d0fa89664fe4ebeef61005",
   "packages/rules/src/types.ts": "d73f0fc2aaca4688fc07c8350a93f26294bca12c7c16c533d631f0d2f04cd4b7"

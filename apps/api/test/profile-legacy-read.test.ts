@@ -52,7 +52,7 @@ describe('an old profile through the API', () => {
       'education',
       'languages',
     ]);
-    expect(body.pendingSections).toEqual(['personal', 'education']);
+    expect(body.pendingSections).toEqual(['personal']);
   });
 
   it('TC-R1-61-45 an old profile still saves the other sections', async () => {
@@ -74,7 +74,7 @@ describe('an old profile through the API', () => {
     expect(aadhaar.status).toBe(200);
     const view = aadhaar.body as { version: number; pendingSections: string[] };
     expect(view.version).toBe(8);
-    expect(view.pendingSections).toEqual(['personal', 'education']);
+    expect(view.pendingSections).toEqual(['personal']);
 
     const row = await w.profileRow(id);
     expect(row?.marital_status).toBeNull();

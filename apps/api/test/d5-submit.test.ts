@@ -178,7 +178,7 @@ describe('R1-61 D5 at the final submit', () => {
       () => submit(c, old.cookie, DBW, { ...B0(old.version), checklistDigest: NO_DIGEST }),
       409,
       'profile_incomplete',
-      { missingSections: ['personal', 'education'] },
+      { missingSections: ['personal'] },
     );
     // (c) an old draft version.
     await refusedWith(
@@ -210,7 +210,7 @@ describe('R1-61 D5 at the final submit', () => {
       () => submit(c, old.cookie, DBW, B0(old.version)),
       409,
       'profile_incomplete',
-      { missingSections: ['personal', 'education'] },
+      { missingSections: ['personal'] },
     );
     await completeProfile(w, old.cookie);
     const res = await submit(c, old.cookie, DBW, B0(old.version));

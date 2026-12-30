@@ -84,7 +84,8 @@ describe('R1-61 D5: drafts with an old profile', () => {
       completeSections: ProfileInput['completeSections'];
       pendingSections: ProfileInput['pendingSections'];
     };
-    expect(view.pendingSections).toStrictEqual(['personal', 'education']);
+    // R1-153: the marks are optional, so the old education is not pending.
+    expect(view.pendingSections).toStrictEqual(['personal']);
     const input: ProfileInput = {
       dateOfBirth: view.personal.dateOfBirth,
       gender: view.personal.gender,

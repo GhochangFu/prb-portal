@@ -14,7 +14,7 @@ import {
 const world = useProfileWorld();
 
 describe('education with marks or grade through the API', () => {
-  it('TC-R1-61-44 saves marks or a grade, and refuses a value out of range or none', async () => {
+  it('TC-R1-61-44 saves marks, a grade or none of the 2, and refuses a value out of range', async () => {
     const w = world();
     const { id, cookie } = await startAccount(w);
     await seedOld(w, id);
@@ -30,13 +30,6 @@ describe('education with marks or grade through the API', () => {
           items: [item(0, { marks: 100.01 }), item(1, { grade: 'A+' })],
         }),
         [{ path: 'items.0.marks', code: 'marks_out_of_range' }],
-      );
-      expectFieldErrors(
-        await w.put('education', cookie, {
-          version: 5,
-          items: [item(0, { marks: 78.25 }), item(1, {})],
-        }),
-        [{ path: 'items.1.marks', code: 'required' }],
       );
     });
 
@@ -54,6 +47,13 @@ describe('education with marks or grade through the API', () => {
     expect(events).toHaveLength(1);
     expect(events[0]?.old_value).toStrictEqual({ education: OLD_ITEMS });
     expect(events[0]?.new_value).toStrictEqual({ education: items });
+
+    // R1-153: the marks and the grade are both optional (it was `required` before).
+    const none = [item(0, { marks: 78.25 }), item(1, {})];
+    const saved = await w.put('education', cookie, { version: 6, items: none });
+    expect(saved.status).toBe(200);
+    expect((saved.body as { pendingSections: string[] }).pendingSections).toEqual(['personal']);
+    expect((await w.profileRow(id))?.education).toStrictEqual(none);
   });
 
   it('TC-R1-61-50 the old body forms are refused', async () => {
