@@ -256,6 +256,23 @@ const OTHER_TRIGGERS: Record<string, Omit<TriggerRow, 'table'>[]> = {
       columns: 2,
       args: [],
     },
+    // R1-152 (0042_account_identity_change): a change of the name or the date of birth makes 1 work
+    // item of the duplicate check.
+    {
+      name: 'duplicate_check_enqueue_identity',
+      enabled: 'O',
+      type: 17,
+      row: true,
+      before: false,
+      insert: false,
+      update: true,
+      delete: false,
+      truncate: false,
+      fn: 'duplicate_check_enqueue_identity',
+      qual: false,
+      columns: 2,
+      args: [],
+    },
   ],
   // R1-115 (0035_staff_disabled_requests): the disable of a staff account ends its open requests.
   staff_account: [

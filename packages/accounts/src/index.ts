@@ -32,6 +32,7 @@ export {
   findAccountsBornOn,
   insertAccount,
   updateContact,
+  updateIdentity,
   updatePasswordHash,
 } from './store.js';
 export type {
@@ -39,6 +40,7 @@ export type {
   AccountContactKey,
   AccountIdentity,
   CandidateAccount,
+  Identity,
 } from './store.js';
 export {
   endStaffLock,

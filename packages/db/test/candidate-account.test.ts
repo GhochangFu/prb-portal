@@ -218,6 +218,8 @@ describe('R1-06 the central table candidate_account', () => {
         { name: 'candidate_staff_lock_guard', enabled: 'O', args: '' },
         // R1-105 (0031_contact_request): a change of the contact values ends the open request.
         { name: 'contact_request_account_changed', enabled: 'O', args: '' },
+        // R1-152.
+        { name: 'duplicate_check_enqueue_identity', enabled: 'O', args: '' },
       ]);
 
       const problems = await client.query(
@@ -300,7 +302,16 @@ describe('R1-06 the central table candidate_account', () => {
       expect(
         columns.rows.filter((r) => r.ok).map((r) => r.name),
         'UPDATE columns',
-      ).toEqual(['mobile', 'email', 'password_hash', 'password_changed_at', 'updated_at']);
+      ).toEqual([
+        // R1-152: until the first submitted application.
+        'name',
+        'date_of_birth',
+        'mobile',
+        'email',
+        'password_hash',
+        'password_changed_at',
+        'updated_at',
+      ]);
       const inserts = await client.query<{ name: string }>(
         "select attname::text as name from pg_attribute where attrelid = 'public.candidate_account'::regclass and attnum > 0 and not attisdropped and has_column_privilege('prb_app', 'public.candidate_account', attname, 'INSERT') order by attnum",
       );
