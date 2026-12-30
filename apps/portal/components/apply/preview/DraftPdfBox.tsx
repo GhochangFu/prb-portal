@@ -84,6 +84,7 @@ export function DraftPdfBox(props: DraftPdfBoxProps): ReactElement {
         <div className="rb-choices">
           <label className="rb-choice">
             <input
+              id="rb-draft-tick"
               type="checkbox"
               checked={pdf.ticked}
               disabled={made && !draft.opened}

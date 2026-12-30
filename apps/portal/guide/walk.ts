@@ -3,7 +3,7 @@
 // and the documents from the draft of the drive.
 import { readFileSync } from 'node:fs';
 import type { Locator, Page } from '@playwright/test';
-import type { DraftView } from '@prb/application/form';
+import { detailsSectionOf, type DraftDocument, type DraftView } from '@prb/application/form';
 import {
   GUIDE_FORMAT_VERSION,
   type Guide,
@@ -63,6 +63,8 @@ export interface WalkOptions {
   beforeCode?: () => Promise<void>;
   /** The code that went to the mobile number (+91...) or to the e-mail address. */
   codeFor: (to: string) => Promise<string>;
+  /** After the request of the draft PDF: a world with no worker makes it here. */
+  afterDraft?: () => Promise<void>;
   /** After the submit: a world with no worker makes the PDF here. */
   afterSubmit?: () => Promise<void>;
   /** 1 line for each screen. No line has a typed value. */
@@ -245,16 +247,20 @@ export async function walk(options: WalkOptions): Promise<WalkResult> {
     return draft();
   }
 
+  /** The names of the drive file that a page of the form asked for. */
+  const answered = new Set<string>();
+
   async function form(view: DraftView): Promise<void> {
-    const used = new Set<string>();
+    // The details of the documents (R1-153) are on the upload page.
+    const details = detailsSectionOf(view);
     for (const { id, title } of view.form.sections) {
+      if (id === details) continue;
       await open(`${base}/apply?section=${encodeURIComponent(id)}`);
-      for (const name of await fillArea(page, SECTION, drive.answers)) used.add(name);
+      for (const name of await fillArea(page, SECTION, drive.answers)) answered.add(name);
       await screen({ id: formStepId(id), key: 'form', title: title.en }, { root: MAIN });
       await page.locator(`${SECTION} button[type="submit"]`).click();
       await next(() => Promise.resolve(sectionNow() !== null && sectionNow() !== id));
     }
-    unused(drive.answers, used, 'answers');
   }
 
   /* The photograph, the signature and the documents. */
@@ -265,6 +271,26 @@ export async function walk(options: WalkOptions): Promise<WalkResult> {
     const tick = page.locator(`#rb-upload-${kind}-declaration`);
     await tick.check();
     await next(() => tick.isChecked());
+  }
+
+  /** The larger view of the first document. */
+  async function documentPreview(): Promise<void> {
+    await page.locator('.rb-docthumb-open').first().click();
+    const dialog = page.locator('dialog[open]');
+    await next(shows(dialog.locator('canvas, img')));
+    await screen(
+      { id: 'document-preview' },
+      {
+        root: 'dialog[open]',
+        overlay: true,
+        marks: {
+          zoom: dialog.getByRole('button', { name: message('upload.crop.zoomIn') }),
+          close: dialog.locator('.rb-modal-close'),
+        },
+      },
+    );
+    await dialog.locator('.rb-modal-close').click();
+    await dialog.waitFor({ state: 'detached' });
   }
 
   async function uploads(view: DraftView): Promise<void> {
@@ -300,11 +326,18 @@ export async function walk(options: WalkOptions): Promise<WalkResult> {
       await dialog.getByRole('button', { name: use }).click();
       await next(shows(page.locator(`${card} .rb-upload[data-state="done"]`)), UPLOAD_WAIT_MS);
     }
-    const needed = view.documents.filter((document) => document.needed);
+    // The details can make 1 more document necessary, so the page says which documents it needs.
+    for (const name of await fillArea(page, SECTION, drive.answers)) answered.add(name);
+    const needed: DraftDocument[] = [];
+    for (const document of view.documents) {
+      const input = page.locator(`input[type="file"][name="${document.slot}"]`);
+      if ((await input.count()) > 0) needed.push(document);
+    }
     if (needed.length > 0) {
+      const details = needed.flatMap((document) => document.details ?? []);
       await screen(
         { id: 'documents' },
-        { root: MAIN, only: [...needed.map(({ slot }) => slot), 'next'] },
+        { root: MAIN, only: [...needed.map(({ slot }) => slot), ...details, 'next'] },
       );
       for (const { slot, limits } of needed) {
         const file = limits.contentTypes.includes('application/pdf')
@@ -317,17 +350,37 @@ export async function walk(options: WalkOptions): Promise<WalkResult> {
           UPLOAD_WAIT_MS,
         );
       }
+      await documentPreview();
     }
     await page.locator(`${SECTION} button[type="submit"]`).click();
     await next(() => Promise.resolve(sectionNow() === 'preview'));
   }
 
-  /* The preview with the submit, and the PDF. */
+  /* The preview with the draft PDF and the submit, and the PDF. */
+
+  async function draftPdf(): Promise<void> {
+    await button(message('preview.draft.make')).click();
+    const open = button(message('preview.draft.open'));
+    // The page has the number of the request before the hook of the tests runs.
+    await page.getByText(message('preview.draft.waiting')).or(open).first().waitFor();
+    await options.afterDraft?.();
+    await next(shows(open), PDF_WAIT_MS);
+    await open.click();
+    const dialog = page.locator('dialog[open]');
+    await next(shows(dialog.locator('canvas')));
+    await dialog.locator('.rb-modal-close').click();
+    await dialog.waitFor({ state: 'detached' });
+    await screen({ id: 'draft-pdf' }, { root: '#preview-draft', marks: { open } });
+    const tick = page.locator('#rb-draft-tick');
+    await tick.click();
+    await next(() => tick.isChecked());
+  }
 
   async function submit(): Promise<void> {
     await fillArea(page, SECTION, { checklist: true, declaration: true, place: drive.place });
     const edit = page.locator('.rb-preview-answers a').first();
     await screen({ id: 'preview' }, { root: MAIN, marks: { edit } });
+    if ((await draft()).draftPdf !== undefined) await draftPdf();
     await page.locator(`${SECTION} button[type="submit"]`).click();
     await next(() => Promise.resolve(sectionNow() === 'submitted'));
     await page.locator(`${MAIN} a[data-ready="true"]`).waitFor();
@@ -375,6 +428,7 @@ export async function walk(options: WalkOptions): Promise<WalkResult> {
   const view = await start();
   await form(view);
   await uploads(await draft());
+  unused(drive.answers, answered, 'answers');
   await submit();
   await pdf();
   return {
