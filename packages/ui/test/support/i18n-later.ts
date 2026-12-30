@@ -684,7 +684,16 @@ const R1_104_OLD_NAME_HINT = {
 } as const;
 
 /**
- * The messages before R1-104 and before R1-103 (which came later): with no new key, with the old text of the name hint, and with the
+ * The 1 old text that R1-151 changes (owner answer of 2026-12-30): the text after the submit says no
+ * more that there is no fee. Only the exact new text gets its old second sentence.
+ */
+const R1_151_CUT: Readonly<Record<string, string>> = {
+  'Your application is complete.': ' No fee is required for this application.',
+  'আপনার আবেদন সম্পূর্ণ হয়েছে।': ' এই আবেদনের জন্য কোনো ফি লাগবে না।',
+};
+
+/**
+ * The messages before R1-104, before R1-103 and before R1-151 (which came later): with no new key, with the old text of the name hint, and with the
  * removed text in its old place.
  */
 export function beforeR1104(messages: Readonly<Record<string, string>>): Record<string, string> {
@@ -692,7 +701,8 @@ export function beforeR1104(messages: Readonly<Record<string, string>>): Record<
   const lang = messages['footer.policyTerms'] === 'Terms of use' ? 'en' : 'bn';
   for (const [key, text] of Object.entries(beforeR1103(messages))) {
     if (R1_104_KEYS.includes(key)) continue;
-    before[key] = key === 'profile.hint.name' ? R1_104_OLD_NAME_HINT[lang] : text;
+    if (key === 'profile.hint.name') before[key] = R1_104_OLD_NAME_HINT[lang];
+    else before[key] = key === 'submitted.complete' ? `${text}${R1_151_CUT[text] ?? ''}` : text;
     if (key === 'footer.policyTerms') {
       before['footer.policyRefund'] = R1_104_REMOVED[lang];
     }

@@ -185,7 +185,8 @@ function Banner({
   now: Date;
   hasGuide: boolean;
 }): ReactElement {
-  const { window, fee, ageOn } = advertisement;
+  const { window, ageOn } = advertisement;
+  const fee = feeText(lang, advertisement.fee);
   const name = advertisement.names[lang];
   const state = stateText(lang, advertisement);
   const left = window === 'open' ? timeLeftOf(advertisement.closesAtInstant, now) : null;
@@ -219,9 +220,7 @@ function Banner({
           {left === null ? null : (
             <Tile label={t(lang, 'home.open.timeLeft')} value={timeLeftText(lang, left)} />
           )}
-          {fee === null ? null : (
-            <Tile label={t(lang, 'home.open.fee')} value={feeText(lang, fee)} />
-          )}
+          {fee === null ? null : <Tile label={t(lang, 'home.open.fee')} value={fee} />}
           {ageOn === null ? null : (
             <Tile label={t(lang, 'advert.ageOn')} value={formatDate(ageOn, lang)} />
           )}
@@ -452,7 +451,8 @@ export function AdvertScreen({
           )}
         </div>
         <div className="rb-ad-col">
-          {fees.length === 0 ? null : <Fees {...part} />}
+          {/* R1-151: no fee card when there is no fee for each candidate. */}
+          {fees.every(({ paise }) => paise === 0) ? null : <Fees {...part} />}
           {ages.length === 0 ? null : <Ages {...part} />}
           {rules.length === 0 && !moreRules ? null : <Rules {...part} />}
           <Files {...part} />

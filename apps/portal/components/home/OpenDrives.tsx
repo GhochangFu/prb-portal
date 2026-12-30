@@ -52,6 +52,7 @@ export function DrivePanel({
   const name = drive.names[lang];
   const left = timeLeftOf(drive.closesAtInstant, now);
   const edit = drive.editWindow;
+  const fee = feeText(lang, drive.fee);
   return (
     <article className="rb-home-drive">
       <div className="rb-home-slab">
@@ -75,9 +76,7 @@ export function DrivePanel({
         {left === null ? null : (
           <Tile label={t(lang, 'home.open.timeLeft')} value={timeLeftText(lang, left)} />
         )}
-        {drive.fee === null ? null : (
-          <Tile label={t(lang, 'home.open.fee')} value={feeText(lang, drive.fee)} />
-        )}
+        {fee === null ? null : <Tile label={t(lang, 'home.open.fee')} value={fee} />}
         {/* null: the public data has no window. The advertisement can have one that the portal does
             not open, so the page does not say that there is none. */}
         {edit === null ? null : (
