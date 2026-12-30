@@ -67,7 +67,7 @@ async function submit(root: HTMLElement): Promise<void> {
 }
 
 function bodyOf(call: number): Record<string, unknown> {
-  return JSON.parse(String(fetchMock.mock.calls[call]?.[1]?.body)) as Record<string, unknown>;
+  return JSON.parse(fetchMock.mock.calls[call]?.[1]?.body as string) as Record<string, unknown>;
 }
 
 function answer(status: number, body: unknown): Response {

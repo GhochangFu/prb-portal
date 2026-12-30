@@ -8,7 +8,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { flushSync } from 'react-dom';
 import { saveSection, type ProfileSection } from '../../lib/candidate-api.client';
-import { logInHref } from '../../lib/profile-paths';
+import { PREVIEW_PATH, logInHref } from '../../lib/profile-paths';
 import { errorKey } from './messages';
 
 export type CheckResult =
@@ -19,9 +19,12 @@ export interface ShownError {
   message: string;
 }
 
+/** The notice of a save that the server refused. The last 2: the name or the date of birth (R1-152). */
+export type SaveNotice = 'conflict' | 'failed' | 'identity_locked' | 'drive_unavailable';
+
 export interface SectionSave {
   errors: readonly ShownError[];
-  notice: 'conflict' | 'failed' | undefined;
+  notice: SaveNotice | undefined;
   busy: boolean;
   /** The error text of the field with the id, or undefined. */
   errorOf: (field: string) => string | undefined;
@@ -59,19 +62,27 @@ export function useSectionSave(options: {
   /** The ?saved= value of the read view after a save, or a function of the category of the server
    *  answer (R1-93, owner answer Q9 b). Default: the section. */
   savedAs?: string | ((category: string | null | undefined) => string);
+  /** R1-152: false: a save that completes the profile opens the preview. Default: true. */
+  profileComplete?: boolean | undefined;
+  /** The text of an error that is not in the texts of the profile, or undefined. */
+  messageOf?: (path: string, code: string) => string | undefined;
+  /** R1-152: the server refused a new name or date of birth (409 identity_locked). */
+  onIdentityLocked?: () => void;
 }): SectionSave {
   const { lang, section, check, fieldOf = fieldIdOf, onSaved, savedAs = section } = options;
+  const { profileComplete = true, messageOf } = options;
   // The Aadhaar row is in the personal section of the read view.
   const anchor = section === 'aadhaar' ? 'personal' : section;
   const router = useRouter();
   const [errors, setErrors] = useState<readonly ShownError[]>([]);
-  const [notice, setNotice] = useState<'conflict' | 'failed' | undefined>(undefined);
+  const [notice, setNotice] = useState<SaveNotice | undefined>(undefined);
   const [busy, setBusy] = useState(false);
 
   const show = (fields: readonly { path: string; code: string }[]): void => {
     const shown = fields.map((error) => ({
       field: fieldOf(error.path),
-      message: t(lang, errorKey(section, error.path, error.code)),
+      message:
+        messageOf?.(error.path, error.code) ?? t(lang, errorKey(section, error.path, error.code)),
     }));
     setErrors([...shown].sort(byPosition));
   };
@@ -91,13 +102,17 @@ export function useSectionSave(options: {
     setBusy(true);
     const result = await saveSection(section, checked.body);
     switch (result.status) {
-      case 'saved':
+      case 'saved': {
         onSaved?.(form);
+        const saved = typeof savedAs === 'string' ? savedAs : savedAs(result.category);
         router.push(
-          `${languageHref(PORTAL_ROUTES.profile, lang)}?saved=${typeof savedAs === 'string' ? savedAs : savedAs(result.category)}#${anchor}`,
+          !profileComplete && result.profileComplete === true
+            ? `${languageHref(PREVIEW_PATH, lang)}?saved=${saved}`
+            : `${languageHref(PORTAL_ROUTES.profile, lang)}?saved=${saved}#${anchor}`,
         );
         router.refresh();
         return;
+      }
       case 'invalid':
         show(result.fields);
         break;
@@ -105,15 +120,18 @@ export function useSectionSave(options: {
         // The same text as the browser check of the Aadhaar form.
         show([{ path: 'aadhaar', code: 'invalid' }]);
         break;
+      case 'identity_locked':
+        options.onIdentityLocked?.();
+        setNotice('identity_locked');
+        break;
       case 'conflict':
-        setNotice('conflict');
+      case 'drive_unavailable':
+      case 'failed':
+        setNotice(result.status);
         break;
       case 'unauthorized':
         window.location.assign(logInHref(lang));
         return;
-      case 'failed':
-        setNotice('failed');
-        break;
     }
     setBusy(false);
   };

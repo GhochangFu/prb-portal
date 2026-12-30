@@ -2185,6 +2185,14 @@ html[lang='bn'] .rb-portal .rb-profile-card .rb-profile-name {
 .rb-portal .rb-profile-main > .rb-notice {
   margin: 0;
 }
+.rb-portal .rb-profile-previewlink {
+  margin: 0 0 0.75rem;
+}
+.rb-portal .rb-profile-previewlink a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
+}
 .rb-portal .rb-profile-notice-link {
   display: inline-flex;
   align-items: center;

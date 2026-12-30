@@ -32,6 +32,8 @@ import { useSectionSave } from './useSectionSave';
 
 export interface EducationFormProps {
   lang: Lang;
+  /** R1-152: false: a save that completes the profile opens the preview. Default: true. */
+  profileComplete?: boolean;
   version: number;
   items: readonly EducationItem[];
   /** R1-147: the candidate's own applications for the notice. null: the list did not load. */
@@ -46,6 +48,7 @@ function yearOf(text: string): number {
 
 export function EducationForm({
   lang,
+  profileComplete,
   version,
   items,
   applications = NO_APPLICATIONS,
@@ -59,6 +62,7 @@ export function EducationForm({
 
   const save = useSectionSave({
     lang,
+    profileComplete,
     section: 'education',
     check: (data) => {
       const values = rows.map((_, index) => {

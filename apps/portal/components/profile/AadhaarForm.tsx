@@ -15,6 +15,8 @@ import { useSectionSave } from './useSectionSave';
 
 export interface AadhaarFormProps {
   lang: Lang;
+  /** R1-152: false: a save that completes the profile opens the preview. Default: true. */
+  profileComplete?: boolean;
   version: number;
   /** true: the confirmation of the removal in place of the field. */
   remove: boolean;
@@ -26,9 +28,15 @@ function clear(form: HTMLFormElement): void {
   form.reset();
 }
 
-export function AadhaarForm({ lang, version, remove }: AadhaarFormProps): ReactElement {
+export function AadhaarForm({
+  lang,
+  version,
+  remove,
+  profileComplete,
+}: AadhaarFormProps): ReactElement {
   const save = useSectionSave({
     lang,
+    profileComplete,
     section: 'aadhaar',
     check: (data) => {
       if (remove) return { ok: true, body: { version, aadhaar: null } };

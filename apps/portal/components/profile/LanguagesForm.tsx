@@ -14,6 +14,8 @@ import { useSectionSave } from './useSectionSave';
 
 export interface LanguagesFormProps {
   lang: Lang;
+  /** R1-152: false: a save that completes the profile opens the preview. Default: true. */
+  profileComplete?: boolean;
   version: number;
   items: readonly LanguageItem[];
   /** R1-147: the candidate's own applications for the notice. null: the list did not load. */
@@ -27,6 +29,7 @@ function groupOf(language: string): string {
 
 export function LanguagesForm({
   lang,
+  profileComplete,
   version,
   items,
   applications = NO_APPLICATIONS,
@@ -36,6 +39,7 @@ export function LanguagesForm({
   const sent = useRef<readonly string[]>([]);
   const save = useSectionSave({
     lang,
+    profileComplete,
     section: 'languages',
     check: (data) => {
       const values = LANGUAGES.map((language) => ({

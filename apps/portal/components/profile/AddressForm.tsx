@@ -18,6 +18,8 @@ import { useSectionSave } from './useSectionSave';
 
 export interface AddressFormProps {
   lang: Lang;
+  /** R1-152: false: a save that completes the profile opens the preview. Default: true. */
+  profileComplete?: boolean;
   version: number;
   address: ProfileView['address'];
   /** R1-93: the stored category, for the status text after the save (addressSavedAs). */
@@ -57,6 +59,7 @@ function addressOf(data: FormData, prefix: string): AddressInput {
 
 export function AddressForm({
   lang,
+  profileComplete,
   version,
   address,
   category = null,
@@ -67,6 +70,7 @@ export function AddressForm({
   const [same, setSame] = useState(address?.communicationSameAsPermanent !== false);
   const save = useSectionSave({
     lang,
+    profileComplete,
     section: 'address',
     // The category of the server answer (owner answer Q9 b).
     savedAs: (after) => addressSavedAs(category, after),

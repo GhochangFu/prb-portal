@@ -9,7 +9,7 @@ import {
   type DraftView,
 } from '@prb/application/form';
 import { fieldSpan, type FieldSpan } from '@prb/ui';
-import type { FieldConfig } from './display';
+import { isProfileField, type FieldConfig } from './display';
 
 /** A list of this many options or fewer shows as radios; a longer list is a select. */
 export const MAX_RADIOS = 6;
@@ -52,7 +52,7 @@ function leadsOthers(field: FieldConfig, view: DraftView): boolean {
  * more fields. A field of `view.fromProfile` has the control 'select' (it shows as 1 line of text).
  */
 export function spanOf(field: FieldConfig, view: DraftView): FieldSpan {
-  const fromProfile = view.fromProfile.includes(field.id);
+  const fromProfile = isProfileField(view, field.id);
   // R1-142: the category (1 column) and the community of the drive (2 columns) fill 1 row.
   if (field.id === communityFieldOf(view.form.fields)) return 2;
   return fieldSpan({

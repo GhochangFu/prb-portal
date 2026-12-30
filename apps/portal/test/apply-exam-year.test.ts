@@ -39,7 +39,7 @@ function yearView(examYears: Years, hsPassed?: boolean): DraftView {
       ...P1_FORM,
       ...Object.fromEntries(years.filter(([id]) => shown(id))),
       ...(hsPassed === undefined ? {} : { hs_passed: hsPassed }),
-    } as DraftView['values'],
+    },
     fromProfile: [...PROFILE_KEYS, ...years.map(([id]) => id)],
     visibleFields: base.form.fields
       .filter(({ id }) => !['hs_year', 'graduation_year'].includes(id) || hsPassed === true)
@@ -102,7 +102,7 @@ describe('the exam year in the form', () => {
     await waitFor(() => {
       expect(root.querySelector('.rb-errsum a')?.getAttribute('href')).toBe('#class_x_year');
     });
-    expect(part(root, 'class_x_year')?.querySelector('.rb-error')).not.toBeNull();
+    expect(part(root, 'class_x_year')?.querySelector('.rb-error-msg')).not.toBeNull();
     expect(saveDraftSection).not.toHaveBeenCalled();
     cleanup();
 
@@ -110,7 +110,7 @@ describe('the exam year in the form', () => {
     const old = show(yearView({ class_x_year: 1960, hs_year: 2013, graduation_year: 2016 }, false));
     send(old);
     await waitFor(() => {
-      expect(part(old, 'class_x_year')?.querySelector('.rb-error')).not.toBeNull();
+      expect(part(old, 'class_x_year')?.querySelector('.rb-error-msg')).not.toBeNull();
     });
     expect(part(old, 'class_x_year')?.querySelector('a')?.getAttribute('href')).toBe(HREF.en);
     expect(saveDraftSection).not.toHaveBeenCalled();

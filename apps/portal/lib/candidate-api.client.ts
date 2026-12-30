@@ -12,15 +12,18 @@ import type { ProfileSection as MissingSection } from '@prb/eligibility';
 import { UPLOADS_STEP } from './drive-paths';
 import { isEditRefusal, type EditAnswer } from './edit-messages';
 import { parseEditView, type EditView } from './edit-view';
-import { missingSectionsOf } from './profile-sections';
+import { missingSectionsOf, sectionsToComplete } from './profile-sections';
 
 export type SaveResult =
   // R1-93 (owner answer Q9 b): category is the category of personal in the answer, when the answer
-  // has one. No other value of the answer is read.
-  | { status: 'saved'; category?: string | null }
+  // has one. R1-152: profileComplete is true when no section is left to complete. No other value of
+  // the answer is read.
+  | { status: 'saved'; category?: string | null; profileComplete?: boolean }
   | { status: 'invalid'; fields: { path: string; code: string }[] } // 422 profile_invalid
   | { status: 'aadhaar_invalid' } // 422 aadhaar_invalid
   | { status: 'conflict' } // 409 profile_changed
+  | { status: 'identity_locked' } // 409 identity_locked (R1-152)
+  | { status: 'drive_unavailable' } // 503 drive_unavailable (R1-152)
   | { status: 'unauthorized' } // 401
   | { status: 'failed' }; // each other status, or a network error
 
@@ -77,11 +80,25 @@ export async function saveSection(section: ProfileSection, body: unknown): Promi
       cache: 'no-store',
     });
     if (res.status === 200) {
-      const category = categoryOf(await errorOf(res));
-      return category === undefined ? { status: 'saved' } : { status: 'saved', category };
+      const view = await errorOf(res);
+      const category = categoryOf(view);
+      return {
+        status: 'saved',
+        ...(category === undefined ? {} : { category }),
+        ...(isObject(view) && sectionsToComplete(view).length === 0
+          ? { profileComplete: true }
+          : {}),
+      };
     }
     if (res.status === 401) return { status: 'unauthorized' };
-    if (res.status === 409) return { status: 'conflict' };
+    if (res.status === 409 || res.status === 503) {
+      const error = await errorOf(res);
+      const code = isObject(error) ? error.error : undefined;
+      if (res.status === 409) {
+        return { status: code === 'identity_locked' ? 'identity_locked' : 'conflict' };
+      }
+      return { status: code === 'drive_unavailable' ? 'drive_unavailable' : 'failed' };
+    }
     if (res.status === 422) {
       const error = await errorOf(res);
       if (isObject(error) && error.error === 'aadhaar_invalid')

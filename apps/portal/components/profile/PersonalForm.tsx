@@ -1,7 +1,8 @@
 'use client';
 // The edit form of the personal details in layout A (R1-78, revamp §6.5). The name and the date of
-// birth come from the account (R1-06) and show as 2 read-only values under a group heading, with
-// no input (planner decision P11); the name hint is the hint of its value. The fields are in 1
+// birth come from the account (R1-06), under a group heading. R1-152 (owner decision of 2026-12-29):
+// they are inputs until the first submitted application, and then 2 read-only values with the
+// reason. The list of the applications can be late: the server decides. The fields are in 1
 // field grid in the order of main: the 2 names span 2 columns, the others 1; Gender starts a row
 // (P4). The husband's name shows only with the status married,
 // and the text of the religion only with the religion other (R1-61 P17): a hidden field is not
@@ -22,6 +23,7 @@ import {
   isOtherState,
 } from '@prb/profile/rules';
 import {
+  DateOfBirth,
   FieldGrid,
   FieldGridItem,
   GroupHeading,
@@ -35,16 +37,59 @@ import {
   type Lang,
 } from '@prb/ui';
 import { useState, type ReactElement } from 'react';
+import { checkDateOfBirth, checkName } from '../../lib/account-rules';
+import { at, type AccountMessageKey } from '../account/messages';
 import { NO_APPLICATIONS, type ProfileApplications } from './applications';
 import { ChangeNotice } from './ChangeNotice';
 import { CATEGORY_KEYS, GENDER_KEYS, MARITAL_STATUS_KEYS, RELIGION_KEYS } from './messages';
+import { textOf } from './formData';
 import { personalBodyOf } from './personalBody';
 import { ResidenceStateFields, STATE_FIELD } from './ResidenceStateFields';
 import { SectionForm } from './SectionForm';
-import { useSectionSave } from './useSectionSave';
+import { fieldIdOf, useSectionSave } from './useSectionSave';
+
+// The first box of the date of birth: the error summary links to it.
+const DATE_BOX = 'dateOfBirth-day';
+
+// The error texts of the name and the date of birth are those of the sign-up.
+const IDENTITY_ERRORS: ReadonlyMap<string, AccountMessageKey> = new Map([
+  ['name.required', 'account.error.nameRequired'],
+  ['name.name_invalid', 'account.error.name'],
+  ['dateOfBirth.required', 'account.error.dateOfBirthRequired'],
+  ['dateOfBirth.date_of_birth_invalid', 'account.error.dateOfBirth'],
+]);
+
+type Identity = { name: string; dateOfBirth: string };
+type FieldError = { path: string; code: string };
+
+/** The name and the date of birth of the form, checked with the rules of the sign-up. */
+function identityOf(data: FormData): { value: Identity } | { fields: FieldError[] } {
+  const name = checkName(textOf(data, 'name'));
+  const date = checkDateOfBirth(
+    {
+      day: textOf(data, DATE_BOX),
+      month: textOf(data, 'dateOfBirth-month'),
+      year: textOf(data, 'dateOfBirth-year'),
+    },
+    new Date(),
+  );
+  if (name.ok && date.ok) return { value: { name: name.value, dateOfBirth: date.value } };
+  const fields: FieldError[] = [];
+  if (!name.ok) {
+    const code = name.key === 'account.error.nameRequired' ? 'required' : 'name_invalid';
+    fields.push({ path: 'name', code });
+  }
+  if (!date.ok) {
+    const empty = date.key === 'account.error.dateOfBirthRequired';
+    fields.push({ path: 'dateOfBirth', code: empty ? 'required' : 'date_of_birth_invalid' });
+  }
+  return { fields };
+}
 
 export interface PersonalFormProps {
   lang: Lang;
+  /** R1-152: false: a save that completes the profile opens the preview. Default: true. */
+  profileComplete?: boolean;
   version: number;
   personal: {
     name: string;
@@ -72,6 +117,7 @@ export interface PersonalFormProps {
 
 export function PersonalForm({
   lang,
+  profileComplete,
   version,
   personal,
   permanentState = null,
@@ -79,6 +125,9 @@ export function PersonalForm({
 }: PersonalFormProps): ReactElement {
   const submitted = applications === null ? null : applications.submitted;
   const locked = permanentState?.code ?? null;
+  // true after 409 identity_locked: the list of the applications was late.
+  const [refused, setRefused] = useState(false);
+  const identityLocked = refused || (submitted !== null && submitted.length > 0);
   // The state that the candidate selects (no locked state); '' for no state.
   const [chosen, setChosen] = useState('');
   // R1-93: another state permits only UR. The category is a read-only value and a hidden input, so
@@ -96,19 +145,31 @@ export function PersonalForm({
   const [religion, setReligion] = useState(personal.religion ?? '');
   const save = useSectionSave({
     lang,
+    profileComplete,
     section: 'personal',
+    fieldOf: (path) => (path === 'dateOfBirth' ? DATE_BOX : fieldIdOf(path)),
+    messageOf: (path, code) => {
+      const key = IDENTITY_ERRORS.get(`${path}.${code}`);
+      return key === undefined ? undefined : at(lang, key);
+    },
+    onIdentityLocked: () => {
+      setRefused(true);
+    },
     check: (data) => {
-      const body = personalBodyOf(data, version);
+      const identity = identityLocked ? { value: {} } : identityOf(data);
+      const wrong = 'fields' in identity ? identity.fields : [];
+      const body = personalBodyOf(data, version, 'value' in identity ? identity.value : {});
       const checked = checkPersonal(body, { permanentStateCode: locked });
       // The form asks the state when there is no locked state (the API does not need it).
       const noState =
         locked === null && (body.permanentStateCode ?? null) === null
           ? [{ path: STATE_FIELD, code: 'required' as const }]
           : [];
-      if (checked.ok && noState.length === 0) return { ok: true, body };
-      return { ok: false, fields: [...noState, ...(checked.ok ? [] : checked.fields)] };
+      const fields = [...wrong, ...noState, ...(checked.ok ? [] : checked.fields)];
+      return fields.length === 0 ? { ok: true, body } : { ok: false, fields };
     },
   });
+  const [year = '', month = '', day = ''] = personal.dateOfBirth.split('-');
   // The names of the religions are English on the Bengali page too.
   const english = lang === 'bn' ? 'en' : undefined;
   return (
@@ -119,25 +180,61 @@ export function PersonalForm({
       changeNotice={<ChangeNotice lang={lang} applications={applications} />}
     >
       <GroupHeading lang={lang} title={t(lang, 'profile.accountDetails')} />
-      <FieldGrid>
-        <FieldGridItem>
-          <ReadOnlyField
-            lang={lang}
-            label={t(lang, 'profile.field.name')}
-            icon="user"
-            value={personal.name}
-            hint={t(lang, 'profile.hint.name')}
-          />
-        </FieldGridItem>
-        <FieldGridItem>
-          <ReadOnlyField
-            lang={lang}
-            label={t(lang, 'profile.field.dateOfBirth')}
-            icon="calendar"
-            value={formatDate(personal.dateOfBirth, lang)}
-          />
-        </FieldGridItem>
-      </FieldGrid>
+      <p className="rb-profile-note">
+        {t(lang, identityLocked ? 'profile.identity.locked' : 'profile.identity.hint')}
+      </p>
+      {identityLocked ? (
+        <FieldGrid>
+          <FieldGridItem>
+            <ReadOnlyField
+              lang={lang}
+              label={t(lang, 'profile.field.name')}
+              icon="user"
+              value={personal.name}
+              hint={t(lang, 'profile.hint.name')}
+            />
+          </FieldGridItem>
+          <FieldGridItem>
+            <ReadOnlyField
+              lang={lang}
+              label={t(lang, 'profile.field.dateOfBirth')}
+              icon="calendar"
+              value={formatDate(personal.dateOfBirth, lang)}
+            />
+          </FieldGridItem>
+        </FieldGrid>
+      ) : (
+        <FieldGrid>
+          <FieldGridItem span={2}>
+            <TextField
+              id="name"
+              name="name"
+              icon="user"
+              lang={lang}
+              label={t(lang, 'profile.field.name')}
+              hint={t(lang, 'profile.hint.name')}
+              error={save.errorOf('name')}
+              autoComplete="name"
+              spellCheck={false}
+              required
+              maxLength={400}
+              defaultValue={personal.name}
+            />
+          </FieldGridItem>
+          <FieldGridItem>
+            <DateOfBirth
+              id="dateOfBirth"
+              name="dateOfBirth"
+              icon
+              lang={lang}
+              legend={t(lang, 'profile.field.dateOfBirth')}
+              error={save.errorOf(DATE_BOX)}
+              required
+              defaultValue={{ day, month, year }}
+            />
+          </FieldGridItem>
+        </FieldGrid>
+      )}
       <ResidenceStateFields
         lang={lang}
         locked={permanentState}

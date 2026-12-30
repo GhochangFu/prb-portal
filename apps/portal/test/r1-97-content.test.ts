@@ -11,7 +11,7 @@ import type { DraftDocument, DraftFile, DraftView } from '@prb/application/form'
 import type { DriveListItem } from '@prb/eligibility';
 import type { ProfileView } from '@prb/profile';
 import type { ApplicationListItem } from '@prb/summary/applications-response';
-import { formatDate, formatNumber, t, type Lang, type MessageKey } from '@prb/ui';
+import { formatDate, formatNumber, languageHref, t, type Lang, type MessageKey } from '@prb/ui';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { createElement, type ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -471,10 +471,18 @@ function withoutAdded(page: string, lang: Lang, list: readonly string[]): string
   }
   if (page === 'advertisements') withoutCategory(lang, out);
   if (page === 'advertisements') withoutSeeLinks(lang, out);
+  if (page === 'profile') withoutPreviewLink(lang, out);
   if (page === 'profile') withoutObcCommunity(lang, out);
   if (page === 'profile') withoutChangeNotice(lang, out);
   if (page === 'submitted') withoutDetailsDate(lang, out);
   return out;
+}
+
+/** R1-152: the page has 1 link to the preview of the full profile. */
+function withoutPreviewLink(lang: Lang, out: string[]): void {
+  const link = `link ${languageHref('/profile/preview', lang)} ${t(lang, 'profile.preview.open')}`;
+  expect(out.filter((entry) => entry === link)).toHaveLength(1);
+  out.splice(out.indexOf(link), 1);
 }
 
 /** R1-150: each advertisement has the link to its page, 1 time, after its texts. No drive has a guide. */

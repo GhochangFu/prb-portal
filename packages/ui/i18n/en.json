@@ -930,5 +930,21 @@
   "submitted.asOnEdited": "This application has your details as on {date} and the changes that you saved in this application after that. A later change of your profile does not change it.",
   "apply.profileChanged": "Your profile changed after you started this application. Check your details before you submit.",
   "side.newTab": "opens in a new tab",
-  "otp.show": "Show OTP"
+  "otp.show": "Show OTP",
+  "profile.identity.hint": "You can change your name and date of birth until you submit your first application. Your signature in each application must show the same name.",
+  "profile.identity.locked": "You cannot change your name and date of birth, because you submitted an application.",
+  "profile.identity.refused": "You cannot change your name and date of birth, because you submitted an application. Your other changes are not saved yet. Save again.",
+  "profile.identity.unavailable": "We cannot change your name or date of birth now. Nothing is saved. Try again later. To save your other details now, put the old name and date of birth back.",
+  "profile.preview.open": "See all your details on one page",
+  "profile.preview.title": "Check your details",
+  "profile.preview.lead": "Read each detail. If a detail is not correct, select \"Change\" in its section.",
+  "profile.preview.back": "Back to your profile",
+  "profile.preview.missing": "Your profile is not complete. Complete these sections:",
+  "profile.preview.confirm": "My details are correct",
+  "profile.preview.confirmed": "Your details are ready. You can now apply for an advertisement.",
+  "profile.preview.drives": "See the advertisements",
+  "apply.examYear.missing": "Not in your profile",
+  "apply.examYear.add": "Add the level \"{level}\" (or an equal examination of another board) in the education section of your profile.",
+  "apply.examYear.link": "Open the education section",
+  "apply.examYear.required": "{label} is not in your profile. Add it in the education section."
 }

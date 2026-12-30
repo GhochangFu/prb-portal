@@ -76,7 +76,7 @@ function rowsOf(root: HTMLElement, section: string): string[] {
   return [...root.querySelectorAll(`#${section} .rb-review-row`)].map((row) => {
     const copy = row.cloneNode(true) as HTMLElement;
     for (const button of copy.querySelectorAll('.rb-btn')) button.remove();
-    return (copy.textContent ?? '').trim();
+    return copy.textContent.trim();
   });
 }
 function confirmButton(root: HTMLElement): HTMLButtonElement | null {
@@ -88,7 +88,7 @@ beforeEach(() => {
   router.push.mockReset();
   server.loadProfile.mockReset();
   server.loadApplications.mockReset();
-  server.loadApplications.mockResolvedValue({ status: 'ok', value: { items: [] } });
+  server.loadApplications.mockResolvedValue({ status: 'ok', value: { applications: [] } });
   vi.stubGlobal('fetch', fetchMock);
 });
 afterEach(() => {
@@ -100,7 +100,7 @@ describe('the preview of the profile', () => {
   it('TC-R1-152-30 the same rows as the profile page, 1 link Change for each section, no input', () => {
     for (const lang of LANGS) {
       for (const aadhaar of [{ last4: '2346' }, { unreadable: true as const }, null]) {
-        const profile = { ...PROFILE, aadhaar } as ProfileView;
+        const profile = { ...PROFILE, aadhaar };
         const profileRoot = page(lang, profile);
         const expected = SECTIONS.map((section) => rowsOf(profileRoot, section));
         cleanup();

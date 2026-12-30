@@ -4,18 +4,15 @@
 // that miss a value of the final submit (R1-61 D5) and the card of each section. After a save, the
 // saved text is 1 small status in the head of the card of the section (planner decision P6).
 // React writes each value as text.
-import type { AddressView, ProfileView, SectionName } from '@prb/profile';
+import type { ProfileView, SectionName } from '@prb/profile';
 import {
   Button,
   Icon,
-  Identifier,
   PageHeader,
-  formatDate,
   formatNumber,
   languageHref,
   loadSiteSettings,
   t,
-  toBengaliDigits,
   type Lang,
   type MessageKey,
 } from '@prb/ui';
@@ -32,59 +29,24 @@ import {
 } from '../../lib/candidate-api.server';
 import { logFailure } from '../../lib/failure-log.server';
 import { loadProfileApplications } from '../../lib/own-applications.server';
-import { logInHref } from '../../lib/profile-paths';
+import { PREVIEW_PATH, logInHref } from '../../lib/profile-paths';
+import { sectionsToComplete } from '../../lib/profile-sections';
 import { ContactRequestPart, type ContactRequestShown } from '../account/ContactRequestPart';
 import { at } from '../account/messages';
 import { AadhaarForm } from './AadhaarForm';
 import { AddressForm } from './AddressForm';
 import { NO_APPLICATIONS, type ProfileApplications } from './applications';
 import { EducationForm } from './EducationForm';
-import { aadhaarMask, addressLine, formatMobile } from './format';
 import { LanguagesForm } from './LanguagesForm';
-import {
-  ABILITY_KEYS,
-  CATEGORY_KEYS,
-  GENDER_KEYS,
-  LANGUAGE_KEYS,
-  LEVEL_KEYS,
-  MARITAL_STATUS_KEYS,
-  RELIGION_KEYS,
-  savedKey as savedKeyOf,
-} from './messages';
+import { savedKey as savedKeyOf } from './messages';
 import { PendingNotices } from './PendingNotices';
 import { PersonalForm } from './PersonalForm';
-import { religionRead } from './religionRead';
+import { SECTIONS, SECTION_KEYS, profileRows } from './profileRows';
 import { ProfileSummary, SECTION_COUNT } from './ProfileSummary';
 import { savedAnchorOf } from './savedAnchor';
 import { SavedText } from './SavedText';
 import { SectionNav } from './SectionNav';
 import { SectionRead, type EditableSection } from './SectionRead';
-
-const SECTIONS: readonly SectionName[] = [
-  'personal',
-  'contact',
-  'address',
-  'education',
-  'languages',
-];
-
-// The title of each section. "Language" and the key of the language switch have the same text.
-const SECTION_KEYS: Readonly<Record<SectionName, MessageKey>> = {
-  personal: 'profile.section.personal',
-  contact: 'profile.section.contact',
-  address: 'profile.section.address',
-  education: 'profile.section.education',
-  languages: 'shell.language',
-};
-
-/**
- * The text of a stored code from a closed list. A code that the list does not have shows as it
- * is (the API checks each code, so this does not occur).
- */
-function choice(lang: Lang, keys: Readonly<Record<string, MessageKey>>, code: string): string {
-  const key = keys[code];
-  return key === undefined ? code : t(lang, key);
-}
 
 // The forms of the page (?edit=<form>, planner decision P15): the edit form of each section, and
 // the Aadhaar form (in place of the personal details).
@@ -192,111 +154,10 @@ export function ProfileScreen({
   const pending = new Set<SectionName>(profile.pendingSections);
   const complete = new Set(profile.completeSections.filter((section) => !pending.has(section)));
   const allComplete = complete.size === SECTION_COUNT;
-  const notGiven = t(lang, 'profile.notGiven');
-  const text = (value: string | null): string => value ?? notGiven;
-  const address = (value: AddressView | null): string =>
-    value === null ? notGiven : addressLine(value, lang);
-  const digits = (value: number): string =>
-    lang === 'bn' ? toBengaliDigits(String(value)) : String(value);
-  const { personal, contact } = profile;
-  const obcCommunity = obcCommunityName(personal.obcCommunity);
-  const noObcCommunity = personal.category === OBC_CATEGORY && obcCommunity === null;
-  const religion = (): ReactNode =>
-    personal.religion === null
-      ? notGiven
-      : religionRead(
-          lang,
-          personal.religion,
-          personal.religionOther,
-          choice(lang, RELIGION_KEYS, personal.religion),
-        );
-  // The rows of the legacy fields (R1-61). The husband's name shows only with the status married.
-  const legacyRows: { label: string; value: ReactNode }[] = [
-    {
-      label: t(lang, 'profile.field.maritalStatus'),
-      value:
-        personal.maritalStatus === null
-          ? notGiven
-          : choice(lang, MARITAL_STATUS_KEYS, personal.maritalStatus),
-    },
-    ...(personal.maritalStatus === 'married'
-      ? [{ label: t(lang, 'profile.field.husbandName'), value: text(personal.husbandName) }]
-      : []),
-    { label: t(lang, 'profile.field.religion'), value: religion() },
-  ];
-
-  const aadhaarLabel = t(lang, 'profile.field.aadhaar');
-  // The Aadhaar row: no number, the last 4 digits, or a stored number that does not decrypt
-  // (owner answer Q11 B).
-  const stored = profile.aadhaar;
-  const removeAction =
-    stored === null ? null : (
-      <Button variant="tertiary" size="sm" href="?edit=aadhaar&remove=1#personal">
-        {t(lang, 'upload.remove')}
-        <span className="rb-sr"> {aadhaarLabel}</span>
-      </Button>
-    );
-  const aadhaar: ReactNode =
-    stored !== null && 'unreadable' in stored ? (
-      <>
-        {t(lang, 'profile.aadhaar.unreadable')}{' '}
-        <Button variant="tertiary" size="sm" href="?edit=aadhaar#personal">
-          {t(lang, 'profile.aadhaar.enterAgain')}
-          <span className="rb-sr"> {aadhaarLabel}</span>
-        </Button>
-        {removeAction}
-      </>
-    ) : (
-      <>
-        {stored === null ? notGiven : <Identifier>{aadhaarMask(stored.last4)}</Identifier>}{' '}
-        <Button variant="tertiary" size="sm" href="?edit=aadhaar#personal">
-          {t(lang, 'review.change')}
-          <span className="rb-sr"> {aadhaarLabel}</span>
-        </Button>
-        {removeAction}
-      </>
-    );
-
-  const communication = (): string => {
-    if (profile.address === null) return notGiven;
-    if (profile.address.communicationSameAsPermanent === true) {
-      return t(lang, 'profile.sameAsPermanent');
-    }
-    return address(profile.address.communication);
-  };
-
-  const education =
-    profile.education.length === 0
-      ? [{ label: t(lang, 'profile.section.education'), value: notGiven }]
-      : profile.education.map((item, index) => ({
-          // 2 items of the level "other" can have the same label: the label gets the item number.
-          label:
-            item.level === 'other'
-              ? `${choice(lang, LEVEL_KEYS, item.level)} ${digits(index + 1)}`
-              : choice(lang, LEVEL_KEYS, item.level),
-          value: (
-            <>
-              {item.board}, {digits(item.year)}
-              {item.rollNumber === null ? null : (
-                <>
-                  {' '}
-                  <span className="rb-dd-sub">
-                    {t(lang, 'profile.field.rollNumber')} <Identifier>{item.rollNumber}</Identifier>
-                  </span>
-                </>
-              )}{' '}
-              <span className="rb-dd-sub">
-                {t(lang, 'profile.field.marks')}{' '}
-                {item.marks === null
-                  ? notGiven
-                  : t(lang, 'profile.read.marks', { marks: digits(item.marks) })}
-              </span>{' '}
-              <span className="rb-dd-sub">
-                {t(lang, 'profile.field.grade')} {item.grade ?? notGiven}
-              </span>
-            </>
-          ),
-        }));
+  const { personal } = profile;
+  const rows = profileRows(lang, profile, { aadhaarActions: true });
+  const noObcCommunity =
+    personal.category === OBC_CATEGORY && obcCommunityName(personal.obcCommunity) === null;
 
   // The saved text shows in the head of the card of its section, or above the form of the section
   // when the section shows its form (planner decision P6).
@@ -314,13 +175,8 @@ export function ProfileScreen({
     );
   };
 
-  const languages =
-    profile.languages.length === 0
-      ? [{ label: t(lang, 'shell.language'), value: notGiven }]
-      : profile.languages.map((item) => ({
-          label: choice(lang, LANGUAGE_KEYS, item.language),
-          value: choice(lang, ABILITY_KEYS, item.ability),
-        }));
+  // R1-152: a save that makes the profile complete opens the preview.
+  const profileComplete = sectionsToComplete(profile).length === 0;
 
   return (
     <>
@@ -344,6 +200,9 @@ export function ProfileScreen({
         completeCount={complete.size}
         canApply={profile.completeSections.length === SECTION_COUNT}
       />
+      <p className="rb-profile-previewlink">
+        <a href={languageHref(PREVIEW_PATH, lang)}>{t(lang, 'profile.preview.open')}</a>
+      </p>
       <div className="rb-profile-layout">
         <SectionNav
           label={t(lang, 'profile.sectionsNav')}
@@ -369,6 +228,7 @@ export function ProfileScreen({
               {formStatus('personal')}
               <PersonalForm
                 lang={lang}
+                profileComplete={profileComplete}
                 version={profile.version}
                 personal={personal}
                 permanentState={profile.permanentState}
@@ -378,7 +238,12 @@ export function ProfileScreen({
           ) : edit === 'aadhaar' ? (
             <div id="personal">
               {formStatus('personal')}
-              <AadhaarForm lang={lang} version={profile.version} remove={removeAadhaar} />
+              <AadhaarForm
+                lang={lang}
+                version={profile.version}
+                remove={removeAadhaar}
+                profileComplete={profileComplete}
+              />
             </div>
           ) : (
             <SectionRead
@@ -387,85 +252,14 @@ export function ProfileScreen({
               edit="personal"
               title={t(lang, SECTION_KEYS.personal)}
               status={statusOf('personal')}
-              rows={[
-                {
-                  label: t(lang, 'profile.field.name'),
-                  value: (
-                    <>
-                      {personal.name}{' '}
-                      <span className="rb-dd-sub">{t(lang, 'profile.hint.name')}</span>
-                    </>
-                  ),
-                },
-                {
-                  label: t(lang, 'profile.field.dateOfBirth'),
-                  value: formatDate(personal.dateOfBirth, lang),
-                },
-                { label: t(lang, 'profile.field.fatherName'), value: text(personal.fatherName) },
-                { label: t(lang, 'profile.field.motherName'), value: text(personal.motherName) },
-                {
-                  label: t(lang, 'profile.field.gender'),
-                  value:
-                    personal.gender === null
-                      ? notGiven
-                      : choice(lang, GENDER_KEYS, personal.gender),
-                },
-                // R1-93 (owner answer Q7 b): the locked state of permanent residence.
-                {
-                  label: t(lang, 'profile.field.permanentState'),
-                  value:
-                    profile.permanentState === null
-                      ? notGiven
-                      : lang === 'bn'
-                        ? profile.permanentState.nameBn
-                        : profile.permanentState.nameEn,
-                },
-                {
-                  label: t(lang, 'frame.category'),
-                  value:
-                    personal.category === null
-                      ? notGiven
-                      : choice(lang, CATEGORY_KEYS, personal.category),
-                },
-                // R1-142: the OBC community, only for OBC. The name is English on each page.
-                ...(personal.category === OBC_CATEGORY
-                  ? [
-                      {
-                        label: t(lang, 'profile.field.obcCommunity'),
-                        value:
-                          obcCommunity === null ? notGiven : <span lang="en">{obcCommunity}</span>,
-                      },
-                    ]
-                  : []),
-                ...legacyRows,
-                { label: aadhaarLabel, value: aadhaar },
-              ]}
+              rows={rows.personal}
             />
           )}
           <SectionRead
             lang={lang}
             id="contact"
             title={t(lang, SECTION_KEYS.contact)}
-            rows={[
-              {
-                label: t(lang, 'profile.field.mobile'),
-                value: (
-                  <>
-                    {formatMobile(contact.mobile)}{' '}
-                    <span className="rb-dd-sub">{t(lang, 'profile.help.mobile')}</span>
-                  </>
-                ),
-              },
-              {
-                label: t(lang, 'profile.field.email'),
-                value: (
-                  <>
-                    {contact.email}{' '}
-                    <span className="rb-dd-sub">{t(lang, 'profile.help.email')}</span>
-                  </>
-                ),
-              },
-            ]}
+            rows={rows.contact}
             foot={
               <>
                 <Button variant="secondary" href={languageHref(ACCOUNT_ROUTES.changeMobile, lang)}>
@@ -482,6 +276,7 @@ export function ProfileScreen({
               {formStatus('address')}
               <AddressForm
                 lang={lang}
+                profileComplete={profileComplete}
                 version={profile.version}
                 address={profile.address}
                 category={personal.category}
@@ -496,13 +291,7 @@ export function ProfileScreen({
               edit="address"
               title={t(lang, SECTION_KEYS.address)}
               status={statusOf('address')}
-              rows={[
-                {
-                  label: t(lang, 'profile.field.permanentAddress'),
-                  value: address(profile.address?.permanent ?? null),
-                },
-                { label: t(lang, 'profile.field.communicationAddress'), value: communication() },
-              ]}
+              rows={rows.address}
             />
           )}
           {edit === 'education' ? (
@@ -510,6 +299,7 @@ export function ProfileScreen({
               {formStatus('education')}
               <EducationForm
                 lang={lang}
+                profileComplete={profileComplete}
                 version={profile.version}
                 items={profile.education}
                 applications={applications}
@@ -522,7 +312,7 @@ export function ProfileScreen({
               edit="education"
               title={t(lang, SECTION_KEYS.education)}
               status={statusOf('education')}
-              rows={education}
+              rows={rows.education}
             />
           )}
           {edit === 'languages' ? (
@@ -530,6 +320,7 @@ export function ProfileScreen({
               {formStatus('languages')}
               <LanguagesForm
                 lang={lang}
+                profileComplete={profileComplete}
                 version={profile.version}
                 items={profile.languages}
                 applications={applications}
@@ -542,7 +333,7 @@ export function ProfileScreen({
               edit="languages"
               title={t(lang, SECTION_KEYS.languages)}
               status={statusOf('languages')}
-              rows={languages}
+              rows={rows.languages}
             />
           )}
         </div>

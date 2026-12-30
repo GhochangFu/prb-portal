@@ -14,6 +14,8 @@ export interface SectionReadProps {
   title: string;
   rows: readonly { label: string; value: ReactNode }[];
   edit?: EditableSection;
+  /** R1-152: the link "Change" of the preview, to the section on the profile page. */
+  changeHref?: string;
   /** The saved text of this section (?saved=): 1 p.rb-profile-saved[role="status"] in the head. */
   status?: ReactNode;
   /** The actions under the rows (the contact section: the 2 change links). */
@@ -33,6 +35,7 @@ export function SectionRead({
   title,
   rows,
   edit,
+  changeHref,
   status,
   foot,
 }: SectionReadProps): ReactElement {
@@ -51,6 +54,12 @@ export function SectionRead({
             {/* The screen reader reads the full name of the action, for example "Edit address". */}
             <span aria-hidden="true">{t(lang, 'profile.edit')}</span>
             <span className="rb-sr">{t(lang, EDIT_KEYS[edit])}</span>
+          </Button>
+        )}
+        {changeHref === undefined ? null : (
+          <Button variant="secondary" size="sm" icon="pen" href={changeHref}>
+            {t(lang, 'review.change')}
+            <span className="rb-sr"> {title}</span>
           </Button>
         )}
       </div>

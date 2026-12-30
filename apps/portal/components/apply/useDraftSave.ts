@@ -20,6 +20,7 @@ import { flushSync } from 'react-dom';
 import { saveDraftSection } from '../../lib/candidate-api.client';
 import { requestSettle } from './ApplyLive';
 import { UPLOADS_STEP, applyLogInHref, sectionHref } from '../../lib/drive-paths';
+import { isProfileField } from './display';
 import { readSectionValues } from './formValues';
 import { fieldErrorText } from './messages';
 
@@ -50,13 +51,22 @@ export function profileOf(view: DraftView): ProfileFormValues {
     const value = Object.hasOwn(view.values, key) ? view.values[key] : undefined;
     if (value !== undefined) values[key] = value;
   }
-  return { values, fromProfile: view.fromProfile, allowedOptions: view.allowedOptions };
+  // R1-152: also the year of a field that is hidden now: it shows when an answer changes.
+  for (const [key, year] of Object.entries(view.examYears ?? {})) {
+    if (year !== null) values[key] = year;
+  }
+  return {
+    values,
+    fromProfile: view.fromProfile,
+    allowedOptions: view.allowedOptions,
+    ...(view.examYears === undefined ? {} : { examYears: view.examYears }),
+  };
 }
 
-/** The fields of the section that the candidate answers (not from the profile). */
+/** The fields of the section that the candidate answers (not from the profile, not an exam year). */
 export function answerFields(view: DraftView, sectionId: string): FormModel['fields'] {
   return view.form.fields.filter(
-    (field) => field.section === sectionId && !view.fromProfile.includes(field.id),
+    (field) => field.section === sectionId && !isProfileField(view, field.id),
   );
 }
 
@@ -75,6 +85,7 @@ export function shownErrorsOf(
   lang: Lang,
   form: FormModel,
   issues: readonly FieldIssue[],
+  examYears?: DraftView['examYears'],
 ): ShownError[] {
   const seen = new Set<string>();
   const shown: ShownError[] = [];
@@ -86,7 +97,13 @@ export function shownErrorsOf(
     shown.push({
       field: controlId(form, issue.fieldId),
       fieldId: issue.fieldId,
-      message: fieldErrorText(lang, issue, form),
+      message:
+        // R1-152: the candidate does not enter a missing year here.
+        issue.code === 'required' && examYears?.[issue.fieldId] === null
+          ? t(lang, 'apply.examYear.required', {
+              label: form.fields.find((item) => item.id === issue.fieldId)?.label[lang] ?? '',
+            })
+          : fieldErrorText(lang, issue, form),
     });
   }
   return shown;
@@ -114,7 +131,7 @@ export function useDraftSave(options: {
   const running = useRef(false);
 
   const show = (issues: readonly FieldIssue[]): void => {
-    setErrors(shownErrorsOf(lang, view.form, issues));
+    setErrors(shownErrorsOf(lang, view.form, issues, view.examYears));
   };
 
   /** The section after this one; after the last section the upload step (R1-15). */

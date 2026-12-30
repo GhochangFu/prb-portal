@@ -203,7 +203,12 @@ describe('the personal form', () => {
         permanentState: WB,
       }),
     );
+    // R1-152: the name and the date of birth are fields until the first submitted application.
     expect(fieldIds(container)).toStrictEqual([
+      'name',
+      'dateOfBirth-day',
+      'dateOfBirth-month',
+      'dateOfBirth-year',
       'fatherName',
       'motherName',
       'gender',
@@ -238,6 +243,10 @@ describe('the personal form', () => {
     fireEvent.change(marital, { target: { value: 'married' } });
     fireEvent.change(religion, { target: { value: 'other' } });
     expect(fieldIds(container)).toStrictEqual([
+      'name',
+      'dateOfBirth-day',
+      'dateOfBirth-month',
+      'dateOfBirth-year',
       'fatherName',
       'motherName',
       'gender',
@@ -278,6 +287,11 @@ describe('the personal form', () => {
           religionOther: 'Sarna',
           community: 'rajbansi',
           obcCommunity: null,
+        },
+        // R1-152: the name is a value (not a field) after the first submitted application.
+        applications: {
+          submitted: [{ name: 'Test Drive 2026', applicationNo: 'ER26000005' }],
+          inProgress: [],
         },
       }),
     );
@@ -341,6 +355,8 @@ describe('the personal form', () => {
     await settle();
     expect(api.saveSection).toHaveBeenCalledWith('personal', {
       version: 5,
+      name: PERSONAL.name,
+      dateOfBirth: PERSONAL.dateOfBirth,
       fatherName: 'SUBRATA MONDAL',
       motherName: 'MITA MONDAL',
       gender: 'female',

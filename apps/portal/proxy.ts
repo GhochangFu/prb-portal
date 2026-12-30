@@ -36,6 +36,7 @@ function buildCsp(nonce: string): string {
 // lib/. The test proxy-no-store.test.ts keeps the account pages equal to ACCOUNT_ROUTES.
 const NO_STORE_PAGES = [
   '/profile',
+  '/profile/preview',
   '/dashboard',
   '/admit-cards',
   '/sign-up',
