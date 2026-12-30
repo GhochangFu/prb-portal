@@ -370,7 +370,7 @@ describe('TC-R1-153-20 the edit window', () => {
 
   it('the details of a document of the application show with it', () => {
     const { container } = page(editView('OBC', detailsOf('obc', '2026-01-01')));
-    expect(group(container, OBC).textContent).toContain('Number of the OBC certificate');
+    expect(group(container, OBC).textContent).toContain('OBC certificate no.');
     expect(container.querySelector<HTMLInputElement>('#obc_no')?.value).toBe('TEST/obc/1');
   });
 
@@ -417,7 +417,7 @@ describe('TC-R1-153-20 the edit window', () => {
         keys: { one: 'preview.lockEdit.one', many: 'preview.lockEdit.many' },
       }),
     );
-    expect(container.textContent).toContain('Number of the OBC certificate');
+    expect(container.textContent).toContain('OBC certificate no.');
     expect(container.textContent).not.toContain('Renewed');
   });
 });

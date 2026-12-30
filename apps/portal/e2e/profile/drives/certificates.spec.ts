@@ -37,6 +37,23 @@ async function clean(page: Page): Promise<void> {
   expect(await page.evaluate(findReflowProblems, page.viewportSize()?.width ?? 0)).toEqual([]);
 }
 
+/** The top of each label and the bottom of each box of a document: 1 line each, when they are side by side. */
+async function expectLevel(page: Page, id: string): Promise<void> {
+  const box = detailsOf(page, id);
+  const key = id.replace('_certificate', '');
+  const fields = ['no', 'date-day', 'date-month', 'date-year', 'authority'];
+  const boxes = await Promise.all(
+    fields.map((part) => box.locator(`#${key}_${part}`).boundingBox()),
+  );
+  const bottoms = boxes.map((item) => Math.round((item?.y ?? 0) + (item?.height ?? 0)));
+  expect(new Set(bottoms).size, `the boxes of ${id}: ${bottoms.join()}`).toBe(1);
+  const labels = await box
+    .locator('.rb-fieldgrid > * > * > :is(.rb-label, .rb-legend)')
+    .evaluateAll((nodes) => nodes.map((node) => Math.round(node.getBoundingClientRect().top)));
+  expect(labels).toHaveLength(3);
+  expect(new Set(labels).size, `the labels of ${id}: ${labels.join()}`).toBe(1);
+}
+
 for (const [name, size] of [
   ['390 px', V390],
   ['1280 px', V1280],
@@ -75,10 +92,15 @@ for (const [name, size] of [
     await expect(main(page).locator('.rb-errsum')).toContainText('Renewed OBC certificate');
     await expect(main(page).locator('.rb-errsum li')).toHaveText([
       /^Add: /,
-      /"Number of/,
+      /"Renewed OBC certificate no\./,
       /"Issue date of/,
       /"Issuing authority of/,
     ]);
+    // TC-R1-153-119 The labels and the boxes of each document are level, also with a hint and an error.
+    if (name === '1280 px') {
+      await expectLevel(page, 'obc_certificate');
+      await expectLevel(page, 'obc_renewed_certificate');
+    }
     // A field has a useful width, also in the card of a phone.
     const authority = await detailsOf(page, 'obc_certificate')
       .locator('#obc_authority')

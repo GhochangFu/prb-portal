@@ -208,7 +208,7 @@
           "type": "text",
           "required": true,
           "label": {
-            "en": "Number of the SC certificate",
+            "en": "SC certificate no.",
             "bn": "এসসি শংসাপত্র: নম্বর"
           },
           "showIf": {
@@ -256,7 +256,7 @@
           "type": "text",
           "required": true,
           "label": {
-            "en": "Number of the ST certificate",
+            "en": "ST certificate no.",
             "bn": "এসটি শংসাপত্র: নম্বর"
           },
           "showIf": {
@@ -304,7 +304,7 @@
           "type": "text",
           "required": true,
           "label": {
-            "en": "Number of the OBC certificate",
+            "en": "OBC certificate no.",
             "bn": "ওবিসি শংসাপত্র: নম্বর"
           },
           "showIf": {
@@ -352,7 +352,7 @@
           "type": "text",
           "required": true,
           "label": {
-            "en": "Number of the Renewed OBC certificate",
+            "en": "Renewed OBC certificate no.",
             "bn": "নবীকৃত ওবিসি শংসাপত্র: নম্বর"
           },
           "showIf": {
@@ -430,7 +430,7 @@
           "type": "text",
           "required": true,
           "label": {
-            "en": "Number of the EWS certificate",
+            "en": "EWS certificate no.",
             "bn": "EWS শংসাপত্র: নম্বর"
           },
           "showIf": {
@@ -476,7 +476,7 @@
           "required": true,
           "maxLength": 30,
           "label": {
-            "en": "Number of the driving licence",
+            "en": "Driving licence no.",
             "bn": "ড্রাইভিং লাইসেন্সের নম্বর"
           },
           "showIf": {

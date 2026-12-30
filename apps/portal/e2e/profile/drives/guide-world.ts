@@ -97,7 +97,7 @@ const MORE_FIELDS = [
     section: 'certificate',
     type: 'text',
     required: true,
-    label: { en: 'Number of the test certificate', bn: 'পরীক্ষামূলক শংসাপত্রের নম্বর' },
+    label: { en: 'Test certificate no.', bn: 'পরীক্ষামূলক শংসাপত্রের নম্বর' },
     maxLength: 30,
   },
   {
