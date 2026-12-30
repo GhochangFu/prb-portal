@@ -131,7 +131,12 @@ export async function runDraftPdf(
     if (ref?.state !== 'ready') throw new DocumentJobError('drive_not_ready');
     db = databases.open(ref);
     const row = await findDraftPdf(db, target.draftPdfId);
-    if (row === undefined || row.removedAt !== null) return { status: 'not_found' };
+    if (row === undefined) return { status: 'not_found' };
+    if (row.removedAt !== null) {
+      // An earlier attempt can have stored the PDF and failed before its clean-up.
+      await deps.store.removeDraftDocument(draftPdfKeyOf(target.driveCode, row.publicId));
+      return { status: 'not_found' };
+    }
     if (row.state !== 'requested') return { status: 'exists' };
     await makePdf(deps, databases.central, db, target, row);
     const drive = db;
@@ -318,6 +323,9 @@ export async function runDraftPdfSweep(
             await markDraftPdfRemoved(trx, publicId, new Date(now));
             return true;
           });
+          // A job that stored its PDF after the first delete and before the mark. After the mark,
+          // the job deletes it.
+          await deps.store.removeDraftDocument(draftPdfKeyOf(driveCode, publicId));
           count.removed += 1;
         }
       } catch (error) {

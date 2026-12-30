@@ -41,7 +41,9 @@ export function certDrive(w: ProfileWorld): Promise<void> {
     const fixture = JSON.parse(text) as JsonObject;
     const { driveCode, version } = config;
     for (const key of Object.keys(config)) Reflect.deleteProperty(config, key);
-    Object.assign(config, fixture, { driveCode, version });
+    for (const [key, value] of Object.entries({ ...fixture, driveCode, version })) {
+      Reflect.set(config, key, value);
+    }
     (config.rules as JsonObject).version = `${CERT}.v${String(version)}`;
   });
 }

@@ -277,7 +277,8 @@ the payment service (§13). Roadmap item R1-69 builds this; R1-18 waits until a 
 candidate opens a PDF of the application as it is now, with the mark `DRAFT` on each page, and
 confirms it. The server closes the final submit until the draft PDF of the exact content is opened
 and confirmed. A later change makes the draft old. When the draft PDF cannot be made, the setting
-`DRAFT_PDF` decides if the candidate can confirm the preview page in its place. The draft PDF is
+`DRAFT_PDF` decides if the candidate can confirm the preview page in its place. Its value `off`, for
+a release or an emergency, opens the final submit with no draft PDF. The draft PDF is
 private and is removed after 24 hours at the most. Roadmap item R1-153 builds this.
 
 ### 6.3 Typed columns and JSONB

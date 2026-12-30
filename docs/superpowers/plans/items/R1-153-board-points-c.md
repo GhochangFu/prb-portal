@@ -51,8 +51,8 @@ At most 20 new rows in 1 hour for 1 account and drive. After that a new row is `
 ### Changes during the build
 
 - The mark says `DRAFT - NOT SUBMITTED`. The code of the worker job is the entry `./draft` of `@prb/documents`.
-- A request with the digest of an older row uses that row again only when it is confirmed, or when it did not
-  fail and its files are still there. Else it makes a new row.
+- A request with the digest of an older row uses that row again only when its
+  files are still there and it is confirmed or did not fail (changed after the item gate). Else it makes a new row.
 - The sweep runs each 30 s. "Download" of the draft also counts as open.
 - The button "Submit" stays active. With no confirmed draft it sends nothing and shows the error at the draft
   box, as each other missing answer of the page.
