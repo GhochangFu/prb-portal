@@ -352,6 +352,7 @@ describe('TC-R1-153-20 the edit window', () => {
   it('a new category shows the certificate, its details and then the renewed one', () => {
     const { container } = page(editView('UR', {}));
     expect(container.querySelector(`[data-details="${OBC}"]`)).toBeNull();
+    expect(container.textContent).not.toContain(WARNING.en[0]);
     const radio = container.querySelector('input[name="category"][value="O"]');
     if (radio === null) {
       type(container, 'category', 'O');
@@ -361,6 +362,8 @@ describe('TC-R1-153-20 the edit window', () => {
     expect(group(container, OBC).querySelector('#obc_no')).not.toBeNull();
     typeDate(container, 'obc_date', '2025-12-31');
     expect(group(container, RENEWED).querySelector('#obc_renewed_no')).not.toBeNull();
+    // TC-R1-153-94 The warning shows 1 time, and only now.
+    expect(container.textContent.split(WARNING.en[1])).toHaveLength(2);
     // Each field shows 1 time.
     expect(container.querySelectorAll('[id="obc_no"]')).toHaveLength(1);
   });
@@ -416,6 +419,74 @@ describe('TC-R1-153-20 the edit window', () => {
     );
     expect(container.textContent).toContain('Number of the OBC certificate');
     expect(container.textContent).not.toContain('Renewed');
+  });
+});
+
+const WARNING = {
+  en: [
+    'Check the document details carefully',
+    'The number, issue date and issuing authority that you enter must be the same as in the file that you upload. If they do not match, or if any information is false, your candidature may be cancelled.',
+    'Enter the number exactly as it is in the uploaded document.',
+  ],
+  bn: [
+    'নথির বিবরণ ভালোভাবে যাচাই করুন',
+    'আপনি যে নম্বর, প্রদানের তারিখ ও প্রদানকারী কর্তৃপক্ষের নাম লিখবেন, তা আপনার আপলোড করা ফাইলের সঙ্গে হুবহু একই হতে হবে। সেগুলি না মিললে বা কোনো তথ্য মিথ্যা হলে আপনার প্রার্থীপদ বাতিল হতে পারে।',
+    'আপলোড করা নথিতে নম্বরটি যেমন আছে, ঠিক তেমনই লিখুন।',
+  ],
+} as const;
+
+describe('TC-R1-153-92 the warning about the document details', () => {
+  const times = (container: HTMLElement, text: string) =>
+    container.textContent.split(text).length - 1;
+
+  it.each(['en', 'bn'] as const)('(%s) the upload page: before the documents', (lang) => {
+    const { container } = show(certificateView('EWS'), lang);
+    const notice = [...container.querySelectorAll('.rb-notice-warning')].find((item) =>
+      item.textContent.includes(WARNING[lang][0]),
+    );
+    expect(notice?.textContent).toBe(WARNING[lang][0] + WARNING[lang][1]);
+    const table = container.querySelector('.rb-doctable');
+    if (notice === undefined || table === null) throw new Error('no notice or no table');
+    expect(notice.compareDocumentPosition(table)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
+  it('it does not show when the candidate types no detail', () => {
+    const { container } = show(certificateView('UR'));
+    expect(container.querySelector('.rb-doctable')).not.toBeNull();
+    expect(times(container, WARNING.en[0])).toBe(0);
+    expect(times(container, WARNING.en[2])).toBe(0);
+  });
+
+  it('the preview check: the text 1 time, with the files', () => {
+    const view = certificateView('EWS', detailsOf('ews', '2026-04-01'));
+    const { container } = render(createElement(PreviewGroups, { lang: 'en', view, edit: true }));
+    expect(times(container, WARNING.en[1])).toBe(1);
+    const section = [...container.querySelectorAll('section')].find((item) =>
+      item.textContent.includes(WARNING.en[1]),
+    );
+    expect(section?.querySelector('a')?.getAttribute('href')).toContain('section=uploads');
+    const none = render(
+      createElement(PreviewGroups, { lang: 'en', view: certificateView('UR'), edit: true }),
+    );
+    expect(times(none.container, WARNING.en[1])).toBe(0);
+  });
+});
+
+describe('TC-R1-153-93 the hint at the number field', () => {
+  it('the hint belongs to the number, not to the authority', () => {
+    const { container } = show(certificateView('EWS'));
+    const described = (id: string) =>
+      (container.querySelector(`#${id}`)?.getAttribute('aria-describedby') ?? '')
+        .split(' ')
+        .map((part) => (part === '' ? '' : (document.getElementById(part)?.textContent ?? '')))
+        .join(' ');
+    expect(described('ews_no')).toContain(WARNING.en[2]);
+    expect(described('ews_authority')).not.toContain(WARNING.en[2]);
+  });
+
+  it('the driving licence, which has only a number, has the hint too', () => {
+    const { container } = show(certificateView('UR', { driving_licence: true }));
+    expect(group(container, 'document.licence').textContent).toContain(WARNING.en[2]);
   });
 });
 

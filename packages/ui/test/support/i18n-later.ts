@@ -788,7 +788,6 @@ export const R1_153_KEYS: readonly string[] = [
   'upload.preview.next',
   'preview.draft.title',
   'preview.draft.lead',
-  'preview.draft.details',
   'preview.draft.make',
   'preview.draft.waiting',
   'preview.draft.slow',
@@ -801,4 +800,7 @@ export const R1_153_KEYS: readonly string[] = [
   'preview.draft.noLoad',
   'preview.error.draft',
   'ews.certificate',
+  'upload.details.warning.title',
+  'upload.details.warning.text',
+  'upload.details.numberHint',
 ];

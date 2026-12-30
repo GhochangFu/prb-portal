@@ -212,7 +212,7 @@ test.describe('the legacy fields of the personal details', () => {
       await expect(page.locator('form').getByText(text('profile.hint.name'))).toBeVisible();
       if (lang === 'en') {
         expect(texts.map(en)).toEqual([
-          'As in your Madhyamik admit card',
+          'As in your Madhyamik admit card or certificate',
           'For SMS alerts',
           'For e-mail alerts',
         ]);
@@ -228,9 +228,9 @@ test.describe('the legacy fields of the personal details', () => {
     await world.seedOld(account.id);
     await world.logIn(page, A1);
 
-    // OLD: personal and education wait for a value (rule D5), so they do not count.
+    // OLD: personal waits for a value (rule D5), so it does not count. R1-153: education does.
     await page.goto('/profile');
-    await expect(page.locator('.rb-inner-head .rb-badge')).toHaveText('3 of 5 sections complete');
+    await expect(page.locator('.rb-inner-head .rb-badge')).toHaveText('4 of 5 sections complete');
     await page
       .locator('#personal')
       .getByRole('link', { name: 'Edit personal details', exact: true })

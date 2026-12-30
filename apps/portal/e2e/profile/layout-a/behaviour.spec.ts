@@ -97,7 +97,8 @@ test.describe('the behaviour of the profile forms in layout A', () => {
 
     await status.selectOption('unmarried');
     expect(await saveAndWait(page, PERSONAL_PUT)).toBe(200);
-    await expect(page).toHaveURL(`${ORIGIN}/profile?saved=personal#personal`);
+    // R1-153: the marks are optional, so this save completes the profile: the preview opens.
+    await expect(page).toHaveURL(`${ORIGIN}/profile/preview?saved=personal`);
     await expect(page.getByText(t('en', 'profile.pending.personal'))).toHaveCount(0);
     await expect.poll(() => auditCount(world, account.id, 'profile.personal_update')).toBe(c0 + 1);
     expect(puts).toHaveLength(1);
@@ -161,7 +162,7 @@ test.describe('the behaviour of the profile forms in layout A', () => {
     await oldA1(page, world);
     const notices = async (): Promise<void> => {
       await expect(page.getByText(t('en', 'profile.pending.personal'))).toBeVisible();
-      await expect(page.locator('.rb-inner-head .rb-badge')).toHaveText('3 of 5 sections complete');
+      await expect(page.locator('.rb-inner-head .rb-badge')).toHaveText('4 of 5 sections complete');
     };
 
     await open(page, '/profile?edit=address');
@@ -223,7 +224,8 @@ test.describe('the behaviour of the profile forms in layout A', () => {
     // (d) Empty: saved.
     await husband.fill('');
     expect(await saveAndWait(page, PERSONAL_PUT)).toBe(200);
-    await expect(page).toHaveURL(`${ORIGIN}/profile?saved=personal#personal`);
+    // R1-153: the marks are optional, so this save completes the profile: the preview opens.
+    await expect(page).toHaveURL(`${ORIGIN}/profile/preview?saved=personal`);
 
     // (e) 45 characters: saved, and the read view shows the whole name.
     await married();

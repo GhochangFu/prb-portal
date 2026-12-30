@@ -97,5 +97,9 @@ TC 48 and 76 are measures: they fail only above a wide limit (a block of 1 s; 10
 | TC-R1-153-88 | unit  | The legacy PDF of such an application.                                            | The model is made.                                      | "/" at that examination.                                                                                 |
 | TC-R1-153-89 | e2e   | The OTP page of the password reset, the sign-up and the contact change at 390 px. | The space between the button and the label is measured. | 16 px or more.                                                                                           |
 | TC-R1-153-90 | e2e   | The guide script.                                                                 | It runs.                                                | The steps of the details, the preview and the draft PDF work.                                            |
+| TC-R1-153-92 | unit | A drive with details, English and Bengali. | The upload page and the preview check show. | The warning notice is before the documents; its text is 1 time in the preview check beside the link to change. Without a detail to type, it does not show. |
+| TC-R1-153-93 | unit | The same. | The number field shows. | The hint of the number belongs to it (`aria-describedby`), also for the driving licence. The authority has no such hint. |
+| TC-R1-153-94 | unit | The edit window, a change to OBC. | The details show. | The warning shows 1 time, and not before. |
+| TC-R1-153-95 | e2e | The upload page at 390 px and 1280 px. | It shows. | The warning is visible, the accessibility check passes, and the first document is near it. |
 
 TC 88 and the "Form 3" part of TC 82 guard something that is right today, so they are green from the start.

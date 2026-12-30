@@ -53,6 +53,15 @@ for (const [name, size] of [
     await certDraft(page, drives, apply, upload, P7);
     await upload.uploadStep(page, CERT);
     await expect(detailsOf(page, 'obc_renewed_certificate')).toHaveCount(0);
+    // TC-R1-153-95 The warning about the details, and the chooser of the first document near it.
+    const warning = main(page).locator('.rb-notice-warning', {
+      hasText: 'Check the document details carefully',
+    });
+    await expect(warning).toBeVisible();
+    await clean(page);
+    const noticeBox = await warning.boundingBox();
+    const firstRow = await main(page).locator('.rb-doctable tbody tr').first().boundingBox();
+    expect((firstRow?.y ?? 0) - (noticeBox?.y ?? 0)).toBeLessThan(name === '390 px' ? 330 : 200);
     await fill(page, 'obc_certificate', ['31', '12', '2021']);
     // The renewed certificate shows with its details, with no request.
     await expect(detailsOf(page, 'obc_renewed_certificate')).toBeVisible();
