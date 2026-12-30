@@ -101,4 +101,36 @@ describe('the change of the name and the date of birth in the database', () => {
     );
     expect(await workOf(id)).toBe(3);
   });
+
+  it('TC-R1-152-66 the work item says if the identity changed, and prb_app can open an entry again', async () => {
+    const { id } = account;
+    await asApp((client) =>
+      client.query('update candidate_account set name = $2 where id = $1', [id, 'ANANYA MITRA']),
+    );
+    await asApp((client) =>
+      client.query(
+        "insert into candidate_profile (account_id, version, father_name) values ($1, 1, 'SUBRATA MITRA')",
+        [id],
+      ),
+    );
+    await withAdmin(world, CENTRAL, async (client: pg.Client) => {
+      const work = await client.query<{ identity_changed: boolean }>(
+        'select identity_changed from duplicate_check_work where account_id = $1 order by id',
+        [id],
+      );
+      expect(work.rows.map((row) => row.identity_changed)).toEqual([true, false]);
+      const rights = await client.query<{ name: string }>(
+        "select attname as name from pg_catalog.pg_attribute where attrelid = 'public.duplicate_entry'::regclass and attnum > 0 and has_column_privilege('prb_app', 'public.duplicate_entry', attname, 'UPDATE') order by attname",
+      );
+      expect(rights.rows.map((row) => row.name)).toEqual([
+        'decided_at',
+        'decided_by',
+        'decision_reason',
+        'detected_at',
+        'match_fields',
+        'score',
+        'status',
+      ]);
+    });
+  });
 });
