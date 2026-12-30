@@ -306,6 +306,43 @@ describe('the draft PDF on the last step', () => {
     },
   );
 
+  it('TC-R1-153-112 no link and the draft is still there: the box says so and stays', async () => {
+    const made = { ...BASE, state: 'made' as const };
+    ask.mockResolvedValue({ status: 'ok', draft: made });
+    open.mockResolvedValue(undefined);
+    read.mockResolvedValue(made);
+    show();
+    type('Kolkata');
+    fireEvent.click(button(T.en.make));
+    fireEvent.click(await screen.findByRole('button', { name: T.en.open }));
+    expect(await screen.findByText(T.en.noLoad)).toBeTruthy();
+    expect(button(T.en.open)).toBeTruthy();
+  });
+
+  it.each(['gone', 'still there'] as const)(
+    'TC-R1-153-112 the server refuses the tick, and the draft is %s',
+    async (after) => {
+      const draft = { ...BASE, state: 'made' as const, opened: true };
+      ask.mockResolvedValue({ status: 'ok', draft });
+      confirm.mockResolvedValue(undefined);
+      read.mockResolvedValue(after === 'gone' ? 'gone' : draft);
+      show();
+      type('Kolkata');
+      fireEvent.click(button(T.en.make));
+      fireEvent.click(await screen.findByRole('checkbox', { name: T.en.tick }));
+      if (after === 'gone') {
+        expect(await screen.findByText(T.en.changed)).toBeTruthy();
+        expect(button(T.en.make)).toBeTruthy();
+        return;
+      }
+      await waitFor(() => {
+        expect(read).toHaveBeenCalled();
+        expect(tick(T.en.tick).checked).toBe(false);
+      });
+      expect(button(T.en.open)).toBeTruthy();
+    },
+  );
+
   it('TC-R1-153-113 a place that changes during the request makes the draft old', async () => {
     let answer: (result: Awaited<ReturnType<typeof ask>>) => void = () => undefined;
     ask.mockReturnValue(new Promise((resolve) => (answer = resolve)));

@@ -291,11 +291,11 @@ describe('R1-153 the job draft-pdf', () => {
 });
 
 describe('R1-153 the clean-up of the draft PDFs', () => {
-  const sweep = (w: DocumentsWorld, added: DraftPdfJobData[] = []) =>
+  const sweep = (w: DocumentsWorld, added: DraftPdfJobData[] = [], store = w.store) =>
     runDraftPdfSweep(
       {
         centralDatabaseUrl: w.audit.appUrl,
-        store: w.store,
+        store,
         logger: w.logger,
         now: () => NOW,
       },
@@ -368,6 +368,45 @@ describe('R1-153 the clean-up of the draft PDFs', () => {
     };
     expect(await runDraftPdf(d, job(id), run())).toEqual({ status: 'exists' });
     expect(await w.objectAt(draftPdfKeyOf(DRIVE, id))).toBeUndefined();
+  });
+
+  it('TC-R1-153-118 the next attempt of the job deletes the PDF of a removed draft', async () => {
+    const w = world();
+    const { applicationId, candidateId } = await w.seed();
+    const id = await request(w, candidateId, await sourceOf(w, applicationId), { withPdf: true });
+    await w.sql(DATABASE, (client) =>
+      client.query('update application_draft_pdf set removed_at = $2 where public_id = $1', [
+        id,
+        NOW,
+      ]),
+    );
+    expect(await runDraftPdf(deps(w).deps, job(id), run())).toEqual({ status: 'not_found' });
+    expect(await w.objectAt(draftPdfKeyOf(DRIVE, id))).toBeUndefined();
+  });
+
+  it('TC-R1-153-118 a PDF that the job stores between the delete and the mark of the sweep goes too', async () => {
+    const w = world();
+    const { applicationId, candidateId } = await w.seed();
+    const id = await request(w, candidateId, await sourceOf(w, applicationId), {
+      requestedAt: ago(25 * HOUR),
+      state: 'made',
+      withPdf: true,
+    });
+    const key = draftPdfKeyOf(DRIVE, id);
+    let deletes = 0;
+    const store: FileStore = {
+      ...w.store,
+      removeDraftDocument: async (target) => {
+        await w.store.removeDraftDocument(target);
+        // The job stores its PDF directly after the first delete of the sweep.
+        if (target === key && (deletes += 1) === 1) {
+          await w.root.put(key, new Uint8Array([1]), 'application/pdf');
+        }
+      },
+    };
+    await sweep(w, [], store);
+    expect((await stateOf(w, id))?.removed).toBe(true);
+    expect(await w.objectAt(key)).toBeUndefined();
   });
 
   it('TC-R1-153-72 the store removes only a draft document', async () => {
