@@ -8,6 +8,7 @@ import type { DraftView } from '@prb/application/form';
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import portal from '../package.json' with { type: 'json' };
 import { certificateView } from './certificates-view.js';
 
 const router = vi.hoisted(() => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn() }));
@@ -31,7 +32,7 @@ const { ApplyLive } = await import('../components/apply/ApplyLive.js');
 const { DocumentTable } = await import('../components/apply/upload/DocumentTable.js');
 
 const loadFileLink = vi.mocked(client.loadFileLink);
-const JPEG = J(60, 40, 20_000) as Uint8Array<ArrayBuffer>;
+const JPEG = J(60, 40, 110_000) as Uint8Array<ArrayBuffer>;
 const jpegBlob = () => new Blob([JPEG], { type: 'image/jpeg' });
 const SLOT = 'document.madhyamik';
 const CHECKED = '2026-12-10T06:30:00.000Z';
@@ -50,7 +51,7 @@ function scrollAll(): void {
 
 /** The view of cert_test with the checked Madhyamik document. */
 function viewWithFile(): DraftView {
-  const view = certificateView();
+  const view = certificateView('G');
   const document = view.documents.find((item) => item.slot === SLOT);
   if (document === undefined) throw new Error('no document');
   return {
@@ -150,6 +151,13 @@ describe('the memory of the page', () => {
     expect(await memory.get('b', bad)).toEqual({ status: 'failed' });
     const good = { status: 'ready' as const, kind: 'jpeg' as const, blob: jpegBlob() };
     expect(await memory.get('a', () => Promise.resolve(good))).toBe(good);
+  });
+});
+
+describe('pdf.js', () => {
+  it('TC-R1-153-45 the folder of the files has the version of the package', async () => {
+    const { PDFJS_VERSION } = await import('../components/apply/files/pdfjs-version.js');
+    expect(PDFJS_VERSION).toBe(portal.dependencies['pdfjs-dist']);
   });
 });
 

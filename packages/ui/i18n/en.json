@@ -953,5 +953,12 @@
   "upload.needed.date.gt": "{field} is after {value}",
   "upload.needed.date.gte": "{field} is on or after {value}",
   "upload.needed.date.lt": "{field} is before {value}",
-  "upload.needed.date.lte": "{field} is on or before {value}"
+  "upload.needed.date.lte": "{field} is on or before {value}",
+  "upload.preview.open": "Show a larger view of {title}",
+  "upload.preview.loading": "The preview is loading.",
+  "upload.preview.failed": "The preview did not load.",
+  "upload.preview.none": "There is no preview of this file.",
+  "upload.preview.page": "Page {page} of {pages}",
+  "upload.preview.previous": "Previous page",
+  "upload.preview.next": "Next page"
 }

@@ -21,6 +21,9 @@ import {
 import { applyLogInHref } from '../../../lib/drive-paths';
 import { useUnmountSignal } from '../../../lib/use-unmount-signal';
 import { requestSettle, useAnnounce } from '../ApplyLive';
+import { useFileMemory } from '../files/FileMemory';
+import { readFile } from '../files/load';
+import { fileKeyOf } from '../files/memory';
 import { uploadErrorText } from './messages';
 import { putFile } from './put';
 
@@ -76,6 +79,8 @@ export interface FieldUpload {
   file: { name: string; size: number } | undefined;
   /** True when "Try again" can send the last file again. */
   canRetry: boolean;
+  /** The uploaded file of this page: its preview needs no load (R1-153). */
+  blob?: Blob | undefined;
 }
 
 export interface UploadOptions {
@@ -136,6 +141,7 @@ export function useUpload(options: UploadOptions): FieldUpload & {
   } = options;
   const router = useRouter();
   const announce = useAnnounce();
+  const memory = useFileMemory();
   // True from the send until the end of the run: 1 upload of the field at a time.
   const active = useRef(false);
   const signalOf = useUnmountSignal();
@@ -252,7 +258,15 @@ export function useUpload(options: UploadOptions): FieldUpload & {
       case 'ok': {
         setVersion('view' in confirmed ? confirmed.view.version : confirmed.version);
         pending.current = undefined;
+        if ('view' in confirmed) {
+          // The memory of the page keeps the file for the other steps (R1-153).
+          const saved = confirmed.view.files.find((item) => item.slot === file.slot);
+          if (saved !== undefined) {
+            memory.put(fileKeyOf(driveCode, file.slot, saved.checkedAt), readFile(blob));
+          }
+        }
         setField({
+          blob,
           state: 'done',
           progress: 100,
           error: undefined,

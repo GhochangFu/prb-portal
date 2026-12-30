@@ -1503,6 +1503,71 @@ html[lang='bn'] .rb-portal .rb-chip {
   margin-top: 0;
 }
 
+/* ---------- Preview of a document (R1-153 part 2) ----------
+ * The small picture of a row, and the larger view: the bar stays and the stage scrolls. */
+.rb-portal .rb-docthumb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-block: 0.25rem;
+}
+.rb-portal .rb-docthumb-open {
+  display: grid;
+  place-items: center;
+  width: 4.5rem;
+  height: 5.5rem;
+  padding: 0;
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  cursor: pointer;
+}
+.rb-portal .rb-docthumb-open :is(img, canvas) {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+.rb-portal dialog.rb-filewin {
+  width: 100%;
+  max-width: min(calc(100vw - 2rem), 56rem);
+  height: calc(100dvh - 2rem);
+  overflow: hidden;
+}
+.rb-portal dialog.rb-filewin[open] {
+  display: flex;
+  flex-direction: column;
+}
+.rb-portal .rb-filewin .rb-modal-head {
+  flex: none;
+  align-items: center;
+  padding: 0.5rem 0.5rem 0.5rem 1rem;
+}
+.rb-portal .rb-filewin .rb-modal-head h2 {
+  font-size: 1.0625rem;
+  line-height: 1.5rem;
+}
+.rb-portal .rb-filewin-bar {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem;
+  border-block: var(--border-card) solid var(--line-soft);
+}
+.rb-portal .rb-filewin-stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 0.5rem;
+  overflow: auto;
+}
+.rb-portal .rb-filewin-stage :is(img, canvas) {
+  display: block;
+  max-width: none;
+  height: auto;
+}
+
 /* ---------- Rules and samples window (R1-60 Task 9, revamp §8.4) ----------
  * The head with the Close button stays; only the body scrolls. The window is at most 56rem wide
  * and 2rem smaller than the screen. */

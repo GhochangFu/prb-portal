@@ -475,7 +475,20 @@ function withoutAdded(page: string, lang: Lang, list: readonly string[]): string
   if (page === 'profile') withoutObcCommunity(lang, out);
   if (page === 'profile') withoutChangeNotice(lang, out);
   if (page === 'submitted') withoutDetailsDate(lang, out);
+  withoutPictures(lang, out);
   return out;
+}
+
+/** R1-153: each uploaded document has a picture that opens the larger view: not a text of the page. */
+function withoutPictures(lang: Lang, out: string[]): void {
+  const [before = '', after = ''] = t(lang, 'upload.preview.open', { title: '\n' }).split('\n');
+  for (let index = out.length - 1; index >= 0; index -= 1) {
+    const text = /^name (.*)$/.exec(out[index] ?? '')?.[1];
+    if (text?.startsWith(before) !== true || !text.endsWith(after)) continue;
+    const button = [index - 1, index + 1].find((at) => out[at]?.trim() === 'button button');
+    expect(button, 'the button of the picture').toBeDefined();
+    out.splice(Math.min(index, button ?? index), 2);
+  }
 }
 
 /** R1-152: the page has 1 link to the preview of the full profile. */

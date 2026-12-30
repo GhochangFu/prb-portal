@@ -37,6 +37,8 @@ describe('the CSP and the file store', () => {
       'img-src',
       'font-src',
       'connect-src',
+      // R1-153: pdf.js in a worker of our own origin.
+      'worker-src',
       'object-src',
       'base-uri',
       'form-action',

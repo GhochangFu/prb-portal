@@ -451,6 +451,26 @@ export async function confirmUpload(
   }
 }
 
+const FILE_LOAD_TIMEOUT_MS = 30_000;
+
+/**
+ * The bytes of a signed link of the file store (R1-153), or undefined. The store gets no cookie and
+ * no address of the page, and no cache of the browser keeps the file.
+ */
+export async function loadStoredFile(url: string): Promise<Blob | undefined> {
+  try {
+    const res = await fetch(url, {
+      credentials: 'omit',
+      cache: 'no-store',
+      referrerPolicy: 'no-referrer',
+      signal: AbortSignal.timeout(FILE_LOAD_TIMEOUT_MS),
+    });
+    return res.status === 200 ? await res.blob() : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** GET /candidate/v1/drives/<code>/application/files/<slot>/link: the read link (the url), or undefined. */
 export async function loadFileLink(driveCode: string, slot: string): Promise<string | undefined> {
   try {

@@ -953,5 +953,12 @@
   "upload.needed.date.gt": "{field} {value}-এর পরে",
   "upload.needed.date.gte": "{field} {value} বা তার পরে",
   "upload.needed.date.lt": "{field} {value}-এর আগে",
-  "upload.needed.date.lte": "{field} {value} বা তার আগে"
+  "upload.needed.date.lte": "{field} {value} বা তার আগে",
+  "upload.preview.open": "{title} বড় করে দেখুন",
+  "upload.preview.loading": "প্রিভিউ লোড হচ্ছে।",
+  "upload.preview.failed": "প্রিভিউ লোড হয়নি।",
+  "upload.preview.none": "এই ফাইলের প্রিভিউ নেই।",
+  "upload.preview.page": "পৃষ্ঠা {page}, মোট {pages}",
+  "upload.preview.previous": "আগের পৃষ্ঠা",
+  "upload.preview.next": "পরের পৃষ্ঠা"
 }

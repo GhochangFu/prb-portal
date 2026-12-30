@@ -956,7 +956,8 @@ describe('the files of the page', () => {
     });
     expect(page.container.querySelector('input')).toBeNull();
     expect(page.container.querySelector('form')).toBeNull();
-    // The only buttons: "See the rules and samples" (R1-60) and "Download" (W10).
+    // The only buttons: "See the rules and samples" (R1-60), the picture (R1-153; its name is an
+    // aria-label) and "Download" (W10).
     expect(
       [...page.container.querySelectorAll('button')]
         .map((button) => button.textContent.replace(/\s+/g, ' ').trim())
@@ -965,6 +966,7 @@ describe('the files of the page', () => {
     ).toEqual([
       'See the rules and samples',
       'See the rules and samples',
+      '',
       'Download Madhyamik admit card',
     ]);
     expect(page.container.querySelector('[aria-current="step"] .rb-hstep-name')?.textContent).toBe(

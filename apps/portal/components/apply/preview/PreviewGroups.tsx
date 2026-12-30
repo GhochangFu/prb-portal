@@ -11,8 +11,10 @@ import type { MouseEvent, ReactElement, ReactNode } from 'react';
 import { UPLOADS_STEP, sectionHref } from '../../../lib/drive-paths';
 import { requestSettle } from '../ApplyLive';
 import { profileLineText, readFieldsOf } from '../display';
+import { DocumentPreview } from '../files/DocumentPreview';
 import { formStepsOf } from '../steps';
 import { DetailsList } from '../upload/DetailsList';
+import { shownFileName } from '../upload/file-name';
 import { FilePreview } from '../upload/FilePreview';
 import { ProfileGroup } from './ProfileGroup';
 import { kindOf } from '../upload/slot';
@@ -153,9 +155,22 @@ export function PreviewGroups({
               />
             );
           } else {
-            value = t(lang, 'preview.fileUploaded', {
-              size: formatFileSize(file.sizeBytes ?? 0, lang),
-            });
+            value = (
+              <>
+                {t(lang, 'preview.fileUploaded', {
+                  size: formatFileSize(file.sizeBytes ?? 0, lang),
+                })}
+                <DocumentPreview
+                  lang={lang}
+                  driveCode={view.driveCode}
+                  slot={file.slot}
+                  title={title}
+                  fileName={shownFileName(title, file.contentType)}
+                  checkedAt={file.checkedAt}
+                  maxBytes={file.limits.maxBytes}
+                />
+              </>
+            );
           }
           const document = view.documents.find((item) => item.slot === file.slot);
           return {

@@ -59,7 +59,7 @@ A draft that is in progress keeps its answers and its drive version. A new drive
 - [x] **Task 1:** the keys, the day and the engine (`packages/rules`, `packages/drives`). TC 01 to 12, 22, 24.
 - [x] **Task 2:** the save, the view, the edit, the API and the PDF model. TC 13 to 21, 23.
 - [x] **Task 3:** the pages of the details. TC 25 to 29.
-- [ ] **Task 4:** the preview. TC 40 to 50.
+- [x] **Task 4:** the preview. TC 40 to 50.
 - [ ] **Task 5:** the draft PDF: table, builder, job, clean-up, API. TC 60 to 72, 76.
 - [ ] **Task 6:** the last step of the application. TC 73 to 75.
 - [ ] **Task 7:** the texts and the small points. TC 80 to 89.

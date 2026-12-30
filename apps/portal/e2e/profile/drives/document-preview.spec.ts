@@ -49,6 +49,7 @@ test('TC-R1-153-44 -45 -50 10 JPEG files: 1 link and 1 load for each row on the 
   upload,
 }) => {
   test.setTimeout(120_000);
+  page.setDefaultTimeout(10_000);
   await page.setViewportSize(V390);
   await manyDraft(page, drives, apply, upload, Array(10).fill(JPEG) as Uint8Array[]);
   const traffic = trafficOf(page);
@@ -91,6 +92,7 @@ for (const [name, size] of [
     upload,
   }) => {
     test.setTimeout(90_000);
+  page.setDefaultTimeout(10_000);
     await page.setViewportSize(size);
     await manyDraft(page, drives, apply, upload, [PDF_3, JPEG]);
     const traffic = trafficOf(page);
@@ -140,6 +142,7 @@ test('TC-R1-153-47 -49 files that a preview must not trust; the submit works', a
   upload,
 }) => {
   test.setTimeout(120_000);
+  page.setDefaultTimeout(10_000);
   await page.setViewportSize(V1280);
   const files = [PDF_SCRIPT, PDF_BROKEN, PDF_JPEG_2000, JPEG_100_MP, PDF_3];
   await manyDraft(page, drives, apply, upload, [
@@ -187,6 +190,7 @@ test('TC-R1-153-47 -49 files that a preview must not trust; the submit works', a
 
 test('TC-R1-153-48 10 documents on a slow phone', async ({ page, drives, apply, upload }) => {
   test.setTimeout(180_000);
+  page.setDefaultTimeout(10_000);
   await page.setViewportSize(V390);
   await manyDraft(page, drives, apply, upload, [
     ...(Array(5).fill(JPEG) as Uint8Array[]),

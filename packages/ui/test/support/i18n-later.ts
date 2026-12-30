@@ -742,4 +742,11 @@ export const R1_153_KEYS: readonly string[] = [
   'upload.needed.date.gte',
   'upload.needed.date.lt',
   'upload.needed.date.lte',
+  'upload.preview.open',
+  'upload.preview.loading',
+  'upload.preview.failed',
+  'upload.preview.none',
+  'upload.preview.page',
+  'upload.preview.previous',
+  'upload.preview.next',
 ];
