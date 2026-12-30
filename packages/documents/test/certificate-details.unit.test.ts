@@ -1,51 +1,219 @@
-// R1-153 (plan P7): the details of the certificates are not in the application PDF.
+// R1-153 (owner decision of 2026-12-30): the documents and their details are printed as 1 table.
+import { LEGACY_PAGES_WORST, WIDEST_LETTER, type PdfFacts } from '@prb/drives';
+import { PLACE_MAX } from '@prb/application';
+import { normalizeRecipient } from '@prb/notify';
+import { LIMITS, OBC_COMMUNITIES } from '@prb/profile/rules';
 import { describe, expect, it } from 'vitest';
-import { documentModelOf } from '../src/index.js';
-import { legacyDocumentModelOf } from '../src/legacy/model.js';
-import { F1, legacyView } from '../src/test-support/legacy-seed.js';
+import {
+  LIBRARY,
+  applicationHtmlOf,
+  documentModelOf,
+  findTemplate,
+  legacyLinesDocumentModelOf,
+  sourceDigestOf,
+} from '../src/index.js';
+import {
+  D1,
+  DOCS_SLOTS,
+  D_MIN,
+  documentsDriveEdit,
+  largestOf,
+} from '../src/test-support/documents-seed.js';
+import { E1, FT_EFR, PDF_EFR, efrDrive, efrView } from '../src/test-support/efr-seed.js';
+import { K1, type LegacyCandidate } from '../src/test-support/legacy-seed.js';
+import { seedImages } from '../src/test-support/seed.js';
 
-const label = (en: string) => ({ en, bn: en });
+const edit = documentsDriveEdit();
+const { facts } = efrDrive(edit);
+const pdf = facts.pdf as PdfFacts;
+const options = { formTitle: FT_EFR, checksumKey: K1, pdf };
 
-/** The legacy test drive with 1 certificate of 2 details. */
-function withDetails(config: Record<string, unknown>): void {
-  const rules = config.rules as {
-    form: { sections: object[]; fields: object[] };
-    documents: object[];
-  };
-  rules.form.sections.push({ id: 'certificates', title: label('Certificate details') });
-  const field = { section: 'certificates', required: true };
-  rules.form.fields.push(
-    { ...field, id: 'cert_no', type: 'text', maxLength: 60, label: label('Certificate number') },
-    { ...field, id: 'cert_date', type: 'date', notFuture: true, label: label('Issue date') },
-  );
-  rules.documents.push({
-    id: 'cert',
-    label: label('Test certificate'),
-    details: ['cert_no', 'cert_date'],
-  });
+function modelOf(candidate: LegacyCandidate, uploaded: readonly string[] = DOCS_SLOTS) {
+  return legacyLinesDocumentModelOf(efrView(candidate, edit), { ...options, uploaded });
 }
 
-describe('TC-R1-153-23 the PDF of an application with details', () => {
-  const candidate = {
-    ...F1,
-    values: { ...F1.values, cert_no: 'TESTNO/77', cert_date: '2023-11-21' },
-  };
-  const view = legacyView(candidate, withDetails);
+/** The rows of the 2 pages. */
+function rowsOf(candidate: LegacyCandidate, uploaded?: readonly string[]) {
+  const model = modelOf(candidate, uploaded);
+  return [...(model.documents_page_1 ?? []), ...(model.documents_page_2 ?? [])].flatMap(
+    (item) => item.rows,
+  );
+}
 
-  it('the view has the details', () => {
-    expect(view.values).toMatchObject({ cert_no: 'TESTNO/77', cert_date: '2023-11-21' });
+const D1_ROWS = [
+  ['1', 'Madhyamik admit card or certificate', '-', '-', '-'],
+  ['2', 'Madhyamik mark sheet', '-', '-', '-'],
+  ['3', 'ST certificate', 'TEST/ST/0042', '09/02/2024', 'SDO, Testpur'],
+  ['4', 'Driving licence', 'WB-TEST-0099', '-', '-'],
+].map(([number, name, document_no, issue_date, authority]) => ({
+  number,
+  name,
+  document_no,
+  issue_date,
+  authority,
+}));
+
+describe('TC-R1-153-23 the details are not answers of the form in the PDF', () => {
+  it.each(['en', 'bn'] as const)('no section and no line has a detail (%s)', (language) => {
+    const view = efrView(D1, edit);
+    const standard = documentModelOf(view, language, { uploaded: DOCS_SLOTS });
+    expect(JSON.stringify(standard.sections)).not.toContain('TEST/ST');
+    expect(JSON.stringify(standard.sections)).not.toContain('WB-TEST-0099');
+    expect(JSON.stringify(modelOf(D1).pdf_lines)).not.toContain('WB-TEST-0099');
+  });
+});
+
+describe('TC-R1-153-100 the rows of the table', () => {
+  it('1 row for each uploaded document that the answers need', () => {
+    expect(rowsOf(D1, ['photo', 'signature', ...DOCS_SLOTS])).toEqual(D1_ROWS);
+    expect(rowsOf(D_MIN)).toEqual(D1_ROWS.slice(0, 2));
   });
 
-  it.each(['en', 'bn'] as const)('the standard model has no detail (%s)', (language) => {
-    const model = documentModelOf(view, language);
-    expect(model).toStrictEqual(documentModelOf(legacyView(F1), language));
-    expect(JSON.stringify(model)).not.toContain('TESTNO');
+  it('a document with no file has no row, and the numbers run on', () => {
+    const rows = rowsOf(D1, ['document.madhyamik', 'document.st']);
+    expect(rows.map((row) => [row.number, row.name])).toEqual([
+      ['1', 'Madhyamik admit card or certificate'],
+      ['2', 'ST certificate'],
+    ]);
   });
 
-  it('the legacy model has no detail', () => {
-    const options = { formTitle: undefined, checksumKey: 'a'.repeat(64) };
-    expect(legacyDocumentModelOf(view, options)).toStrictEqual(
-      legacyDocumentModelOf(legacyView(F1), options),
+  it('no uploaded document: no table', () => {
+    const model = modelOf(D1, []);
+    expect(model.documents_page_1).toBeUndefined();
+    expect(model.documents_page_2).toBeUndefined();
+  });
+
+  it('the largest application has 11 rows, and the table can go on on page 2', () => {
+    const model = modelOf(largestOf('BURDWAN SADAR SUBDIVISION '));
+    const [first] = model.documents_page_1 ?? [];
+    const [second] = model.documents_page_2 ?? [];
+    const rows = [...(first?.rows ?? []), ...(second?.rows ?? [])];
+    expect(rows.map((row) => row.number)).toEqual(
+      Array.from({ length: 11 }, (_, index) => String(index + 1)),
     );
+    if (first !== undefined && second !== undefined) {
+      expect(first.title).toBe('Documents submitted');
+      expect(second.title).toBe('Documents submitted (continued)');
+    }
+  });
+});
+
+describe('TC-R1-153-102 a drive version with no details', () => {
+  const find = (code: string, lines: boolean, documents: boolean) =>
+    findTemplate('application_pdf', code, LIBRARY, { lines, documents })?.version;
+
+  it('keeps its template version; a version with details gets the new one', () => {
+    expect(find('application_pdf_legacy', true, false)).toBe(9);
+    expect(find('application_pdf_legacy', true, true)).toBe(10);
+    expect(find('application_pdf_legacy', false, false)).toBe(8);
+    expect(find('application_pdf_legacy', false, true)).toBeUndefined();
+    expect(find('application_pdf_standard', false, false)).toBe(2);
+    expect(find('application_pdf_standard', false, true)).toBe(3);
+  });
+
+  it('its model has no key of the table', () => {
+    const model = legacyLinesDocumentModelOf(efrView(E1), {
+      ...options,
+      pdf: PDF_EFR as unknown as PdfFacts,
+    });
+    expect(Object.keys(model).filter((key) => key.startsWith('documents'))).toEqual([]);
+    expect(documentModelOf(efrView(E1), 'en')).not.toHaveProperty('documents');
+  });
+});
+
+describe('TC-R1-153-104 the longest texts of the drive check', () => {
+  it('are the limits of their sources', () => {
+    expect(LEGACY_PAGES_WORST).toMatchObject({
+      husbandName: LIMITS.husbandName,
+      line: LIMITS.line,
+      postOffice: LIMITS.postOffice,
+      policeStation: LIMITS.policeStationName,
+      district: LIMITS.districtName,
+      railwayStation: LIMITS.railwayStation,
+      state: 'Dadra and Nagar Haveli and Daman and Diu'.length,
+      grade: LIMITS.grade,
+      religion: LIMITS.religionOther,
+      place: PLACE_MAX,
+      obcCommunity: Math.max(...OBC_COMMUNITIES.map((item) => item.name.length)) + 3,
+    });
+    // An address of the largest length is good, and 1 more letter is refused.
+    const email = (length: number) => {
+      const domain = `@${'d'.repeat(60)}.${'e'.repeat(60)}.${'f'.repeat(60)}.test`;
+      return 'w'.repeat(length - domain.length) + domain;
+    };
+    expect(normalizeRecipient('email', email(LEGACY_PAGES_WORST.email))).toHaveLength(254);
+    expect(() => normalizeRecipient('email', email(LEGACY_PAGES_WORST.email + 1))).toThrow();
+  });
+
+  it('an application of the widest letter keeps 2 pages', () => {
+    const model = modelOf(largestOf(WIDEST_LETTER));
+    expect(['f3', 'f4']).toContain(model.fit_page_1);
+    expect(['f3', 'f4']).toContain(model.fit_page_2);
+  });
+});
+
+describe('TC-R1-153-105 the standard form', () => {
+  const images = seedImages();
+  const htmlOf = (language: 'en' | 'bn') => {
+    const template = findTemplate('application_pdf', 'application_pdf_standard', LIBRARY, {
+      documents: true,
+    });
+    if (template === undefined) throw new Error('no template');
+    const model = documentModelOf(efrView(D1, edit), language, { uploaded: DOCS_SLOTS });
+    return applicationHtmlOf({
+      template,
+      language,
+      model,
+      images: { photo: images.photo.print, signature: images.signature.print },
+    });
+  };
+
+  it('has the same table in English', () => {
+    const model = documentModelOf(efrView(D1, edit), 'en', { uploaded: DOCS_SLOTS });
+    expect(model.documents?.[0]).toMatchObject({
+      title: 'Documents submitted',
+      head_authority: 'Issuing authority',
+    });
+    expect(model.documents?.[0]?.rows[2]).toEqual({
+      number: '3',
+      name: 'ST certificate',
+      document_no: 'TEST/ST/0042',
+      issue_date: '09/02/2024',
+      authority: 'SDO, Testpur',
+    });
+    expect(htmlOf('en').split('TEST/ST/0042')).toHaveLength(2);
+  });
+
+  it('has the Bengali texts and digits', () => {
+    const html = htmlOf('bn');
+    expect(html).toContain('০৯/০২/২০২৪');
+    expect(html).not.toContain('Documents submitted');
+  });
+});
+
+describe('TC-R1-153-109 the draft PDF and the final PDF', () => {
+  it('have the same table', () => {
+    const view = efrView(D1, edit);
+    const draft = legacyLinesDocumentModelOf(view, {
+      ...options,
+      checksumKey: '',
+      uploaded: DOCS_SLOTS,
+      draft: true,
+    });
+    const final = modelOf(D1);
+    expect(draft.documents_page_1).toEqual(final.documents_page_1);
+    expect(draft.documents_page_2).toEqual(final.documents_page_2);
+    expect(draft.fit_page_1).toBe(final.fit_page_1);
+  });
+
+  it('another file set gives another digest', () => {
+    const digest = (uploaded: readonly string[]) =>
+      sourceDigestOf({
+        model: modelOf(D1, uploaded),
+        images: { photo: 'a', signature: 'b' },
+        template: { code: 'application_pdf_legacy', version: 10 },
+        language: 'en',
+      });
+    expect(digest(DOCS_SLOTS)).not.toBe(digest(DOCS_SLOTS.slice(0, 2)));
   });
 });

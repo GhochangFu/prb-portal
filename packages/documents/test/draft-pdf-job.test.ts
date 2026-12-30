@@ -12,7 +12,10 @@ import {
 } from '../src/draft.js';
 import { runDraftPdf, runDraftPdfSweep } from '../src/jobs/draft-job.js';
 import { runApplicationPdf } from '../src/jobs/pdf-job.js';
+import { D1, documentsDriveEdit } from '../src/test-support/documents-seed.js';
+import { efrSeedOptions } from '../src/test-support/efr-seed.js';
 import { createFakeRenderer } from '../src/test-support/fake-renderer.js';
+import { K1 } from '../src/test-support/legacy-seed.js';
 import { DATABASE, DRIVE, useDocumentsWorld, type DocumentsWorld } from './support/world.js';
 
 const world = useDocumentsWorld();
@@ -112,8 +115,15 @@ async function request(
   const state = options.state ?? 'requested';
   await w.sql(DATABASE, (client) =>
     client.query(
-      "insert into application_draft_pdf (public_id, candidate_id, source_digest, config_version, state, error_code, requested_at, made_at) values ($1, $2, $3, 1, $4, case when $4 = 'failed' then 'render_failed' end, $5, case when $4 = 'made' then $5::timestamptz end)",
-      [id, candidateId, draftPdfDigestOf(source), state, options.requestedAt ?? NOW],
+      "insert into application_draft_pdf (public_id, candidate_id, source_digest, config_version, state, error_code, requested_at, made_at) values ($1, $2, $3, $6, $4, case when $4 = 'failed' then 'render_failed' end, $5, case when $4 = 'made' then $5::timestamptz end)",
+      [
+        id,
+        candidateId,
+        draftPdfDigestOf(source),
+        state,
+        options.requestedAt ?? NOW,
+        source.configVersion,
+      ],
     ),
   );
   return id;
@@ -161,6 +171,26 @@ describe('R1-153 the job draft-pdf', () => {
     );
     const events = await w.events('application.draft_pdf');
     expect(events.map((event) => event.action)).toEqual(['application.draft_pdf_made']);
+  });
+
+  it('TC-R1-153-106 the draft prints the documents of its record, as the final PDF', async () => {
+    const w = world();
+    const { applicationId, candidateId } = await w.seed({
+      ...efrSeedOptions(D1, { configVersion: 154, edit: documentsDriveEdit() }),
+      documentSlots: ['document.madhyamik', 'document.st'],
+    });
+    const source = { ...(await sourceOf(w, applicationId)), configVersion: 154 };
+    const id = await request(w, candidateId, source);
+    const { deps: d, renderer } = deps(w);
+    await expect(runDraftPdf(d, job(id), run())).resolves.toEqual({ status: 'made' });
+    await runApplicationPdf({ ...d, checksumKey: K1 }, { driveCode: DRIVE, applicationId }, run());
+    const [draft, final] = renderer.calls.map(
+      (html) => /<table class="docs">[\s\S]*?<\/table>/.exec(html)?.[0],
+    );
+    expect(draft).toContain('TEST/ST/0042');
+    expect(draft).not.toContain('Madhyamik mark sheet');
+    expect(final).toBe(draft);
+    expect(JSON.stringify(w.logs)).not.toContain('TEST/ST');
   });
 
   it('TC-R1-153-65 a store error is tried again, and the last attempt marks the row as failed', async () => {

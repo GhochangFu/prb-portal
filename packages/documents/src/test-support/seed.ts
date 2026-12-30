@@ -197,6 +197,8 @@ export interface SeedOptions {
   profile?: DraftProfile;
   /** The form values over the profile values. Default: the 6 fixed values of R1-17. */
   values?: DraftValues;
+  /** R1-153: the slots of the checked document files. Default: none. */
+  documentSlots?: readonly string[];
 }
 
 /** The 6 fixed form values of a seed with no option `values`. */
@@ -294,6 +296,16 @@ export async function seedSubmittedApplication(
           printKey === null ? null : sha256(print),
           printState,
         ],
+      ),
+    );
+  }
+
+  for (const [index, slot] of (options.documentSlots ?? []).entries()) {
+    const key = newObjectKey(driveCode);
+    await world.audit.guardOff(database, (client) =>
+      client.query(
+        "insert into application_file (candidate_id, upload_id, slot, object_key, content_type, size_bytes, sha256, config_version, state, issued_at, checked_at) values ($1, $2, $3, $4, 'application/pdf', 1000, $5, $6, 'checked', now(), now())",
+        [candidateId, key.slice(-26), slot, key, sha256(new Uint8Array([index])), version],
       ),
     );
   }
