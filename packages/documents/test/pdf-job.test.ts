@@ -777,6 +777,20 @@ describe('runApplicationPdf', () => {
     );
   }
 
+  it('TC-R1-152-48 (PDF) the standard PDF has the stored year, not the year of the snapshot', async () => {
+    const w = world();
+    const { applicationId } = await w.seed();
+    await patchSnapshot(w, applicationId, (snapshot) => {
+      Object.assign(snapshot, {
+        education: [{ level: 'madhyamik', board: 'WBBSE', year: 2009, rollNumber: null }],
+      });
+    });
+    const { deps, renderer } = setup(w);
+    await runApplicationPdf(deps, job(applicationId), run());
+    expect(renderer.calls[0]).toContain('<td>2011</td>');
+    expect(renderer.calls[0]).not.toContain('2009');
+  });
+
   it('R1-61 merge PDF job renders a snapshot stored before R1-61 and reads the new keys as null', async () => {
     const w = world();
     const { applicationId } = await w.seed();
