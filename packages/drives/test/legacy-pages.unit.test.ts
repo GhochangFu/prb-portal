@@ -156,21 +156,20 @@ describe('the measure of the pages', () => {
     authority: 'SDO, Testpur',
   });
 
-  it('a small application: the largest letters and the table on page 1', () => {
+  it('a small application: the largest letters', () => {
     expect(legacyPagesFitOf({ ...small, documents: [row(0, 'SC certificate')] })).toEqual({
       page1: 'f0',
       page2: 'f0',
-      documentsOnPage1: 1,
     });
   });
 
-  it('a long table goes to page 2, or starts on page 1, before the letters get small', () => {
+  it('TC-R1-153-110 a long table makes only the letters of page 2 smaller', () => {
     const rows = Array.from({ length: 11 }, (_, index) =>
       row(index, 'Domicile certificate of West Bengal '.repeat(4)),
     );
     const fit = legacyPagesFitOf({ ...small, documents: rows });
-    expect(fit?.documentsOnPage1).toBeLessThan(11);
-    expect(PAGE_FITS.indexOf(fit?.page1 ?? 'f4')).toBeLessThan(PAGE_FITS.indexOf('f3'));
+    expect(fit?.page1).toBe('f0');
+    expect(fit?.page2).not.toBe('f0');
   });
 
   it('null for texts that no size can hold', () => {

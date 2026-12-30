@@ -32,12 +32,9 @@ function modelOf(candidate: LegacyCandidate, uploaded: readonly string[] = DOCS_
   return legacyLinesDocumentModelOf(efrView(candidate, edit), { ...options, uploaded });
 }
 
-/** The rows of the 2 pages. */
+/** The rows of the table. */
 function rowsOf(candidate: LegacyCandidate, uploaded?: readonly string[]) {
-  const model = modelOf(candidate, uploaded);
-  return [...(model.documents_page_1 ?? []), ...(model.documents_page_2 ?? [])].flatMap(
-    (item) => item.rows,
-  );
+  return (modelOf(candidate, uploaded).documents_table ?? []).flatMap((item) => item.rows);
 }
 
 const D1_ROWS = [
@@ -78,23 +75,33 @@ describe('TC-R1-153-100 the rows of the table', () => {
   });
 
   it('no uploaded document: no table', () => {
-    const model = modelOf(D1, []);
-    expect(model.documents_page_1).toBeUndefined();
-    expect(model.documents_page_2).toBeUndefined();
+    expect(modelOf(D1, []).documents_table).toBeUndefined();
   });
 
-  it('the largest application has 11 rows, and the table can go on on page 2', () => {
-    const model = modelOf(largestOf('BURDWAN SADAR SUBDIVISION '));
-    const [first] = model.documents_page_1 ?? [];
-    const [second] = model.documents_page_2 ?? [];
-    const rows = [...(first?.rows ?? []), ...(second?.rows ?? [])];
-    expect(rows.map((row) => row.number)).toEqual(
+  it('TC-R1-153-110 the largest application has 1 table with its 11 rows', () => {
+    const tables = modelOf(largestOf('BURDWAN SADAR SUBDIVISION ')).documents_table ?? [];
+    expect(tables).toHaveLength(1);
+    expect(tables[0]?.title).toBe('Documents submitted');
+    expect(tables[0]?.rows.map((row) => row.number)).toEqual(
       Array.from({ length: 11 }, (_, index) => String(index + 1)),
     );
-    if (first !== undefined && second !== undefined) {
-      expect(first.title).toBe('Documents submitted');
-      expect(second.title).toBe('Documents submitted (continued)');
-    }
+  });
+
+  it('TC-R1-153-110 the table is directly before the declaration, and the education is on page 1', () => {
+    const template = findTemplate('application_pdf', 'application_pdf_legacy', undefined, {
+      lines: true,
+      documents: true,
+    });
+    const html = template?.texts.en.html ?? '';
+    const [page1 = '', page2 = ''] = html.split('<section class="page p2');
+    expect(page1).toContain('class="edu"');
+    expect(page1.indexOf('class="edu"')).toBeGreaterThan(page1.indexOf('class="abox"'));
+    expect(page1).not.toContain('class="docs"');
+    expect(page2).not.toContain('class="edu"');
+    expect(page2.split('class="docs"')).toHaveLength(2);
+    expect(page2).toMatch(
+      /\{\{\/each\}\}\s*<\/table>\s*\{\{\/each\}\}\s*<p class="dh">Declaration :/,
+    );
   });
 });
 
@@ -201,8 +208,7 @@ describe('TC-R1-153-109 the draft PDF and the final PDF', () => {
       draft: true,
     });
     const final = modelOf(D1);
-    expect(draft.documents_page_1).toEqual(final.documents_page_1);
-    expect(draft.documents_page_2).toEqual(final.documents_page_2);
+    expect(draft.documents_table).toEqual(final.documents_table);
     expect(draft.fit_page_1).toBe(final.fit_page_1);
   });
 

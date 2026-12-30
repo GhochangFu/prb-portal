@@ -109,11 +109,9 @@ test.describe('TC-R1-153-108 the application with the table', () => {
       expect(PAGE_FIT_POINTS[model.fit_page_2]).toBeGreaterThanOrEqual(points);
 
       const text = legacyPagesTextOf(model);
-      const first = model.documents_page_1?.[0]?.rows ?? [];
-      const second = model.documents_page_2?.[0]?.rows ?? [];
       const measured = [
-        page1HeightOf(text, model.fit_page_1, first),
-        page2PageHeightOf(text, model.fit_page_2, second),
+        page1HeightOf(text, model.fit_page_1),
+        page2PageHeightOf(text, model.fit_page_2),
       ];
       const real = await realHeights(page, htmlOf(candidate));
       expect(real).toHaveLength(2);
@@ -141,7 +139,15 @@ test.describe('TC-R1-153-108 the application with the table', () => {
         .flat()
         .map((item) => item.text)
         .join('\n');
-      expect(all.split('Documents submitted').length - 1).toBeGreaterThanOrEqual(1);
+      // TC-R1-153-110: 1 table, on page 2, before the declaration; the education is on page 1.
+      expect(all).not.toContain('continued');
+      const [one = [], two = []] = lines.map((items) => items.map((item) => item.text));
+      const at = (items: string[], text: string) => items.findIndex((item) => item.includes(text));
+      expect(at(one, 'Documents submitted')).toBe(-1);
+      expect(at(one, 'Name of Examination')).toBeGreaterThan(at(one, 'POLICE STATION'));
+      expect(at(two, 'Name of Examination')).toBe(-1);
+      expect(at(two, 'Documents submitted')).toBeGreaterThan(at(two, 'Religion'));
+      expect(at(two, 'Declaration :')).toBeGreaterThan(at(two, 'Documents submitted'));
       if (candidate === D1) {
         for (const value of ['TEST/ST/0042', '09/02/2024', 'SDO, Testpur', 'WB-TEST-0099']) {
           expect(all.split(value), value).toHaveLength(2);
