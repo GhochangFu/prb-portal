@@ -29,6 +29,11 @@ const pictures = (page: Page): Locator =>
   main(page).locator('.rb-docthumb :is(img, canvas)[data-ready]');
 
 async function scrollToAll(page: Page): Promise<void> {
+  // The first scroll waits for a result: on a slow page the rows watch the screen only after the start
+  // of React, and a row that the scroll left before that loads when it comes back on the screen.
+  const first = rowOf(page, SLOTS[0] ?? '');
+  await first.scrollIntoViewIfNeeded();
+  await expect(first.locator('[data-ready], .rb-docthumb-none')).toBeVisible({ timeout: 30_000 });
   for (const slot of SLOTS) {
     await rowOf(page, slot).scrollIntoViewIfNeeded();
     // A row loads when the browser draws it on the screen: a scroll by hand takes more than 1 frame.
