@@ -78,7 +78,7 @@ A draft that is in progress keeps its answers and its drive version. A new drive
 - [x] **Task 6:** the last step of the application. TC 73 to 75.
 - [x] **Task 7:** the texts and the small points. TC 80 to 89.
 - [x] **Task 7a:** the table of the documents in the PDF, and the warning at the details. TC 91 to 95, 100 to 110.
-- [ ] **Task 8:** the guide script, README, deploy notes, measures, item gate, pull request. TC 90.
+- [x] **Task 8:** the guide script, README, deploy notes, measures, item gate, pull request. TC 90.
 
 Each task has its `test(red)` commit first.
 
