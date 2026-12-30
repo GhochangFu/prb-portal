@@ -5,6 +5,7 @@ import type request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { IPA, expectError, records, type ApiApp } from './account-world.js';
 import {
+  EDU_B,
   EDU_W,
   P1,
   P1_FORM,
@@ -114,13 +115,13 @@ describe('requests at the same time on 1 draft', () => {
       const made = await atVersion2(w, c);
       const answers = await together(
         () => saveSection(c, made.cookie, DBW, 'personal', 2, {}),
-        () => saveSection(c, made.cookie, DBW, 'education', 2, EDU_W),
+        () => saveSection(c, made.cookie, DBW, 'education', 2, EDU_B),
       );
       expect(answers.map((res) => res.status).sort(), `run ${String(run)}`).toEqual([200, 409]);
       const index = answers.findIndex((res) => res.status === 200);
       const sections: [string, Record<string, unknown>][] = [
         ['personal', {}],
-        ['education', EDU_W],
+        ['education', EDU_B],
       ];
       const won = sections[index];
       const lost = sections[1 - index];
@@ -133,7 +134,11 @@ describe('requests at the same time on 1 draft', () => {
         ['personal', 'service', 'education'].filter((id) => id === 'service' || id === won[0]),
       );
       // The values of the refused section are not stored either.
-      expect(row?.field_values).toStrictEqual({ ...P1_FORM, ...SVC_N, ...won[1] });
+      expect(row?.field_values).toStrictEqual({
+        ...P1_FORM,
+        ...SVC_N,
+        ...(won[0] === 'education' ? EDU_W : {}),
+      });
       expect((await auditOf(w, made.id)).events).toHaveLength(3);
 
       // The refused section with the new version.

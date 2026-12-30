@@ -8,6 +8,7 @@ import { MIGRATOR, driveDb, withAdmin, withLogin } from '@prb/test-world';
 import { describe, expect, it } from 'vitest';
 import type { Row } from './account-world.js';
 import {
+  EDU_B,
   EDU_W,
   P1,
   P1_FORM,
@@ -49,10 +50,10 @@ describe('the audit and the storage of the application draft', () => {
       (await saveSection(c, p1.cookie, DBW, 'service', 1, { ...SVC_N, nco: true })).status,
     ).toBe(409);
     expect(
-      (await saveSection(c, p1.cookie, DBW, 'education', 2, { ...EDU_W, class_x_year: 1969 }))
+      (await saveSection(c, p1.cookie, DBW, 'education', 2, { ...EDU_B, class_x_year: 2011 }))
         .status,
     ).toBe(422);
-    expect((await saveSection(c, p1.cookie, DBW, 'education', 2, EDU_W)).status).toBe(200);
+    expect((await saveSection(c, p1.cookie, DBW, 'education', 2, EDU_B)).status).toBe(200);
 
     const events = await driveEvents(w, DBW);
     expect(events.map((row) => row.action)).toEqual([
@@ -125,7 +126,7 @@ describe('the audit and the storage of the application draft', () => {
     expect((await saveSection(c, p1.cookie, DBW, 'personal', 1, {})).status).toBe(200);
     const saved = await saveSection(c, p1.cookie, DBW, 'service', 2, service);
     expect(saved.status, saved.text).toBe(200);
-    expect((await saveSection(c, p1.cookie, DBW, 'education', 3, EDU_W)).status).toBe(200);
+    expect((await saveSection(c, p1.cookie, DBW, 'education', 3, EDU_B)).status).toBe(200);
 
     const row = await draftRow(w, DBW, p1.id);
     expect(row).toMatchObject({

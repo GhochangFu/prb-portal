@@ -47,7 +47,9 @@ export function sectionStates(
   const failed = new Set(result.fieldErrors.map((error) => fieldOfPath(error.path)));
   // A profile field that showIf hides is not stored (merge.ts), so it is not compared.
   const visible = new Set(result.visibleFields);
-  const fromProfile = new Set(profile.fromProfile);
+  // R1-152: an exam year is compared also when the profile has none: a typed year of an old draft
+  // is no longer used, so the candidate must see the section again.
+  const fromProfile = new Set([...profile.fromProfile, ...Object.keys(profile.examYears ?? {})]);
   return rules.form.sections.map((section) => {
     if (!savedSections.includes(section.id)) {
       return { id: section.id, state: 'not_started' };
@@ -295,6 +297,7 @@ export function buildDraftView(input: {
     declarations: storedDeclarationsOf(draft.declarations),
     documents: documentRowsOf(facts, rules, effective),
     applicantName: input.applicantName,
+    ...(profile.examYears === undefined ? {} : { examYears: { ...profile.examYears } }),
     ...(submitted?.edited === true ? { edited: true } : {}),
     ...(submitted === undefined && input.profileChanged === true ? { profileChanged: true } : {}),
   };

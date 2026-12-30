@@ -8,6 +8,7 @@ import { eventsOf, expectError } from './account-world.js';
 import {
   APP,
   BIG_SECTIONS,
+  EDU_B,
   EDU_W,
   P1,
   P1_FORM,
@@ -427,12 +428,7 @@ describe('the save of a section of an application draft', () => {
     }
 
     // (d) hs_passed false hides hs_year and graduation_year.
-    const d = await saveSection(c, p1.cookie, DBW, 'education', 4, {
-      class_x_year: 2011,
-      hs_passed: false,
-      hs_year: 2013,
-      graduation_year: 2016,
-    });
+    const d = await saveSection(c, p1.cookie, DBW, 'education', 4, { hs_passed: false });
     expect(d.status, d.text).toBe(200);
     const afterD = await stored();
     expect(afterD).toMatchObject({ class_x_year: 2011, hs_passed: false });
@@ -458,7 +454,7 @@ describe('the save of a section of an application draft', () => {
     expect(a.status, a.text).toBe(200);
     expect(statesOf(a)).toEqual(['not_started', 'complete', 'not_started']);
 
-    const b = await saveSection(c, p1.cookie, DBW, 'education', 2, EDU_W);
+    const b = await saveSection(c, p1.cookie, DBW, 'education', 2, EDU_B);
     expect(b.status, b.text).toBe(200);
     expect(bodyOf(b).version).toBe(3);
     expect(statesOf(b)[2]).toBe('complete');
@@ -599,7 +595,7 @@ describe('the save of a section of an application draft', () => {
     setClock(w, '2024-04-05T18:29:59.999Z');
     c = await w.c();
     const cookie = await w.login(c, p1.mobile, p1.password);
-    const a = await saveSection(c, cookie, DBW, 'education', 2, EDU_W);
+    const a = await saveSection(c, cookie, DBW, 'education', 2, EDU_B);
     expect(a.status, a.text).toBe(200);
     expect(bodyOf(a).version).toBe(3);
 
@@ -611,7 +607,7 @@ describe('the save of a section of an application draft', () => {
         409,
         'drive_not_open',
       );
-      expectError(await saveSection(c, cookie, DBW, 'education', 3, EDU_W), 409, 'drive_not_open');
+      expectError(await saveSection(c, cookie, DBW, 'education', 3, EDU_B), 409, 'drive_not_open');
       // (d) The read.
       const d = await readDraft(c, cookie, DBW);
       expect(d.status, d.text).toBe(200);

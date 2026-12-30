@@ -208,6 +208,8 @@ const draftView = z.object({
   }),
   documents: z.array(draftDocument),
   applicantName: z.string(),
+  // R1-152: an API of before it does not send the key.
+  examYears: z.record(z.string(), z.number().nullable()).exactOptional(),
   // R1-147: an API of before it does not send the 2 keys.
   profileChanged: z.boolean().exactOptional(),
   edited: z.boolean().exactOptional(),

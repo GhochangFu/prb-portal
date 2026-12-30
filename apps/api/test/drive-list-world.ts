@@ -21,7 +21,7 @@ import type pg from 'pg';
 import type request from 'supertest';
 import { afterAll, expect } from 'vitest';
 import { P1 as PASSWORD, T0, type ApiApp } from './account-world.js';
-import { ADDR1, ADDR3, EDU1, LANG1, useProfileWorld, type ProfileWorld } from './profile-world.js';
+import { ADDR1, ADDR3, EDU3, LANG1, useProfileWorld, type ProfileWorld } from './profile-world.js';
 
 export const DRIVES = '/candidate/v1/drives';
 
@@ -205,7 +205,7 @@ export async function cand(
         communication: null,
       },
     ],
-    ['education', { items: EDU1 }],
+    ['education', { items: EDU3 }],
     ['languages', { items: LANG1 }],
   ];
   for (const [version, [section, body]] of steps.entries()) {

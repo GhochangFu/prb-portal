@@ -13,7 +13,7 @@ import { expect } from 'vitest';
 import type { ApiApp, Row } from './account-world.js';
 import { P1, P2 } from './account-world.js';
 import { DECL } from './declaration-world.js';
-import { EDU_W, SVC_N } from './draft-world.js';
+import { EDU_B, SVC_N } from './draft-world.js';
 import { bare, publishDb } from './drive-list-world.js';
 import { ADDR1, type ProfileWorld } from './profile-world.js';
 import { B0, SIGNATURE, countsOf, draftRow, saveSection, start, up } from './submit-world.js';
@@ -317,7 +317,7 @@ export async function publishW2(world: SubmitWorld): Promise<void> {
 /**
  * A complete draft of DBW on the current version: the start, each form section (personal: on a
  * form with criminal_case, govt_employed and criminal_case false; service SVC_N; education
- * EDU_W), the photo and the signature, the 2 upload declarations. `values` changes the value of a
+ * EDU_B), the photo and the signature, the 2 upload declarations. `values` changes the value of a
  * field in its section. The account and the draft version.
  */
 export async function completeDraft(
@@ -333,7 +333,7 @@ export async function completeDraft(
     personal:
       fieldOf('criminal_case') === undefined ? {} : { govt_employed: false, criminal_case: false },
     service: { ...SVC_N },
-    education: { ...EDU_W },
+    education: { ...EDU_B },
   };
   for (const [id, value] of Object.entries(values)) {
     const field = fieldOf(id);

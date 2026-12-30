@@ -10,7 +10,7 @@ import { driveDb, withAdmin } from '@prb/test-world';
 import type request from 'supertest';
 import { beforeEach, expect } from 'vitest';
 import type { ApiApp, Row } from './account-world.js';
-import { APP, EDU_W, SVC_H, call, type CallOptions, type CandValues } from './draft-world.js';
+import { APP, EDU_B, SVC_H, call, type CallOptions, type CandValues } from './draft-world.js';
 import { P1, cand, readDraft, saveSection, start, up, useFilesWorld } from './files-world.js';
 import { DECL } from './declaration-world.js';
 import type { Cand } from './drive-list-world.js';
@@ -33,6 +33,7 @@ export {
 } from './files-world.js';
 export {
   APP,
+  EDU_B,
   EDU_W,
   SECTION,
   SVC_H,
@@ -174,11 +175,11 @@ export async function fillDraft(
 export const D4_SECTIONS: [string, Record<string, unknown>][] = [
   ['personal', {}],
   ['service', SVC_H(3, 0, 0)],
-  ['education', EDU_W],
+  ['education', EDU_B],
 ];
 
 /** D4: a new account (P1 by default) with the 3 sections saved (service SVC_H(3, 0, 0), education
- *  EDU_W) and the photo and the signature checked. The account and the draft version. */
+ *  EDU_B) and the photo and the signature checked. The account and the draft version. */
 export async function draftD4(
   w: ProfileWorld,
   c: ApiApp,
@@ -202,7 +203,7 @@ export async function draftD4s(
     ['personal', {}],
     ['department', { departmental: false }],
     ['post', { post_option: 'UB', paper_language: 'BN' }],
-    ['education', { class_x_year: 2011, hs_year: 2013, graduation_year: 2016 }],
+    ['education', {}],
   ]);
 }
 

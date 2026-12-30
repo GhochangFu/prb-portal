@@ -8,7 +8,7 @@
 // P9; personal and the education items have the new keys of R1-61). The application draft
 // also takes the names of the applicant from it.
 import type { CandidateAccount } from '@prb/accounts';
-import type { ProfileInput } from '@prb/eligibility';
+import type { ExamYears, ProfileInput } from '@prb/eligibility';
 import {
   buildProfileView,
   highestEducationLevel,
@@ -31,6 +31,17 @@ export interface ProfileSnapshot {
 /** The highest education level of a snapshot (the column education_level), else null. */
 export function educationLevelOf(snapshot: ProfileSnapshot): string | null {
   return highestEducationLevel(snapshot.education);
+}
+
+/** R1-152: the year of pass of the 3 levels that a drive form can ask for. */
+function examYearsOf(education: ProfileView['education']): ExamYears {
+  const yearOf = (level: string): number | null =>
+    education.find((item) => item.level === level)?.year ?? null;
+  return {
+    madhyamik: yearOf('madhyamik'),
+    higher_secondary: yearOf('higher_secondary'),
+    graduation: yearOf('graduation'),
+  };
 }
 
 /** The eligibility input and the snapshot of 1 read of the profile, and the time of its last write
@@ -66,6 +77,7 @@ export async function profileOf(
       // R1-87: the codes of the same view as the snapshot (never the police station code).
       permanentDistrictCode: view.address?.permanent.district?.code ?? null,
       permanentSubdivisionCode: view.address?.permanent.subdivision?.code ?? null,
+      examYears: examYearsOf(view.education),
       completeSections: view.completeSections,
       // R1-61 D5 (P9): the sections that the final submit still needs.
       pendingSections: view.pendingSections,

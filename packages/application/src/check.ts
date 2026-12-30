@@ -1,8 +1,7 @@
 import type { CandidateResult } from '@prb/drives';
-import { areaFieldsOf } from '@prb/drives';
 import { LIMITS } from '@prb/rules';
 import type { RuleConfig, RuleError } from '@prb/rules';
-import { mergeWithResult, storedWithResult } from './merge.js';
+import { mergeWithResult, profileOnlyFields, storedWithResult } from './merge.js';
 import { isAccessor, isPlainObject, ownValue } from './own.js';
 import type { FieldIssue, ProfileFormValues } from './types.js';
 
@@ -84,8 +83,9 @@ export function checkSection(
   if (keys.length > sectionFields.size) {
     return wholeBody(rules, 'too_large', storedValues, profile);
   }
-  // R1-87 (P6): an area field is never a value of the body, also when the profile gives none.
-  const fromProfile = new Set([...profile.fromProfile, ...areaFieldsOf(rules)]);
+  // An area field (R1-87 P6) or an exam year (R1-152) is never a value of the body, also when the
+  // profile gives none.
+  const fromProfile = new Set([...profile.fromProfile, ...profileOnlyFields(rules, profile)]);
   const refused = new Map<string, FieldIssue>();
   const unknown: FieldIssue[] = [];
   const accepted = new Map<string, unknown>();

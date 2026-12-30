@@ -1,4 +1,4 @@
-import { NO_CLAIM_VALUES, driveValuesOf } from '@prb/eligibility';
+import { NO_CLAIM_VALUES, driveValuesOf, examYearsOf } from '@prb/eligibility';
 import type { ProfileFacts } from '@prb/eligibility';
 import type { RuleConfig } from '@prb/rules';
 import type { DraftValue, DraftValues, ProfileFormValues } from './types.js';
@@ -7,7 +7,7 @@ import type { DraftValue, DraftValues, ProfileFormValues } from './types.js';
  * driveValuesOf without the keys of NO_CLAIM_VALUES (claims and choices are never prefilled, L4).
  * A key with the same value in each set goes to `values` and `fromProfile` (in the key order of
  * driveValuesOf). A key whose values differ goes to `allowedOptions` with its text values, in the
- * order of the sets. Never throws.
+ * order of the sets. The exam years of the profile come last (R1-152). Never throws.
  */
 export function profileFormValues(profile: ProfileFacts, rules: RuleConfig): ProfileFormValues {
   const sets = driveValuesOf(profile, rules);
@@ -43,5 +43,17 @@ export function profileFormValues(profile: ProfileFacts, rules: RuleConfig): Pro
       allowedOptions[key] = texts;
     }
   }
-  return { values, fromProfile, allowedOptions };
+  const examYears = examYearsOf(profile, rules);
+  for (const [id, year] of Object.entries(examYears ?? {})) {
+    if (year !== null) {
+      values[id] = year;
+      fromProfile.push(id);
+    }
+  }
+  return {
+    values,
+    fromProfile,
+    allowedOptions,
+    ...(examYears === undefined ? {} : { examYears }),
+  };
 }

@@ -10,6 +10,7 @@ import {
   P5,
   P7,
   P9,
+  PROFILE_KEYS,
   SVC_E,
   SVC_H,
   SVC_N,
@@ -180,7 +181,7 @@ describe('the advisory eligibility of the view after a save', () => {
     expect(a.status, a.text).toBe(200);
     const view = bodyOf(a);
     expect(view.values).not.toHaveProperty('category');
-    expect(view.fromProfile).toStrictEqual(['birth_date', 'gender', 'domicile_state', 'ews']);
+    expect(view.fromProfile).toStrictEqual(PROFILE_KEYS.filter((id) => id !== 'category'));
     expect((view.allowedOptions as Record<string, unknown>).category).toStrictEqual(['A', 'B']);
 
     // (b) to (e)
