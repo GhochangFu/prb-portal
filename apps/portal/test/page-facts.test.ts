@@ -112,18 +112,31 @@ describe('the facts of the texts', () => {
     );
   });
 
-  it('TC-R1-104-46 the name of the candidate is as in the Madhyamik admit card', () => {
-    const card = 'Madhyamik admit card';
+  it('TC-R1-153-82 the category answer names the format of the EWS certificate', () => {
+    const text = answer('Which category can I select');
+    expect(text).toContain('Only Unreserved (UR).');
+    expect(text).toContain('Annexure-C');
+    expect(text).toMatch(/Annexure-D\) or from another state is not valid/);
+  });
+
+  it('TC-R1-153-83 the name is as in the Madhyamik admit card or certificate (was TC-R1-104-46)', () => {
+    const card = 'Madhyamik admit card or certificate';
     expect(answer('How must I write my name')).toContain(`Write it as in your ${card},`);
     expect(t('en', 'profile.hint.name')).toBe(`As in your ${card}`);
-    expect(account['account.signUp.details.intro']).toContain(card);
-    const cardBn = 'মাধ্যমিকের অ্যাডমিট কার্ডে যেমন আছে';
+    expect(account['account.signUp.details.intro']).toContain(`as in your ${card}.`);
+    const cardBn = 'মাধ্যমিকের অ্যাডমিট কার্ডে বা শংসাপত্রে যেমন আছে';
     expect(t('bn', 'profile.hint.name')).toBe(cardBn);
     expect(accountBn['account.signUp.details.intro']).toContain(cardBn);
     const texts = ['apps/portal/i18n', 'packages/ui/i18n', 'apps/portal/content/texts'].flatMap(
       (dir) => readdirSync(fileURLToPath(new URL(dir, root))).map((file) => read(`${dir}/${file}`)),
     );
     expect(texts.length).toBeGreaterThan(10);
+    // R1-153: no text about the name or the date of birth has only the admit card.
+    for (const text of texts) {
+      expect(text).not.toMatch(/Madhyamik admit card(?! or certificate)/);
+      expect(text).not.toMatch(/অ্যাডমিট কার্ডে যেমন/);
+      expect(text).not.toMatch(/form 3/i);
+    }
     for (const text of texts)
       expect(text).not.toMatch(/(Madhyamik|মাধ্যমিক) (certificate|শংসাপত্র)/i);
   });

@@ -268,7 +268,6 @@ test.describe('the legacy fields of the personal details', () => {
     await expect(rowValue(page, 'education', 'Higher Secondary')).toContainText('A+');
     // No notice of rule D5 and no pending section.
     await expect(page.getByText(en('profile.pending.personal'))).toHaveCount(0);
-    await expect(page.getByText(en('profile.pending.education'))).toHaveCount(0);
     const view = await page.request.get('/candidate/v1/profile');
     expect(view.status()).toBe(200);
     expect(await view.json()).toMatchObject({

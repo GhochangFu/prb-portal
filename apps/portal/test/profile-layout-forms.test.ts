@@ -425,13 +425,12 @@ describe('the edit forms of the profile in layout A', () => {
     ]) {
       expect(container.querySelectorAll(`label[for="${id}"] .rb-req`), id).toHaveLength(0);
     }
-    // R1-141: 1 of marks and grade is needed, so neither of them says "(optional)"; the roll
-    // number is optional and says it.
+    // TC-R1-153-87: marks and grade are optional and say it, as the roll number (was R1-141).
     const optional = (id: string): number =>
       container.querySelectorAll(`label[for="${id}"] .rb-optional`).length;
     expect(optional('items-0-rollNumber')).toBe(1);
     for (const id of ['items-0-marks', 'items-0-grade']) {
-      expect(optional(id), id).toBe(0);
+      expect(optional(id), id).toBe(1);
       const note = container.querySelector('#items-0-oneof');
       expect(note?.textContent).toBe('Enter the percentage of marks or the grade');
       expect(control(container, id).getAttribute('aria-describedby')?.split(' ')).toContain(

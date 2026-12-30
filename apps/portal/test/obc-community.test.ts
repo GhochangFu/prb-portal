@@ -103,6 +103,12 @@ describe('R1-142 the OBC community in the profile form', () => {
   });
 
   it('TC-R1-142-11 the stored community shows; the body has it only for OBC', () => {
+    const ews = form({ category: 'EWS' });
+    // TC-R1-153-80: the category EWS names the format of its certificate; another one does not.
+    expect(ews.textContent).toContain(t('en', 'ews.certificate'));
+    fireEvent.change(select(ews, 'category'), { target: { value: 'SC' } });
+    expect(ews.textContent).not.toContain('Annexure');
+    cleanup();
     const container = form({ category: 'OBC', obcCommunity: 'kurmi' });
     expect(select(container, 'obcCommunity').value).toBe('kurmi');
     const data = new FormData();

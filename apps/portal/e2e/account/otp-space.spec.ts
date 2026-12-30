@@ -75,3 +75,73 @@ for (const viewport of [V390, V1280]) {
     await check('contact change');
   });
 }
+
+/** The space in px from the button "Change these details" to the nearest part above and below it. */
+async function spaceOfChange(page: Page): Promise<{ above: number; below: number }> {
+  const button = mainButton(page, 'Change these details');
+  await expect(button).toBeVisible();
+  return button.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    let above = Infinity;
+    let below = Infinity;
+    const parts = element
+      .closest('main')
+      ?.querySelectorAll('p, label, legend, h2, h3, input, button');
+    for (const part of parts ?? []) {
+      if (part === element || part.closest('.rb-sr, [hidden]') !== null) continue;
+      const rect = part.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) continue;
+      if (rect.right <= box.left || rect.left >= box.right) continue;
+      if (rect.bottom <= box.top + 1) above = Math.min(above, box.top - rect.bottom);
+      else if (rect.top >= box.bottom - 1) below = Math.min(below, rect.top - box.bottom);
+    }
+    return { above, below };
+  });
+}
+
+for (const viewport of [V390, V1280]) {
+  test(`TC-R1-153-89 the space around "Change these details" (${String(viewport.width)} px)`, async ({
+    page,
+    world,
+  }) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize(viewport);
+    const check = async (name: string): Promise<void> => {
+      await expect(otpBoxes(page)).toHaveCount(6);
+      const { above, below } = await spaceOfChange(page);
+      expect.soft(above, `${name} above`).toBeGreaterThanOrEqual(16);
+      expect.soft(below, `${name} below`).toBeGreaterThanOrEqual(16);
+    };
+    await fillSignUpDetails(page, N1);
+    await mainButton(page, 'Send OTP').click();
+    await check('sign-up');
+    await world.seedAccount(A1);
+    await page.goto('/reset-password');
+    await page.locator('#login').fill(A1.mobile);
+    await mainButton(page, 'Send OTP').click();
+    await check('reset');
+    // The contact change: the button before the OTP panel, by its place.
+    await world.logIn(page, A1);
+    await page.goto(`${ORIGIN}/account/change-mobile`);
+    await page.locator('#new-value').fill(N1.mobile);
+    await mainButton(page, 'Continue').click();
+    await mainButton(page, 'Send OTP').click();
+    await expect(otpBoxes(page)).toHaveCount(6);
+    const legend = await page.getByRole('main').locator('legend').boundingBox();
+    const above = await page
+      .getByRole('main')
+      .locator('legend')
+      .evaluate((element) => {
+        const top = element.getBoundingClientRect().top;
+        const parts = [...(element.closest('main')?.querySelectorAll('p, input, button') ?? [])];
+        return Math.min(
+          ...parts
+            .map((part) => part.getBoundingClientRect())
+            .filter((rect) => rect.height > 0 && rect.bottom <= top + 1)
+            .map((rect) => top - rect.bottom),
+        );
+      });
+    expect(legend).not.toBeNull();
+    expect.soft(above, 'contact change').toBeGreaterThanOrEqual(16);
+  });
+}

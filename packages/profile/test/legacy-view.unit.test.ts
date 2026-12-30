@@ -164,19 +164,19 @@ describe('R1-61 the profile view of the legacy fields', () => {
     ]);
   });
 
-  it('TC-R1-61-32 a section is pending only when it is complete by the old rule and misses a value', () => {
+  it('TC-R1-153-85 TC-R1-61-32 a section is pending only when it is complete by the old rule and misses a value', () => {
     expect(view(FULL).pendingSections, '(a)').toEqual([]);
     expect(view({ ...FULL, maritalStatus: null }).pendingSections, '(b)').toEqual(['personal']);
     const noMarks = [
       FULL.education[0],
       { ...FULL.education[1], marks: null, grade: null },
     ] as EducationItem[];
-    expect(view({ ...FULL, education: noMarks }).pendingSections, '(c)').toEqual(['education']);
+    expect(view({ ...FULL, education: noMarks }).pendingSections, '(c)').toEqual([]);
     expect(view({ ...FULL, education: [] }).pendingSections, '(d)').toEqual([]);
     const e = view({ ...OLD, gender: null });
     expect(e.completeSections).not.toContain('personal');
     expect(e.pendingSections).not.toContain('personal');
-    expect(e.pendingSections).toEqual(['education']);
+    expect(e.pendingSections).toEqual([]);
   });
 
   it('TC-R1-61-33 an optional field never makes a section pending', () => {

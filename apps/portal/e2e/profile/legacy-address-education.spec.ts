@@ -110,9 +110,6 @@ test.describe('the marks and the grade of the education', () => {
     const account = await world.seedAccount(A1);
     await world.seedOld(account.id);
     await world.logIn(page, A1);
-    // OLD has no marks and no grade: the notice of rule D5 shows.
-    await page.goto('/profile');
-    await expect(page.getByText(en('profile.pending.education'))).toBeVisible();
     await page.goto('/profile?edit=education');
 
     const first = page.getByRole('group', { name: 'Qualification 1' });
@@ -126,20 +123,14 @@ test.describe('the marks and the grade of the education', () => {
     await first.getByLabel('Percentage of marks').fill('100.01');
     await save(page).click();
     const range = en('profile.error.marks.marks_out_of_range');
-    const needed = 'Enter the percentage of marks or the grade';
-    expect(en('profile.error.marks.required')).toBe(needed);
     await expect(first.locator('[id$="-marks-error"]')).toHaveText(range);
-    // A qualification with neither shows the text of the rule.
-    await expect(second.locator('[id$="-marks-error"]')).toHaveText(needed);
+    // R1-153: a qualification with neither is good; both fields say "(optional)".
+    await expect(second.locator('[id$="-marks-error"]')).toHaveCount(0);
+    await expect(second.locator('label[for$="-marks"] .rb-optional')).toHaveCount(1);
+    await expect(second.locator('label[for$="-grade"] .rb-optional')).toHaveCount(1);
     expect(count()).toBe(0);
 
     await first.getByLabel('Percentage of marks').fill('78.25');
-    await save(page).click();
-    await expect(first.locator('[id$="-marks-error"]')).toHaveCount(0);
-    await expect(second.locator('[id$="-marks-error"]')).toHaveText(needed);
-    expect(count()).toBe(0);
-
-    await second.getByLabel('Grade').fill('A+');
     const answer = page.waitForResponse(
       (r) => r.request().method() === 'PUT' && new URL(r.url()).pathname === EDUCATION_PUT,
     );
@@ -147,8 +138,6 @@ test.describe('the marks and the grade of the education', () => {
     expect((await answer).status()).toBe(200);
     await expect(page.getByRole('status')).toHaveText('Education saved.');
     await expect(rowValue(page, 'education', 'Madhyamik')).toContainText('78.25%');
-    await expect(rowValue(page, 'education', 'Higher Secondary')).toContainText('A+');
-    // The notice of rule D5 is gone.
-    await expect(page.getByText(en('profile.pending.education'))).toHaveCount(0);
+    await expect(rowValue(page, 'education', 'Higher Secondary')).toContainText('Not given');
   });
 });

@@ -375,14 +375,13 @@ test.describe('the read view of the profile in layout A', () => {
     await oldA1(page, world);
     const links = [
       { text: t('en', 'profile.pending.personal'), name: 'Edit personal details', id: 'personal' },
-      { text: t('en', 'profile.pending.education'), name: 'Edit education', id: 'education' },
     ];
     for (const viewport of [V1280, V375]) {
       const at = String(viewport.width);
       await page.setViewportSize(viewport);
       await openProfile(page);
       const notices = page.locator('main .rb-notice-warning');
-      await expect(notices).toHaveCount(2);
+      await expect(notices).toHaveCount(1);
       const mainBox = await boxOf(page.locator('.rb-profile-main'));
       const personalTop = (await boxOf(card(page, 'personal'))).top;
       for (const [index, link] of links.entries()) {

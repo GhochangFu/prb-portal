@@ -352,3 +352,28 @@ describe('the advertisement page', () => {
     }
   });
 });
+
+describe('R1-153 the EWS certificate on the page of the advertisement', () => {
+  const file = { contentTypes: ['application/pdf'], minBytes: 0, maxBytes: 512_000 };
+  const documents = [{ label: { en: 'EWS certificate', bn: 'শংসাপত্র' }, when: null, file }];
+  const clock = '2024-03-20T10:00:00+05:30';
+
+  it('TC-R1-153-81 a drive with EWS and certificates has the sentence', () => {
+    for (const lang of LANGS) {
+      const root = show(lang, adAt(testAd({ documents }), clock), clock);
+      expect(textOf(root), lang).toContain(t(lang, 'ews.certificate'));
+    }
+    expect(t('en', 'ews.certificate')).toMatch(/Annexure-C.*Annexure-D.*not valid/);
+  });
+
+  it('TC-R1-153-81 a drive with no document or without EWS has no sentence', () => {
+    const none = show('en', adAt(testAd({ documents: [] }), clock), clock);
+    expect(textOf(none)).not.toContain('Annexure');
+    const choices = adFacts('wbp_cons_2024').choices.map((choice) => ({
+      ...choice,
+      options: choice.options.filter((option) => option.en !== 'EWS'),
+    }));
+    const other = show('en', adAt(testAd({ documents, choices }), clock), clock);
+    expect(textOf(other)).not.toContain('Annexure');
+  });
+});

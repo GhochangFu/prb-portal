@@ -216,6 +216,13 @@ describe('legacyDocumentModelOf', () => {
     expect(modelOf(F1).education_rows[0]?.year).toBe('2015');
   });
 
+  it('TC-R1-153-88 an examination without marks and grade has "/" on the form', () => {
+    const education = F1.profile.education.map((item) => ({ ...item, marks: null, grade: null }));
+    const rows = modelOf({ ...F1, profile: { ...F1.profile, education } }).education_rows;
+    expect(rows[0]?.marks).toBe('/');
+    expect(rows[0]?.year).toBe('2015');
+  });
+
   it('TC-R1-76-25 the service texts have 2 digits', () => {
     const cases: [DraftValues, [string, string, string]][] = [
       [{ service_group: 'N' }, ['00', '00', '00']],

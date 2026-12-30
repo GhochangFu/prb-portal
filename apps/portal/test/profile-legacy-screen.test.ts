@@ -181,11 +181,11 @@ describe('the D5 notices of the profile page', () => {
 
   it('R1-61 P7 PendingNotices in Bengali; no pending section gives nothing', () => {
     const bn = render(
-      createElement(PendingNotices, { pendingSections: ['education'], lang: 'bn' }),
+      createElement(PendingNotices, { pendingSections: ['personal'], lang: 'bn' }),
     ).container;
-    expect(bn.textContent).toContain(t('bn', 'profile.pending.education'));
+    expect(bn.textContent).toContain(t('bn', 'profile.pending.personal'));
     expect(bn.querySelector('a')?.textContent).toBe(
-      t('bn', 'profile.pending.link', { section: t('bn', 'profile.section.education') }),
+      t('bn', 'profile.pending.link', { section: t('bn', 'profile.section.personal') }),
     );
     cleanup();
     const none = render(createElement(PendingNotices, { pendingSections: [], lang: 'en' }));

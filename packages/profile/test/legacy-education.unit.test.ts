@@ -82,20 +82,21 @@ describe('checkEducation marks and grade', () => {
     ]);
   });
 
-  it('TC-R1-61-23 1 of the 2 is required for each item', () => {
-    expect(errorsOf([I(null, null)])).toEqual([{ path: 'items.0.marks', code: 'required' }]);
-    const levels = ['madhyamik', 'higher_secondary', 'graduation'];
-    const three = [I(null, null), I(70, null), I(null, null)].map((item, index) => ({
-      ...item,
-      level: levels[index] ?? 'other',
-    }));
-    expect(errorsOf(three)).toEqual([
-      { path: 'items.0.marks', code: 'required' },
-      { path: 'items.2.marks', code: 'required' },
+  it('TC-R1-153-84 marks and grade are both optional at each level (replaces TC-R1-61-23)', () => {
+    const levels = ['madhyamik', 'higher_secondary', 'graduation', 'other'];
+    const items = levels.map((level) => ({ ...I(null, null), level }));
+    const result = checkEducation(items, YEAR);
+    expect(result.ok && result.value.map((item) => [item.marks, item.grade])).toEqual(
+      levels.map(() => [null, null]),
+    );
+    // The rules of a value that is given stay.
+    expect(errorsOf([I(100.01, null)])).toEqual([
+      { path: 'items.0.marks', code: 'marks_out_of_range' },
     ]);
-    expect(errorsOf([{ ...I(null, null), level: 'other' }])).toEqual([
-      { path: 'items.0.marks', code: 'required' },
+    expect(errorsOf([I(78.255, null)])).toEqual([
+      { path: 'items.0.marks', code: 'too_many_decimals' },
     ]);
+    expect(errorsOf([I(null, 'ABCDEFGHIJK')])).toHaveLength(1);
   });
 
   it('TC-R1-61-24 marks and grade together', () => {

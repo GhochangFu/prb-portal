@@ -1,4 +1,4 @@
-// Rule D5 in the browser (R1-61): an old profile shows the 2 notices, the drive list and the start
+// Rule D5 in the browser (R1-61): an old profile shows the notice of the personal details, the drive list and the start
 // of an application do not wait for them (TC-R1-61-106), and the profile pages and the profile
 // route give nothing with no session (TC-R1-61-112).
 import { ORIGIN, A1 } from './world';
@@ -11,7 +11,7 @@ const LOG_IN_URL = '/log-in?returnTo=%2Fprofile';
 const PROFILE_TEXTS = ['ANANYA', 'SUBRATA', 'MITA MONDAL', '9876500001', 'Ushagram', '713303'];
 
 test.describe('rule D5 in the browser', () => {
-  test('TC-R1-61-106 an old profile: the notices, the drives and the start', async ({
+  test('TC-R1-61-106 an old profile: the notice, the drives and the start', async ({
     page,
     world,
     drives,
@@ -24,22 +24,13 @@ test.describe('rule D5 in the browser', () => {
     await world.seedOld(account.id);
     await world.logIn(page, A1);
 
-    // The profile page: the 2 notices, each with a link to its form.
+    // The profile page: 1 notice with a link to its form. The education has no notice (R1-153).
     await page.goto('/profile');
-    for (const [key, section] of [
-      ['profile.pending.personal', 'personal'],
-      ['profile.pending.education', 'education'],
-    ] as const) {
-      const notice = page.getByText(en(key));
-      await expect(notice).toBeVisible();
-      const link = page
-        .locator('main')
-        .getByRole('link', {
-          name: `Edit ${section === 'personal' ? 'personal details' : 'education'}`,
-        })
-        .first();
-      await expect(link).toHaveAttribute('href', `?edit=${section}#${section}`);
-    }
+    await expect(page.getByText(en('profile.pending.personal'))).toBeVisible();
+    await expect(page.locator('main .rb-notice-warning')).toHaveCount(1);
+    await expect(
+      page.locator('main').getByRole('link', { name: 'Edit personal details' }).first(),
+    ).toHaveAttribute('href', '?edit=personal#personal');
 
     // The drive list: no notice of an incomplete profile, and the card has the badge and the
     // start button.

@@ -489,7 +489,7 @@ describe('the read view of the profile in layout A', () => {
     // (a) FULL, en.
     const a = screenOf(FULL);
     const personalRows: [string, string][] = [
-      ["Candidate's name", 'ANANYA MONDAL As in your Madhyamik admit card'],
+      ["Candidate's name", 'ANANYA MONDAL As in your Madhyamik admit card or certificate'],
       ['Date of birth', '14 August 2003'],
       ["Father's name", 'SUBRATA MONDAL'],
       ["Mother's name", 'MITA MONDAL'],

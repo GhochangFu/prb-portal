@@ -57,7 +57,7 @@ describe('R1-61 D5 at the final submit', () => {
     expect(res.status, res.text).toBe(409);
     expect(res.body).toEqual({
       error: 'profile_incomplete',
-      missingSections: ['personal', 'education'],
+      missingSections: ['personal'],
       requestId: expect.any(String) as string,
     });
     expect(await driveRows(w, DBW, 'application')).toHaveLength(0);
@@ -86,13 +86,14 @@ describe('R1-61 D5 at the final submit', () => {
       { missingSections: ['personal'] },
     );
     const b = await completeDraft(await legacyAccount(w, c, { grade1: null }));
-    await refusedWith(
-      w,
-      b,
-      () => submit(c, b.cookie, DBW, B0(b.version)),
-      409,
-      'profile_incomplete',
-      { missingSections: ['education'] },
+    // TC-R1-153-86: an examination without marks and grade does not stop the submit (R1-153).
+    const digest = await digestOf(c, b.cookie, DBW);
+    const sent = await submit(c, b.cookie, DBW, { ...B0(b.version), checklistDigest: digest });
+    expect(sent.status, sent.text).toBe(200);
+    const row = await applicationOf(w, DBW, b.id);
+    const snapshot = row?.profile_snapshot as { education: Row[] };
+    expect(snapshot.education.some((item) => item.marks === null && item.grade === null)).toBe(
+      true,
     );
   });
 
