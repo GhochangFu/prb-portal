@@ -23,6 +23,16 @@ afterAll(async () => {
   await world.stop();
 });
 
+const NOW = '2026-01-02T06:30:00Z';
+const COLUMNS = [
+  'state',
+  'made_at',
+  'opened_at',
+  'confirmed_at',
+  'confirmed_kind',
+  'removed_at',
+] as const;
+
 function insert(client: pg.Client, publicId: string, digest = DIGEST): Promise<unknown> {
   return client.query(
     "insert into application_draft_pdf (public_id, candidate_id, source_digest, config_version, state, requested_at) values ($1, 'cand-60', $2, 1, 'requested', now())",
@@ -40,8 +50,14 @@ async function constraintOf(promise: Promise<unknown>): Promise<unknown> {
 describe('R1-153 the table application_draft_pdf', () => {
   it('TC-R1-153-60 prb_app reads, inserts and updates the state, and deletes nothing', async () => {
     await withLogin(world, APP, DRIVE, async (client) => {
-      const change = (sql: string) =>
-        withTestActor(client, () => client.query(`update application_draft_pdf set ${sql}`));
+      // 1 statement with each column as a parameter: null leaves the column as it is.
+      const change = (values: Partial<Record<(typeof COLUMNS)[number], string>>) =>
+        withTestActor(client, () =>
+          client.query(
+            'update application_draft_pdf set state = coalesce($1, state), made_at = coalesce($2::timestamptz, made_at), opened_at = coalesce($3::timestamptz, opened_at), confirmed_at = coalesce($4::timestamptz, confirmed_at), confirmed_kind = coalesce($5, confirmed_kind), removed_at = coalesce($6::timestamptz, removed_at)',
+            COLUMNS.map((name) => values[name] ?? null),
+          ),
+        );
       await withTestActor(client, () => insert(client, ID));
       const before = await client.query(
         'select state, error_code, opened_at, confirmed_kind, removed_at from application_draft_pdf',
@@ -55,26 +71,32 @@ describe('R1-153 the table application_draft_pdf', () => {
           removed_at: null,
         },
       ]);
-      const checks: [string, string][] = [
-        ["state = 'made'", 'application_draft_pdf_made_check'],
-        ["state = 'failed'", 'application_draft_pdf_error_check'],
-        ["state = 'lost'", 'application_draft_pdf_state_check'],
-        ['opened_at = now()', 'application_draft_pdf_opened_check'],
-        ['confirmed_at = now()', 'application_draft_pdf_confirmed_check'],
+      const checks: [Parameters<typeof change>[0], string][] = [
+        [{ state: 'made' }, 'application_draft_pdf_made_check'],
+        [{ state: 'failed' }, 'application_draft_pdf_error_check'],
+        [{ state: 'lost' }, 'application_draft_pdf_state_check'],
+        [{ opened_at: NOW }, 'application_draft_pdf_opened_check'],
+        [{ confirmed_at: NOW }, 'application_draft_pdf_confirmed_check'],
         [
-          "confirmed_at = now(), confirmed_kind = 'pdf'",
+          { confirmed_at: NOW, confirmed_kind: 'pdf' },
           'application_draft_pdf_confirmed_open_check',
         ],
       ];
-      for (const [sql, constraint] of checks) {
-        expect(await constraintOf(change(sql)), sql).toBe(constraint);
+      for (const [values, constraint] of checks) {
+        expect(await constraintOf(change(values)), constraint).toBe(constraint);
       }
-      await change("state = 'made', made_at = now()");
-      await change('opened_at = now()');
-      await change("confirmed_at = now(), confirmed_kind = 'pdf'");
-      await change('removed_at = now()');
+      await change({ state: 'made', made_at: NOW });
+      await change({ opened_at: NOW });
+      await change({ confirmed_at: NOW, confirmed_kind: 'pdf' });
+      await change({ removed_at: NOW });
       // The content of a row never changes.
-      expect(await sqlState(change("source_digest = 'b'"))).toBe('42501');
+      expect(
+        await sqlState(
+          withTestActor(client, () =>
+            client.query("update application_draft_pdf set source_digest = 'b'"),
+          ),
+        ),
+      ).toBe('42501');
       expect(
         await sqlState(
           withTestActor(client, () => client.query('delete from application_draft_pdf')),

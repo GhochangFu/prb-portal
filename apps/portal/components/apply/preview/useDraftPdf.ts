@@ -80,22 +80,21 @@ export function useDraftPdf(view: DraftView): DraftPdf {
   const waits = draft?.state === 'requested' && !ticked;
   useEffect(() => {
     if (id === undefined || !waits) return;
-    const from = Date.now();
+    let waited = 0;
     let live = true;
     let timer: ReturnType<typeof setTimeout>;
     const next = (): void => {
-      const late = Date.now() - from >= SLOW_AFTER_MS;
+      const late = waited >= SLOW_AFTER_MS;
       if (late) setSlow(true);
-      timer = setTimeout(
-        () => {
-          void readDraftPdf(driveCode, id).then((state) => {
-            if (!live) return;
-            if (state !== undefined) setDraft(state);
-            next();
-          });
-        },
-        late ? SLOW_MS : FAST_MS,
-      );
+      const pause = late ? SLOW_MS : FAST_MS;
+      waited += pause;
+      timer = setTimeout(() => {
+        void readDraftPdf(driveCode, id).then((state) => {
+          if (!live) return;
+          if (state !== undefined) setDraft(state);
+          next();
+        });
+      }, pause);
     };
     next();
     return () => {

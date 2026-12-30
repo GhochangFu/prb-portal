@@ -98,6 +98,8 @@ function functionBody(text: string, name: string): { start: number; end: number;
   return { start, end, body: text.slice(start, end) };
 }
 
+const DRAFT_STORE = 'packages/files/src/store.ts';
+
 describe('the audit log in the source files', () => {
   // Finding: the patterns must also find ONLY, the schema public and quoted names.
   it('TC-R1-03-81 (patterns) the patterns find each form of a change of an audit table', () => {
@@ -144,10 +146,16 @@ describe('the audit log in the source files', () => {
       const name = relative(repoRoot, file);
       expect(text, name).not.toMatch(DELETE_AUDIT);
       expect(text, name).not.toMatch(TRUNCATE_AUDIT);
-      expect(text, name).not.toContain('deleteobject');
+      // R1-153: the only delete of the file store takes a key of a draft document and no other key.
+      if (name !== DRAFT_STORE) expect(text, name).not.toContain('deleteobject');
       if (UPDATE_AUDIT.test(text)) updating.push(name);
     }
     expect(updating.sort()).toEqual(MIGRATIONS);
+    const store = readFileSync(join(repoRoot, DRAFT_STORE), 'utf8');
+    expect(store.match(/new Delete\w*Command/g)).toEqual(['new DeleteObjectCommand']);
+    expect(store).toMatch(
+      /removeDraftDocument\(key\) \{\s*if \(!DRAFT_DOCUMENT_KEY\.test\(key\)\) throw[^\n]*\s*try \{[^\n]*\s*await client\.send\(new DeleteObjectCommand/,
+    );
 
     for (const migration of MIGRATIONS) {
       const text = readFileSync(join(repoRoot, migration), 'utf8');

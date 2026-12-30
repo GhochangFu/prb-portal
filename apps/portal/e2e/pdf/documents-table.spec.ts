@@ -1,6 +1,7 @@
 // R1-153 (owner decision of 2026-12-30): the table "Documents submitted" of the application PDF with
 // a real Chromium. The spec needs no service: it prints the HTML of @prb/documents.
 import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import {
   applicationHtmlOf,
@@ -154,7 +155,7 @@ test.describe('TC-R1-153-108 the application with the table', () => {
         }
       }
       const folder = process.env.PDF_PICTURES;
-      const fileName = `${name.replaceAll(" ", "-")}.pdf`;
+      const fileName = `${name.replaceAll(' ', '-')}.pdf`;
       if (folder) writeFileSync(join(folder, fileName), pdf);
     });
   }
