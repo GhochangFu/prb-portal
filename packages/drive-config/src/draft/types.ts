@@ -72,8 +72,16 @@ export interface DraftOtherParts {
     type: string;
     required: boolean;
     label: { en: string; bn: string };
+    /** The date cannot be after the day of the save (R1-153). */
+    notFuture?: true;
   }[];
-  documents: { id: string; label: { en: string; bn: string } }[];
+  documents: {
+    id: string;
+    label: { en: string; bn: string };
+    caption?: { en: string; bn: string };
+    /** The IDs of the fields of the certificate (R1-153). */
+    details?: string[];
+  }[];
   declarations: { id: string; en: string; bn: string }[];
   /** null: no matrix, or the configuration does not load. */
   seatMatrix: SeatMatrixView | null;

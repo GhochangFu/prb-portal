@@ -91,6 +91,7 @@ export function OtherParts({ parts }: { parts: DraftOtherParts }): ReactElement 
           { key: 'section', label: DRAFT_TEXT.sectionColumn },
           { key: 'type', label: DRAFT_TEXT.typeColumn },
           { key: 'required', label: DRAFT_TEXT.requiredColumn },
+          { key: 'notFuture', label: DRAFT_TEXT.notFutureColumn },
         ]}
         rows={parts.fields.map((field) => ({
           id: field.id,
@@ -98,15 +99,30 @@ export function OtherParts({ parts }: { parts: DraftOtherParts }): ReactElement 
           section: field.section,
           type: field.type,
           required: yesNo(field.required),
+          notFuture: yesNo(field.notFuture === true),
         }))}
       />
       <Part
         title={DRAFT_TEXT.documents}
         none={DRAFT_TEXT.noDocuments}
-        columns={[ID, ...LABELS]}
-        rows={parts.documents.map((document) => ({
-          id: document.id,
-          ...labels(document.label),
+        columns={[
+          ID,
+          ...LABELS,
+          { key: 'caption', label: DRAFT_TEXT.captionColumn },
+          { key: 'details', label: DRAFT_TEXT.detailsColumn },
+        ]}
+        rows={parts.documents.map(({ id, label, caption, details }) => ({
+          id,
+          ...labels(label),
+          caption:
+            caption === undefined ? (
+              DRAFT_TEXT.none
+            ) : (
+              <>
+                {caption.en} <LangText text={caption.bn} />
+              </>
+            ),
+          details: details === undefined ? DRAFT_TEXT.none : details.join(', '),
         }))}
       />
       <Part
