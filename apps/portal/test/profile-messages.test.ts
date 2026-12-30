@@ -197,7 +197,7 @@ describe('the error texts of the profile forms', () => {
       ['personal', 'religionOther', [...TEXT_CODES, 'not_allowed']],
       ['personal', 'community', ['value_not_allowed', 'community_category']],
       ['address', 'confirmPermanentStateCode', ['required', 'confirm_mismatch']],
-      ['education', 'items.1.marks', ['required', 'marks_out_of_range', 'too_many_decimals']],
+      ['education', 'items.1.marks', ['marks_out_of_range', 'too_many_decimals']],
       ['education', 'items.0.grade', TEXT_CODES],
     ];
     for (const [section, path, codes] of pairs) {
@@ -217,9 +217,6 @@ describe('the error texts of the profile forms', () => {
     );
     expect(text('address', 'confirmPermanentStateCode', 'confirm_mismatch')).toBe(
       'Select the same state as your state of permanent residence',
-    );
-    expect(text('education', 'items.0.marks', 'required')).toBe(
-      'Enter the percentage of marks or the grade',
     );
     expect(text('education', 'items.0.marks', 'marks_out_of_range')).toBe(
       'Enter the percentage of marks from 0 to 100',

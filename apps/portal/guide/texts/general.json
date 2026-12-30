@@ -142,11 +142,11 @@
       "fields": {
         "items.0.marks": {
           "action": "Type the percentage of your marks, for example 61 or 61.5.",
-          "note": "You must give the percentage of marks or the grade."
+          "note": "You can leave this field empty."
         },
         "items.0.grade": {
           "action": "If your mark sheet has a grade and no marks, type the grade.",
-          "note": "Leave this field empty if you gave the percentage of marks."
+          "note": "You can leave this field empty."
         },
         "add": {
           "action": "Select this button for each qualification. The fields of the qualification then open above it."

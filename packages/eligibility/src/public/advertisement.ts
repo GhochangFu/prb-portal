@@ -123,6 +123,12 @@ function optionsOf(
   });
 }
 
+/** R1-153: the line of a drive with an issue date that cannot be in the future. */
+const NOT_FUTURE_TEXT: LocalText = {
+  en: 'The issue date of a certificate cannot be in the future',
+  bn: 'শংসাপত্র প্রদানের তারিখ ভবিষ্যতের হতে পারে না',
+};
+
 /** The genders, the categories and each required list that a category or a gender limits. */
 function choicesOf(rules: RuleConfig): PublicChoice[] {
   const choices: PublicChoice[] = [];
@@ -196,9 +202,14 @@ export function publicAdvertisementOf(
   const texts = rules.eligibility.rules
     .map((rule) => tryText(rule.id, () => ruleText(rules, rule.id, areaNames)))
     .filter((text) => text !== null);
+  // R1-153: the setting `notFuture` is on the field and not in the rules. It has 1 line.
+  if (rules.form.fields.some((field) => field.type === 'date' && field.notFuture === true)) {
+    texts.push(textOf(NOT_FUTURE_TEXT));
+  }
   const documents = rules.documents.map((document) => ({
     label: textOf(document.label),
     when: groupOf(document.id, document.requiredIf),
+    ...(document.caption === undefined ? {} : { caption: textOf(document.caption) }),
     file: documentRuleOf(documentUploadRule(facts.uploads, document)),
   }));
 

@@ -658,6 +658,39 @@ const R1_85_OLD_DOCUMENT_ERROR = {
   bn: 'এই পরিবর্তনের জন্য একটি নতুন নথি লাগবে। আপনি এখন সংশোধনে এই পরিবর্তন করতে পারবেন না।',
 } as const;
 
+/**
+ * The 2 old texts that R1-153 removes (owner decision: the marks and the grade are both optional), each
+ * with the key before it.
+ */
+export const R1_153_REMOVED = {
+  'profile.pending.education': {
+    after: 'profile.pending.personal',
+    en: 'Add the percentage of marks or the grade for each qualification. You cannot submit an application until you add them.',
+    bn: 'প্রতিটি যোগ্যতার জন্য নম্বরের শতাংশ বা গ্রেড যোগ করুন। এগুলি যোগ না করা পর্যন্ত কোনো আবেদন জমা দিতে পারবেন না।',
+  },
+  'profile.error.marks.required': {
+    after: 'profile.error.confirmPermanentStateCode.confirm_mismatch',
+    en: 'Enter the percentage of marks or the grade',
+    bn: 'নম্বরের শতাংশ বা গ্রেড লিখুন',
+  },
+} as const;
+
+/**
+ * The old text that R1-153 changes (owner approved): the name is as in the Madhyamik admit card or
+ * certificate. `beforeR1104` gives the text from before R1-104, so it needs no line here.
+ */
+export const R1_153_OLD_NAME_HINT = {
+  en: 'As in your Madhyamik admit card',
+  bn: 'মাধ্যমিকের অ্যাডমিট কার্ডে যেমন আছে',
+} as const;
+
+/** The same words in the intro of the sign-up (`apps/portal/i18n/account.*.json`). */
+export function beforeR1153Account(text: string): string {
+  return text
+    .replace('Madhyamik admit card or certificate', 'Madhyamik admit card')
+    .replace('অ্যাডমিট কার্ডে বা শংসাপত্রে', 'অ্যাডমিট কার্ডে');
+}
+
 /** The messages before R1-85 (which came after R1-103) and before R1-131, R1-142, R1-144, R1-147, R1-150, R1-151, R1-152 and R1-153: with no new key, and with the old text. */
 function beforeR185(messages: Readonly<Record<string, string>>): Record<string, string> {
   const before: Record<string, string> = {};
@@ -677,7 +710,11 @@ function beforeR185(messages: Readonly<Record<string, string>>): Record<string, 
       ].includes(key)
     )
       continue;
-    before[key] = key === 'edit.error.document' ? R1_85_OLD_DOCUMENT_ERROR[lang] : text;
+    if (key === 'profile.hint.name') before[key] = R1_153_OLD_NAME_HINT[lang];
+    else before[key] = key === 'edit.error.document' ? R1_85_OLD_DOCUMENT_ERROR[lang] : text;
+    for (const [removed, old] of Object.entries(R1_153_REMOVED)) {
+      if (old.after === key) before[removed] = old[lang];
+    }
   }
   return before;
 }
@@ -763,4 +800,5 @@ export const R1_153_KEYS: readonly string[] = [
   'preview.draft.changed',
   'preview.draft.noLoad',
   'preview.error.draft',
+  'ews.certificate',
 ];

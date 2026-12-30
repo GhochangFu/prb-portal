@@ -133,7 +133,7 @@ describe('the preview of the profile', () => {
       ...PROFILE,
       languages: [],
       completeSections: ['personal', 'contact', 'address', 'education'],
-      pendingSections: ['education'],
+      pendingSections: ['personal'],
     };
     for (const lang of LANGS) {
       const root = preview(lang, missing);
@@ -147,7 +147,7 @@ describe('the preview of the profile', () => {
           a.getAttribute('href'),
         ]),
       ).toEqual([
-        [t(lang, 'profile.section.education'), `${path}?edit=education#education`],
+        [t(lang, 'profile.section.personal'), `${path}?edit=personal#personal`],
         [t(lang, 'shell.language'), `${path}?edit=languages#languages`],
       ]);
       expect(confirmButton(root)).toBeNull();
@@ -203,7 +203,7 @@ describe('the preview of the profile', () => {
     expect(await save(false, {})).toBe('/bn/profile/preview?saved=languages');
     const page = '/bn/profile?saved=languages#languages';
     expect(await save(true, {})).toBe(page);
-    expect(await save(false, { pendingSections: ['education'] })).toBe(page);
+    expect(await save(false, { pendingSections: ['personal'] })).toBe(page);
     expect(await save(false, { completeSections: ['languages'] })).toBe(page);
   });
 

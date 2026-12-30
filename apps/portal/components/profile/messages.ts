@@ -114,7 +114,6 @@ const ERROR_KEYS: readonly MessageKey[] = [
   'profile.error.rollNumber.required',
   'profile.error.rollNumber.too_long',
   'profile.error.rollNumber.invalid_character',
-  'profile.error.marks.required',
   'profile.error.marks.marks_out_of_range',
   'profile.error.marks.too_many_decimals',
   'profile.error.grade.required',

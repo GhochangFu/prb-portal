@@ -84,7 +84,7 @@ const OLD: ProfileView = {
   ],
   languages: [{ language: 'bengali', ability: 'read_write_speak' }],
   completeSections: ['personal', 'contact', 'address', 'education', 'languages'],
-  pendingSections: ['personal', 'education'],
+  pendingSections: ['personal'],
 };
 
 // The 2 education items of OLD with the changes.
@@ -129,7 +129,7 @@ function labels(root: HTMLElement, section: string): string[] {
 }
 
 describe('the D5 notices of the profile page', () => {
-  it('TC-R1-61-88 an old profile: no tick on the pending sections, the count and 2 notices', () => {
+  it('TC-R1-61-88 an old profile: no tick on the pending section, the count and 1 notice', () => {
     const root = screenOf(OLD);
     const nav = root.querySelector('nav.rb-secnav');
     if (!(nav instanceof HTMLElement)) throw new Error('no section list');
@@ -140,26 +140,21 @@ describe('the D5 notices of the profile page', () => {
       return item.querySelector('svg') !== null || item.textContent.includes('(Complete)');
     };
     expect(ticked('Personal details')).toBe(false);
-    expect(ticked('Education')).toBe(false);
+    expect(ticked('Education')).toBe(true); // R1-153: marks and grade are optional
     expect(ticked('Contact details')).toBe(true);
     expect(ticked('Address')).toBe(true);
 
-    expect(root.textContent).toContain('3 of 5 sections complete');
-    expect(root.querySelector('progress')?.getAttribute('value')).toBe('3');
+    expect(root.textContent).toContain('4 of 5 sections complete');
+    expect(root.querySelector('progress')?.getAttribute('value')).toBe('4');
     expect(root.textContent).toContain('You can apply to open advertisements.');
 
     const notices = [...root.querySelectorAll('.rb-notice-warning')];
-    expect(notices).toHaveLength(2);
+    expect(notices).toHaveLength(1);
     expect(notices[0]?.textContent).toContain(
       'Add your marital status. You can start and fill applications now, but you cannot submit an application until you add it.',
     );
-    expect(notices[1]?.textContent).toContain(
-      'Add the percentage of marks or the grade for each qualification. You cannot submit an application until you add them.',
-    );
     expect(notices[0]?.querySelector('a')?.getAttribute('href')).toBe('?edit=personal#personal');
-    expect(notices[1]?.querySelector('a')?.getAttribute('href')).toBe('?edit=education#education');
     expect(notices[0]?.querySelector('a')?.textContent).toBe('Edit personal details');
-    expect(notices[1]?.querySelector('a')?.textContent).toBe('Edit education');
   });
 
   it('TC-R1-61-88 a full profile: 5 ticks, 5 of 5 and no notice', () => {
@@ -175,7 +170,7 @@ describe('the D5 notices of the profile page', () => {
       completeSections: ['personal', 'contact', 'address', 'education'],
       languages: [],
     });
-    expect(root.textContent).toContain('2 of 5 sections complete');
+    expect(root.textContent).toContain('3 of 5 sections complete');
     expect(root.textContent).not.toContain('You can apply to open advertisements.');
   });
 

@@ -113,7 +113,7 @@ describe('the facts of the texts', () => {
   });
 
   it('TC-R1-153-82 the category answer names the format of the EWS certificate', () => {
-    const text = answer('Which category can I select');
+    const text = answer('My permanent residence is not in West Bengal. Which category');
     expect(text).toContain('Only Unreserved (UR).');
     expect(text).toContain('Annexure-C');
     expect(text).toMatch(/Annexure-D\) or from another state is not valid/);

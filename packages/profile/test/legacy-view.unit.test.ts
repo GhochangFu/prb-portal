@@ -134,7 +134,7 @@ describe('R1-61 the profile view of the legacy fields', () => {
     expect(sectionDiff(OLD, { section: 'education', items: reordered })).toBeNull();
   });
 
-  it('TC-R1-61-31 an old row loads with the new keys null, complete for the start, and 2 pending sections', () => {
+  it('TC-R1-61-31 an old row loads with the new keys null, complete for the start, and 1 pending section', () => {
     const built = view(OLD);
     expect(built.personal).toMatchObject({
       maritalStatus: null,
@@ -144,7 +144,7 @@ describe('R1-61 the profile view of the legacy fields', () => {
       community: null,
     });
     expect(built.completeSections).toEqual(OLD_COMPLETE);
-    expect(built.pendingSections).toEqual(['personal', 'education']);
+    expect(built.pendingSections).toEqual(['personal']); // R1-153: no education
     // The key order of the view: pendingSections directly after completeSections.
     const keys = Object.keys(built);
     expect(keys.indexOf('pendingSections')).toBe(keys.indexOf('completeSections') + 1);

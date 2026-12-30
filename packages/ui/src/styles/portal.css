@@ -2073,6 +2073,10 @@ html[lang='bn'] .rb-portal .rb-drive-card h2 {
 .rb-portal .rb-account-actions {
   margin: var(--space-4) 0;
 }
+/* R1-153: the OTP panel has 16 px to the button before it. */
+.rb-portal .rb-otp-form {
+  margin-top: var(--space-4);
+}
 /* The button of the OTP panel (R1-152): 16 px to the text above and below it. A hint has a margin of
  * -4 px at its top, so the row has 20 px. */
 .rb-portal .rb-otp-actions {

@@ -89,7 +89,7 @@
   "account.signUp.step2": "Email ID",
   "account.signUp.step3": "Password",
   "account.signUp.details.h2": "Your details and mobile number",
-  "account.signUp.details.intro": "Write your name and date of birth as in your Madhyamik admit card. Use a mobile number that you will keep. The Board sends every message about your application to it.",
+  "account.signUp.details.intro": "Write your name and date of birth as in your Madhyamik admit card or certificate. Use a mobile number that you will keep. The Board sends every message about your application to it.",
   "account.signUp.email.h2": "Your email ID",
   "account.signUp.email.intro": "The Board also sends messages about your application to this email ID.",
   "account.signUp.password.h2": "Make a password",

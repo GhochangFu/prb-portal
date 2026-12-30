@@ -65,7 +65,7 @@ export interface ProfileView {
   completeSections: SectionName[];
   // The sections that are complete for the start rule but miss a value that the final submit
   // needs (rule D5). The start rule does not use this list.
-  pendingSections: ('personal' | 'education')[];
+  pendingSections: 'personal'[];
 }
 
 // A copy of a master row, or null.
@@ -184,7 +184,6 @@ export function buildProfileView(input: {
       maritalStatus: personal.maritalStatus,
       category: personal.category,
       obcCommunity: personal.obcCommunity,
-      education,
     }),
   };
 }

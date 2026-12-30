@@ -4,16 +4,14 @@
 import { Notice, t, type Lang, type MessageKey } from '@prb/ui';
 import type { ReactElement } from 'react';
 
-type PendingSection = 'personal' | 'education';
+type PendingSection = 'personal';
 
 const TEXT_KEYS: Readonly<Record<PendingSection, MessageKey>> = {
   personal: 'profile.pending.personal',
-  education: 'profile.pending.education',
 };
 
 const SECTION_KEYS: Readonly<Record<PendingSection, MessageKey>> = {
   personal: 'profile.section.personal',
-  education: 'profile.section.education',
 };
 
 function isPending(section: string): section is PendingSection {

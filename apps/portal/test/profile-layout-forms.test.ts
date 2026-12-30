@@ -116,7 +116,7 @@ const OLD: ProfileView = {
   ...FULL,
   personal: { ...FULL.personal, maritalStatus: null, husbandName: null },
   education: FULL.education.map((item) => ({ ...item, marks: null, grade: null })),
-  pendingSections: ['personal', 'education'],
+  pendingSections: ['personal'],
 };
 
 const VIEWS: readonly [string, ProfileView][] = [
@@ -431,12 +431,8 @@ describe('the edit forms of the profile in layout A', () => {
     expect(optional('items-0-rollNumber')).toBe(1);
     for (const id of ['items-0-marks', 'items-0-grade']) {
       expect(optional(id), id).toBe(1);
-      const note = container.querySelector('#items-0-oneof');
-      expect(note?.textContent).toBe('Enter the percentage of marks or the grade');
-      expect(control(container, id).getAttribute('aria-describedby')?.split(' ')).toContain(
-        'items-0-oneof',
-      );
     }
+    expect(container.textContent).not.toContain('the percentage of marks or the grade');
   });
 
   it('TC-R1-78-21 no field, hint or option of main is lost in the forms', async () => {
@@ -722,13 +718,13 @@ describe('the edit forms of the profile in layout A', () => {
     // (b) The education: an error of the API.
     api.saveSection.mockResolvedValueOnce({
       status: 'invalid',
-      fields: [{ path: 'items.1.marks', code: 'required' }],
+      fields: [{ path: 'items.1.marks', code: 'marks_out_of_range' }],
     });
     const education = render(educationOf(FULL, 'en')).container;
     submit(education);
     await settleAll();
     expect(el(education, '#items-1-marks-error', HTMLElement).textContent).toBe(
-      'Enter the percentage of marks or the grade',
+      'Enter the percentage of marks from 0 to 100',
     );
     linked(education, 'items-1-marks', control(education, 'items-1-marks'));
     expect(education.querySelectorAll('.rb-errsum a')).toHaveLength(1);

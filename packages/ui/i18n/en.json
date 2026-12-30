@@ -292,14 +292,13 @@
   "profile.select.maritalStatus": "Select marital status",
   "profile.select.religion": "Select religion",
   "profile.select.community": "Select community",
-  "profile.hint.name": "As in your Madhyamik admit card",
+  "profile.hint.name": "As in your Madhyamik admit card or certificate",
   "profile.hint.categoryOtherState": "Your permanent address is outside West Bengal, so your category is Unreserved (UR).",
   "profile.hint.stateLocked": "You saved this state. You cannot change it.",
   "profile.notice.stateWarning": "Select your state of permanent residence with care. You cannot change it after you save it.",
   "profile.help.mobile": "For SMS alerts",
   "profile.help.email": "For e-mail alerts",
   "profile.pending.personal": "Add your marital status. You can start and fill applications now, but you cannot submit an application until you add it.",
-  "profile.pending.education": "Add the percentage of marks or the grade for each qualification. You cannot submit an application until you add them.",
   "profile.pending.link": "Edit {section}",
   "profile.read.religionOther": "{religion} ({text})",
   "profile.read.marks": "{marks}%",
@@ -403,7 +402,6 @@
   "profile.error.community.community_category": "Rajbansi is allowed only with the category Scheduled Caste (SC). Clear the community, or select SC.",
   "profile.error.confirmPermanentStateCode.required": "Select the same state as your state of permanent residence",
   "profile.error.confirmPermanentStateCode.confirm_mismatch": "Select the same state as your state of permanent residence",
-  "profile.error.marks.required": "Enter the percentage of marks or the grade",
   "profile.error.marks.marks_out_of_range": "Enter the percentage of marks from 0 to 100",
   "profile.error.marks.too_many_decimals": "Enter the percentage of marks with 2 decimals or fewer",
   "profile.error.grade.required": "Enter the grade",
@@ -974,5 +972,6 @@
   "preview.draft.agreePage": "I checked my answers on this page",
   "preview.draft.changed": "Something changed after the draft PDF. Make a new draft PDF and check it.",
   "preview.draft.noLoad": "The draft PDF did not open. Try again, or use Download.",
-  "preview.error.draft": "Open the draft PDF, check it and tick the box below it."
+  "preview.error.draft": "Open the draft PDF, check it and tick the box below it.",
+  "ews.certificate": "The EWS certificate must be in the Annexure-C format, for jobs under the Government of West Bengal. A certificate for Government of India jobs (Annexure-D) or from another state is not valid."
 }

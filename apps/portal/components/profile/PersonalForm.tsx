@@ -303,6 +303,7 @@ export function PersonalForm({
               defaultValue={category}
               error={save.errorOf('category')}
               onValueChange={setCategory}
+              {...(category === 'EWS' ? { hint: t(lang, 'ews.certificate'), hintBelow: true } : {})}
             />
           )}
         </FieldGridItem>

@@ -90,7 +90,7 @@
             "steps": [
               {
                 "label": "Sign up",
-                "text": "Enter your name and date of birth as in your Madhyamik admit card. Verify your mobile number and your e-mail address with the codes that we send. Then make a password."
+                "text": "Enter your name and date of birth as in your Madhyamik admit card or certificate. Verify your mobile number and your e-mail address with the codes that we send. Then make a password."
               },
               {
                 "label": "Complete your profile",
@@ -189,7 +189,7 @@
             "questions": [
               {
                 "question": "How must I write my name?",
-                "answer": "Write it as in your Madhyamik admit card, in English letters or in Bengali letters, not both. Do not write a title such as Sri or Smt."
+                "answer": "Write it as in your Madhyamik admit card or certificate, in English letters or in Bengali letters, not both. Do not write a title such as Sri or Smt."
               },
               {
                 "question": "Can I change my state of permanent residence?",
@@ -197,7 +197,7 @@
               },
               {
                 "question": "My permanent residence is not in West Bengal. Which category can I select?",
-                "answer": "Only Unreserved (UR). A caste, category or EWS certificate of another state does not give a relaxation."
+                "answer": "Only Unreserved (UR). A caste, category or EWS certificate of another state does not give a relaxation. For EWS in West Bengal, the certificate must be in the Annexure-C format, for jobs under the Government of West Bengal. A certificate for Government of India jobs (Annexure-D) or from another state is not valid."
               },
               {
                 "question": "My district or police station is not in the list. What can I do?",

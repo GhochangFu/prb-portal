@@ -103,6 +103,8 @@ export interface PublicChoice {
 export interface PublicDocument {
   label: LocalText;
   when: LocalText | null;
+  /** R1-153: the text below the name. A document without it has no key. */
+  caption?: LocalText | undefined;
   file: DocumentUploadRule;
 }
 

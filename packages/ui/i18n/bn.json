@@ -292,14 +292,13 @@
   "profile.select.maritalStatus": "বৈবাহিক অবস্থা বেছে নিন",
   "profile.select.religion": "ধর্ম বেছে নিন",
   "profile.select.community": "সম্প্রদায় বেছে নিন",
-  "profile.hint.name": "মাধ্যমিকের অ্যাডমিট কার্ডে যেমন আছে",
+  "profile.hint.name": "মাধ্যমিকের অ্যাডমিট কার্ডে বা শংসাপত্রে যেমন আছে",
   "profile.hint.categoryOtherState": "আপনার স্থায়ী ঠিকানা পশ্চিমবঙ্গের বাইরে, তাই আপনার শ্রেণি অসংরক্ষিত (ইউআর)।",
   "profile.hint.stateLocked": "আপনি এই রাজ্যটি সংরক্ষণ করেছেন। আপনি এটি পরিবর্তন করতে পারবেন না।",
   "profile.notice.stateWarning": "আপনার স্থায়ী বাসস্থানের রাজ্য সাবধানে বেছে নিন। সংরক্ষণের পরে আপনি এটি পরিবর্তন করতে পারবেন না।",
   "profile.help.mobile": "এসএমএস বার্তার জন্য",
   "profile.help.email": "ইমেল বার্তার জন্য",
   "profile.pending.personal": "আপনার বৈবাহিক অবস্থা যোগ করুন। আপনি এখনই আবেদন শুরু করতে ও পূরণ করতে পারেন, কিন্তু এটি যোগ না করা পর্যন্ত কোনো আবেদন জমা দিতে পারবেন না।",
-  "profile.pending.education": "প্রতিটি যোগ্যতার জন্য নম্বরের শতাংশ বা গ্রেড যোগ করুন। এগুলি যোগ না করা পর্যন্ত কোনো আবেদন জমা দিতে পারবেন না।",
   "profile.pending.link": "{section} সম্পাদনা করুন",
   "profile.read.religionOther": "{religion} ({text})",
   "profile.read.marks": "{marks}%",
@@ -403,7 +402,6 @@
   "profile.error.community.community_category": "রাজবংশী কেবল তফসিলি জাতি (এসসি) বর্গের সঙ্গে অনুমোদিত। সম্প্রদায় মুছে দিন, অথবা এসসি বেছে নিন।",
   "profile.error.confirmPermanentStateCode.required": "আপনার স্থায়ী বাসস্থানের রাজ্যের সঙ্গে একই রাজ্য বেছে নিন",
   "profile.error.confirmPermanentStateCode.confirm_mismatch": "আপনার স্থায়ী বাসস্থানের রাজ্যের সঙ্গে একই রাজ্য বেছে নিন",
-  "profile.error.marks.required": "নম্বরের শতাংশ বা গ্রেড লিখুন",
   "profile.error.marks.marks_out_of_range": "নম্বরের শতাংশ ০ থেকে ১০০-র মধ্যে লিখুন",
   "profile.error.marks.too_many_decimals": "নম্বরের শতাংশ দশমিকের পর ২ ঘর বা তার কম দিয়ে লিখুন",
   "profile.error.grade.required": "গ্রেড লিখুন",
@@ -974,5 +972,6 @@
   "preview.draft.agreePage": "আমি এই পৃষ্ঠায় আমার উত্তরগুলি যাচাই করেছি",
   "preview.draft.changed": "খসড়া পিডিএফের পরে কিছু পরিবর্তন হয়েছে। নতুন খসড়া পিডিএফ তৈরি করে যাচাই করুন।",
   "preview.draft.noLoad": "খসড়া পিডিএফ খোলেনি। আবার চেষ্টা করুন, অথবা ডাউনলোড করুন।",
-  "preview.error.draft": "খসড়া পিডিএফ খুলুন, যাচাই করুন এবং তার নিচের ঘরে টিক দিন।"
+  "preview.error.draft": "খসড়া পিডিএফ খুলুন, যাচাই করুন এবং তার নিচের ঘরে টিক দিন।",
+  "ews.certificate": "ইডব্লিউএস শংসাপত্র অবশ্যই অ্যানেক্সার-সি ফরম্যাটে হতে হবে, যা পশ্চিমবঙ্গ সরকারের চাকরির জন্য। ভারত সরকারের চাকরির শংসাপত্র (অ্যানেক্সার-ডি) বা অন্য রাজ্যের শংসাপত্র বৈধ নয়।"
 }

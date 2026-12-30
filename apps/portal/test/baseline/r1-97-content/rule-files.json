@@ -32,7 +32,7 @@
   "packages/profile/src/rules/aadhaar.ts": "b458095d13cce6895a5bf8885eb184e93f0ee744d1f70f9b1a5a4a38f4c4af72",
   "packages/profile/src/rules/address.ts": "dfe242aadc03b929403c10bbe5b0637515d85ca7950a72620761307d4dea8966",
   "packages/profile/src/rules/codes.ts": "abd4e07ab61c97fc80525570cf190bc6de571f987c96a7d986b94dcc9cc70cd2",
-  "packages/profile/src/rules/education.ts": "be6580b23180c8477c9e118caad2498c64728d9ac628a11f68b26aae1ecf637d",
+  "packages/profile/src/rules/education.ts": "14802dac2d142d382e5c77ebff5ebf9c7e26db8911c7a2e753730d6c086b5351",
   "packages/profile/src/rules/forms.ts": "3289d20627d5fef831ceaae2a64db693d424a88ad30addc224d86ecc65f4ac17",
   "packages/profile/src/rules/index.ts": "d1257b579bfcefdb1912e17fe241e88e604f913206185d100120b3a6613bbe94",
   "packages/profile/src/rules/languages.ts": "294218fe39c16cdc5e34e180055af7bcb0a98cc4b920be8b3981570554886b95",

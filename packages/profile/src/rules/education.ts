@@ -87,10 +87,8 @@ export function checkEducation(
       else fields.push({ path: `${path}.rollNumber`, code: roll.code });
     }
     const marksCode = item.marks === null ? null : marksErrorOf(item.marks);
+    // R1-153: marks and grade are both optional at each level (owner decision).
     if (marksCode !== null) fields.push({ path: `${path}.marks`, code: marksCode });
-    else if (item.marks === null && item.grade === null) {
-      fields.push({ path: `${path}.marks`, code: 'required' });
-    }
     let grade: string | null = null;
     if (item.grade !== null) {
       const text = checkText(item.grade, LIMITS.grade);
