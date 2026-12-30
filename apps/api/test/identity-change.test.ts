@@ -58,7 +58,9 @@ async function profileOf(w: ProfileWorld, cookie: string): Promise<View> {
 
 /** The body of the personal section with the stored values and the changes. */
 function bodyOf(view: View, changes: Row = {}): Row {
-  const { name: _name, dateOfBirth: _dateOfBirth, ...rest } = view.personal;
+  const rest = Object.fromEntries(
+    Object.entries(view.personal).filter(([key]) => key !== 'name' && key !== 'dateOfBirth'),
+  );
   return { version: view.version, ...rest, ...changes };
 }
 
@@ -87,17 +89,16 @@ async function auditOf(w: ProfileWorld, id: string): Promise<Row[]> {
   });
 }
 
-/** Runs fn while a superuser holds the lock of the statement in the database. */
+/** Runs fn while a superuser holds the lock that `take` takes in the database. */
 async function holding(
   w: ProfileWorld,
   database: string,
-  statement: string,
-  id: string,
+  take: (client: pg.Client) => Promise<unknown>,
   fn: (release: () => Promise<void>) => Promise<void>,
 ): Promise<void> {
   await withAdmin(w.pg, database, async (client) => {
     await client.query('begin');
-    await client.query(statement, [id]);
+    await take(client);
     let open = true;
     const release = async (): Promise<void> => {
       if (open) await client.query('commit');
@@ -256,8 +257,11 @@ describe('the change of the name and the date of birth', () => {
     const { w, c } = await setup();
     const p1 = await draftD4(w, c, P1);
     const checklistDigest = await digestOf(c, p1.cookie, DBW);
-    const statement = 'select 1 from public.candidate_profile where account_id = $1 for update';
-    await holding(w, CENTRAL, statement, p1.id, async (release) => {
+    const take = (client: pg.Client): Promise<unknown> =>
+      client.query('select 1 from public.candidate_profile where account_id = $1 for update', [
+        p1.id,
+      ]);
+    await holding(w, CENTRAL, take, async (release) => {
       const changed = change(w, p1.cookie, { name: NAME });
       await untilRowWait(w);
       const sent = submit(c, p1.cookie, DBW, { ...B0(p1.version), checklistDigest });
@@ -275,8 +279,11 @@ describe('the change of the name and the date of birth', () => {
     const { w, c } = await setup();
     const p1 = await draftD4(w, c, P1);
     const checklistDigest = await digestOf(c, p1.cookie, DBW);
-    const statement = 'select 1 from public.application_draft where candidate_id = $1 for update';
-    await holding(w, driveDb(DBW), statement, p1.id, async (release) => {
+    const take = (client: pg.Client): Promise<unknown> =>
+      client.query('select 1 from public.application_draft where candidate_id = $1 for update', [
+        p1.id,
+      ]);
+    await holding(w, driveDb(DBW), take, async (release) => {
       const sent = submit(c, p1.cookie, DBW, { ...B0(p1.version), checklistDigest });
       await untilKey(w, DBW, true);
       const changed = change(w, p1.cookie, { name: NAME });
@@ -355,8 +362,9 @@ describe('the change of the name and the date of birth', () => {
     });
     // A new app: the pool of the first one keeps the address of the drive.
     await w.c();
-    const statement = 'select pg_advisory_xact_lock(7273, hashtext($1))';
-    await holding(w, driveDb(DBW), statement, p1.id, async () => {
+    const take = (client: pg.Client): Promise<unknown> =>
+      client.query('select pg_advisory_xact_lock(7273, hashtext($1))', [p1.id]);
+    await holding(w, driveDb(DBW), take, async () => {
       const res = await change(w, p1.cookie, { name: NAME });
       expectError(res, 503, 'drive_unavailable');
     });
@@ -367,11 +375,10 @@ describe('the change of the name and the date of birth', () => {
   it('TC-R1-152-15 a drive that is not ready is not read', async () => {
     const { w, c } = await setup();
     const p1 = await cand(w, c, P1);
-    const insert =
-      "insert into public.drive_database (drive_code, host, port, database_name, state) values ($1, '127.0.0.1', 1, $2, $3)";
     await w.pg.guardOff(CENTRAL, async (client) => {
-      await client.query(insert, ['t_new', 'prb_drive_t_new', 'creating']);
-      await client.query(insert, ['t_bad', 'prb_drive_t_bad', 'failed']);
+      await client.query(
+        "insert into public.drive_database (drive_code, host, port, database_name, state) values ('t_new', '127.0.0.1', 1, 'prb_drive_t_new', 'creating'), ('t_bad', '127.0.0.1', 1, 'prb_drive_t_bad', 'failed')",
+      );
     });
     try {
       const res = await change(w, p1.cookie, { name: NAME });
@@ -475,8 +482,11 @@ describe('the change of the name and the date of birth', () => {
     const { w, c } = await setup();
     const p1 = await cand(w, c, P1);
     const before = await auditOf(w, p1.id);
-    const statement = 'select 1 from public.candidate_profile where account_id = $1 for update';
-    await holding(w, CENTRAL, statement, p1.id, async (release) => {
+    const take = (client: pg.Client): Promise<unknown> =>
+      client.query('select 1 from public.candidate_profile where account_id = $1 for update', [
+        p1.id,
+      ]);
+    await holding(w, CENTRAL, take, async (release) => {
       const changed = change(w, p1.cookie, { name: NAME });
       await untilRowWait(w);
       await w.pg.guardOff(CENTRAL, async (client) => {

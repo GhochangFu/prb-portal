@@ -164,7 +164,7 @@ describe('the exam years of the profile', () => {
     expect(view.examYears).toEqual({ class_x_year: 2011, hs_year: 2013, graduation_year: null });
     const json = JSON.parse(JSON.stringify(view)) as Record<string, unknown>;
     expect(parseDraftView(json)?.examYears).toEqual(view.examYears);
-    const { examYears: _examYears, ...old } = json;
+    const old = Object.fromEntries(Object.entries(json).filter(([key]) => key !== 'examYears'));
     expect(parseDraftView(old)).not.toBeNull();
     expect(parseDraftView(old)).not.toHaveProperty('examYears');
     expect(viewOf(FACTS, {})).not.toHaveProperty('examYears');

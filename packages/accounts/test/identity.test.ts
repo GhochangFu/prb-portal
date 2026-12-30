@@ -1,5 +1,6 @@
 // The change of the name and the date of birth of an account (R1-152): the store function. The
 // caller checks the submitted applications before it.
+import type pg from 'pg';
 import { randomUUID } from 'node:crypto';
 import { withAudit } from '@prb/audit';
 import { withAdmin } from '@prb/test-world';
@@ -56,10 +57,10 @@ function change(input: Partial<Parameters<typeof updateIdentity>[1]> = {}): Prom
   );
 }
 
-async function superuser(text: string, values: unknown[] = []): Promise<unknown[]> {
+async function superuser<T>(run: (c: pg.Client) => Promise<T>): Promise<T> {
   return withAdmin(world.pg, CENTRAL, async (c) => {
     await c.query('set session_replication_role = replica');
-    return (await c.query(text, values)).rows as unknown[];
+    return run(c);
   });
 }
 
@@ -67,9 +68,8 @@ describe('updateIdentity', () => {
   it('TC-R1-152-03 changes the 2 values and the time of the change', async () => {
     expect(await change()).toBe(true);
     expect(await findAccountById(world.db, account.id)).toEqual({ ...account, ...NEXT });
-    expect(await superuser('select updated_at from candidate_account')).toEqual([
-      { updated_at: NOW },
-    ]);
+    const stored = await superuser((c) => c.query('select updated_at from candidate_account'));
+    expect(stored.rows).toEqual([{ updated_at: NOW }]);
   });
 
   it('TC-R1-152-03 (refused) other old values, a staff lock, no account: no change', async () => {
@@ -78,9 +78,11 @@ describe('updateIdentity', () => {
     expect(await change({ old: { ...old, dateOfBirth: '1990-01-01' } })).toBe(false);
     expect(await change({ id: randomUUID() })).toBe(false);
     expect(await change({ id: 'x' })).toBe(false);
-    await superuser(
-      "update candidate_account set staff_locked_at = $1, staff_locked_by = $2, staff_lock_reason = 'False contact change', staff_access_ended_at = $1",
-      [T0, randomUUID()],
+    await superuser((c) =>
+      c.query(
+        "update candidate_account set staff_locked_at = $1, staff_locked_by = $2, staff_lock_reason = 'False contact change', staff_access_ended_at = $1",
+        [T0, randomUUID()],
+      ),
     );
     expect(await change()).toBe(false);
     expect(await findAccountById(world.db, account.id)).toMatchObject(old);

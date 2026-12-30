@@ -64,12 +64,17 @@ async function typedYear(
   accountId: string,
   year: number,
 ): Promise<void> {
-  const column = table === 'application' ? 'extra_fields' : 'field_values';
   await w.pg.guardOff(driveDb(code), async (c) => {
-    const result = await c.query(
-      `update public.${table} set ${column} = jsonb_set(${column}, '{class_x_year}', to_jsonb($2::int)) where candidate_id = $1`,
-      [accountId, year],
-    );
+    const result =
+      table === 'application'
+        ? await c.query(
+            "update public.application set extra_fields = jsonb_set(extra_fields, '{class_x_year}', to_jsonb($2::int)) where candidate_id = $1",
+            [accountId, year],
+          )
+        : await c.query(
+            "update public.application_draft set field_values = jsonb_set(field_values, '{class_x_year}', to_jsonb($2::int)) where candidate_id = $1",
+            [accountId, year],
+          );
     if (result.rowCount !== 1) throw new Error(`no row in ${table}`);
   });
 }

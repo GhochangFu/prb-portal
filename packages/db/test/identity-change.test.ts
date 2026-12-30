@@ -32,10 +32,8 @@ beforeEach(async () => {
 });
 
 /** 1 statement of prb_app in its own transaction with the test actor. */
-function asApp(text: string, values: unknown[]): Promise<unknown> {
-  return withLogin(world, APP, CENTRAL, (client) =>
-    withTestActor(client, () => client.query(text, values)),
-  );
+function asApp(run: (client: pg.Client) => Promise<unknown>): Promise<unknown> {
+  return withLogin(world, APP, CENTRAL, (client) => withTestActor(client, () => run(client)));
 }
 
 async function workOf(id: string): Promise<number> {
@@ -52,12 +50,7 @@ describe('the change of the name and the date of birth in the database', () => {
   it('TC-R1-152-01 prb_app gets the update of these 2 columns only', async () => {
     const rights = await withAdmin(world, CENTRAL, async (client: pg.Client) => {
       const result = await client.query<{ role: string; name: string; ok: boolean }>(
-        `select r.role, a.attname as name,
-           has_column_privilege(r.role, 'public.candidate_account', a.attname, 'UPDATE') as ok
-         from (values ('prb_app'), ('prb_read')) as r(role)
-         cross join pg_catalog.pg_attribute a
-         where a.attrelid = 'public.candidate_account'::regclass and a.attnum > 0
-           and not a.attisdropped`,
+        "select r.role, a.attname as name, has_column_privilege(r.role, 'public.candidate_account', a.attname, 'UPDATE') as ok from (values ('prb_app'), ('prb_read')) as r(role) cross join pg_catalog.pg_attribute a where a.attrelid = 'public.candidate_account'::regclass and a.attnum > 0 and not a.attisdropped",
       );
       return result.rows;
     });
@@ -80,19 +73,32 @@ describe('the change of the name and the date of birth in the database', () => {
 
   it('TC-R1-152-02 only a real change of the 2 values adds 1 item of work', async () => {
     const { id } = account;
-    const both = 'update candidate_account set name = $2, date_of_birth = $3 where id = $1';
+    const both = (): Promise<unknown> =>
+      asApp((client) =>
+        client.query('update candidate_account set name = $2, date_of_birth = $3 where id = $1', [
+          id,
+          'ANANYA MONDAL',
+          '1999-02-01',
+        ]),
+      );
     expect(await workOf(id)).toBe(0);
-    await asApp('update candidate_account set name = $2 where id = $1', [id, 'ANANYA MITRA']);
+    await asApp((client) =>
+      client.query('update candidate_account set name = $2 where id = $1', [id, 'ANANYA MITRA']),
+    );
     expect(await workOf(id)).toBe(1);
-    await asApp('update candidate_account set date_of_birth = $2 where id = $1', [
-      id,
-      '1999-01-31',
-    ]);
+    await asApp((client) =>
+      client.query('update candidate_account set date_of_birth = $2 where id = $1', [
+        id,
+        '1999-01-31',
+      ]),
+    );
     expect(await workOf(id)).toBe(2);
-    await asApp(both, [id, 'ANANYA MONDAL', '1999-02-01']);
+    await both();
     expect(await workOf(id)).toBe(3);
-    await asApp(both, [id, 'ANANYA MONDAL', '1999-02-01']);
-    await asApp('update candidate_account set mobile = $2 where id = $1', [id, '9876500099']);
+    await both();
+    await asApp((client) =>
+      client.query('update candidate_account set mobile = $2 where id = $1', [id, '9876500099']),
+    );
     expect(await workOf(id)).toBe(3);
   });
 });

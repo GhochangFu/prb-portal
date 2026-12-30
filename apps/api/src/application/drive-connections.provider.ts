@@ -12,7 +12,6 @@ import {
   DriveNotFoundError,
   DriveNotReadyError,
   DriveUnavailableError,
-  type CentralDatabase,
   type DriveConnections,
   type DriveDatabase,
 } from '@prb/db/connections';
@@ -27,7 +26,7 @@ export { DriveNotFoundError, DriveNotReadyError, DriveUnavailableError };
  * without a published version is in the list too.
  */
 export async function readyDriveCodes(central: Kysely<unknown>): Promise<string[]> {
-  const drives = await listDrives(central as Kysely<CentralDatabase>);
+  const drives = await listDrives(central);
   return drives.filter((drive) => drive.state === 'ready').map((drive) => drive.driveCode);
 }
 

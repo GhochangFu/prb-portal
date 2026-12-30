@@ -130,9 +130,9 @@ The readers of the 2 values:
 
 ## Tasks
 
-- [ ] **Task 1:** migration `central/0042`, `updateIdentity` in `packages/accounts` (TC-01 to TC-03).
-- [ ] **Task 2:** the lock, the submit, the save of the personal section (TC-04 to TC-20).
-- [ ] **Task 3:** `EXAM_YEAR_FIELDS`, `profileFormValues`, merge, check, view, draft service (TC-40 to TC-49).
-- [ ] **Task 4:** texts (TC-62), the personal form (TC-21 to TC-23), the preview (TC-30 to TC-36), the year in the form (TC-50, TC-51).
-- [ ] **Task 5:** the browser tests (TC-24, TC-37, TC-52, TC-60), the OTP space, the guide (TC-61).
-- [ ] **Task 6:** design §7, README, ROADMAP, the item gate, the pull request.
+- [x] **Task 1:** migration `central/0042`, `updateIdentity` in `packages/accounts` (TC-01 to TC-03).
+- [x] **Task 2:** the lock, the submit, the save of the personal section (TC-04 to TC-20).
+- [x] **Task 3:** `EXAM_YEAR_FIELDS`, `profileFormValues`, merge, check, view, draft service (TC-40 to TC-49).
+- [x] **Task 4:** texts (TC-62), the personal form (TC-21 to TC-23), the preview (TC-30 to TC-36), the year in the form (TC-50, TC-51).
+- [x] **Task 5:** the browser tests (TC-24, TC-37, TC-52, TC-60), the OTP space, the guide (TC-61).
+- [x] **Task 6:** design §7, README, ROADMAP, the item gate, the pull request.
