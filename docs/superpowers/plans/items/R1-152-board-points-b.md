@@ -97,7 +97,7 @@ The readers of the 2 values:
 
 | ID  | Decision                                                                                                                                                                                                                                                                                                                               |
 | --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| P21 | **The space** is in the shared style (`packages/ui/src/styles/additions.css`), with a new button row in `OtpPanel`. The 3 users are the sign-up, the password reset and the contact change. The contact request page has its own button row, which is correct.                                                                         |
+| P21 | **The space** is in the shared style (`packages/ui/src/styles/portal.css`), with a new button row in `OtpPanel`. The 3 users are the sign-up, the password reset and the contact change. The contact request page has its own button row, which is correct.                                                                            |
 | P22 | **The guide** has a new step `profile-preview` after the languages section, with its title and lead in `texts/general.json`. A year in the `answers` of a drive file gives the present line "no page asked for" and does not stop the script. The `profile` values of a drive file must have the education levels that the drive asks. |
 | P23 | Each new text is in `en.json` and `bn.json`, at the end. The keys are `profile.identity.*`, `profile.preview.*` and `apply.examYear.*`. The errors of the name and the date use the texts of the sign-up (`account.error.*`).                                                                                                          |
 
@@ -106,6 +106,14 @@ The readers of the 2 values:
 - After a submit the list on the page can be some seconds late. The candidate then sees inputs and gets
   the refusal with the reason.
 - 1 drive database that does not answer stops each change of the identity.
+- The drive server applies the limit of 5 seconds. A drive host that freezes on an open connection
+  gives no answer until the connection fails.
+- The changes of an account that wait for its key keep the drive connections of the module. Many
+  requests of 1 candidate at the same moment can give other candidates a `503` for this change, not
+  for a submit. Question Q3.
+- A candidate can avoid the duplicate check: change the identity while an entry is open, get the
+  decision "not a duplicate", and change it back. The names of the parents permit this since R1-08.
+  Question Q4.
 - The present password can have the new name in it.
 - A drive connection that breaks in the milliseconds of the central commit frees the account key.
 - A drive whose checklist has no name box gives no `409 profile_changed` for a new name: the submit
@@ -122,7 +130,7 @@ The readers of the 2 values:
 | Q1  | Must the candidate confirm the preview before the first application?                                   | No. The preview of the application already asks for a tick on the name and the date of birth.                                                                                                                                                     |
 | Q2  | A new code by SMS before a change of the identity?                                                     | No code, but a notice by SMS and e-mail after a change (it needs an approved SMS text; not built). The risk: a person with an open session of the candidate can change the date of birth, and the contact request then asks for the changed date. |
 | Q3  | A limit for the number of changes?                                                                     | No limit now. The audit has each change.                                                                                                                                                                                                          |
-| Q4  | Open a pair again that staff decided as "not a duplicate", when 1 of the 2 changes the identity?       | Yes, as a small later item. Today no one sees a candidate who takes the exact identity of the other person after the decision.                                                                                                                    |
+| Q4  | Open a pair again that staff decided as "not a duplicate", when 1 of the 2 changes the identity?       | Yes, as a small later item. Today a candidate can change the identity while the entry is open, get the decision, and change it back: no one sees it. The names of the parents permit this since R1-08.                                            |
 | Q5  | Can an edit after the submit change a year?                                                            | No. A drive should not list a year field in its edit window. The code does not refuse it, because a published version must stay readable.                                                                                                         |
 | Q6  | Must a new name delete the signature of each draft?                                                    | No. The text tells the candidate, and the scrutiny compares them.                                                                                                                                                                                 |
 | Q7  | Does a cancelled application keep the identity lock?                                                   | Yes, until the Board wants a staff process for a wrong name.                                                                                                                                                                                      |

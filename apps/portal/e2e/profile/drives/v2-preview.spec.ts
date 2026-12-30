@@ -189,10 +189,10 @@ test.describe('the v2 preview and submit', () => {
         const year = t('en', 'preview.profile.year');
         const roll = t('en', 'profile.field.rollNumber');
         expect(value('profile.education.level.madhyamik')).toBe(
-          `West Bengal Board of Secondary Education, ${year}: 2019, ${roll}: 0412 1190 0087, ${t('en', 'profile.field.marks')}: 78.25%`,
+          `West Bengal Board of Secondary Education, ${year}: 2011, ${roll}: 0412 1190 0087, ${t('en', 'profile.field.marks')}: 78.25%`,
         );
         expect(value('profile.education.level.higher_secondary')).toBe(
-          `West Bengal Council of Higher Secondary Education, ${year}: 2021, ${t('en', 'profile.field.grade')}: A+`,
+          `West Bengal Council of Higher Secondary Education, ${year}: 2013, ${t('en', 'profile.field.grade')}: A+`,
         );
         expect(value('preview.profile.languages')).toBe(
           'Bengali: Read, write and speak, Nepali: No',

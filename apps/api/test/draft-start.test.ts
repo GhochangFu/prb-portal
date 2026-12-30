@@ -453,6 +453,16 @@ describe('the start of an application draft', () => {
     await refused(old.cookie, DBW, 'not_eligible');
   });
 
+  it('TC-R1-152-36 a candidate who did not confirm the preview of the profile can start', async () => {
+    const w = world();
+    setClock(w, T1);
+    const c = await w.c();
+    // The profile is complete by the requests of the sections only: no page and no confirmation.
+    const p1 = await cand(w, c, P1);
+    const res = await start(c, p1.cookie, DBW);
+    expect(res.status, res.text).toBe(201);
+  });
+
   it('TC-R1-14-01 (body) a start body with a key gives 400', async () => {
     const w = world();
     setClock(w, T1);
