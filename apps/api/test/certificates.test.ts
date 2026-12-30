@@ -8,6 +8,7 @@ import type { ApiApp } from './account-world.js';
 import { CERT, DOCUMENT, certDraft, certDrive, detailsOf } from './certificates-world.js';
 import { P8 } from './draft-world.js';
 import { ev } from './edit-world.js';
+import { link } from './files-world.js';
 import type { ProfileWorld } from './profile-world.js';
 import {
   P1,
@@ -58,10 +59,9 @@ describe('R1-153 the details of the certificates', () => {
     const early = await saveSection(c, cookie, CERT, 'certificates', 1, { obc_no: 'TESTNO/1' });
     expect(early.status, early.text).toBe(200);
     expect(stateOf(early)).toBe('incomplete');
-    const closed = await up(c, cookie, CERT, 'document.obc_renewed_certificate', DOCUMENT).catch(
-      () => 'refused',
-    );
-    expect(closed).toBe('refused');
+    const closed = await link(c, cookie, CERT, 'document.obc_renewed_certificate', DOCUMENT);
+    expect(closed.status).toBe(409);
+    expect(closed.body).toMatchObject({ error: 'document_not_needed' });
     const old = await saveSection(
       c,
       cookie,

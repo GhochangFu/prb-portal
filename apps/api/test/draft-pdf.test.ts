@@ -2,7 +2,7 @@
 // worker runs here: the test sets the state of the row that the job sets.
 import type { DraftView } from '@prb/application';
 import { draftPdfKeyOf, draftSourceKeyOf, DRAFT_PDF_QUEUE } from '@prb/documents/draft';
-import { createFileStore } from '@prb/files';
+import { createFileStore, FileStorageError } from '@prb/files';
 import { J } from '@prb/files/test-support';
 import { driveDb, withAdmin } from '@prb/test-world';
 import { Queue } from 'bullmq';
@@ -10,6 +10,8 @@ import { Redis } from 'ioredis';
 import type request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
 import { DraftPdfQueueHolder } from '../src/application/draft-pdf-queue.provider.js';
+import type { FileStoreHolder } from '../src/application/file-store.provider.js';
+import { DRAFT_PDF_STORE } from '../src/application/tokens.js';
 import type { ApiApp, Row } from './account-world.js';
 import { filesConfig, rootPut } from './files-world.js';
 import type { ProfileWorld } from './profile-world.js';
@@ -369,6 +371,41 @@ describe('R1-153 the draft PDF before the submit', () => {
     const cookie = await off.w.login(off.c, made.mobile, made.password);
     expect((await readDraft(off.c, cookie, DBW)).body).not.toHaveProperty('draftPdf');
     expect((await submit(off.c, cookie, DBW, B0(made.version))).status).toBe(200);
+  });
+
+  it('TC-R1-153-117 a file store that does not answer: the draft failed, with its audit and the way out', async () => {
+    const { w, c } = await setup();
+    const made = await draftD4(w, c);
+    const holder = c.app.get<FileStoreHolder>(DRAFT_PDF_STORE, { strict: false });
+    const files = holder.get();
+    vi.spyOn(holder, 'get').mockReturnValue({
+      ...files,
+      store: {
+        ...files.store,
+        put: () => Promise.reject(new FileStorageError(new Error('store down'))),
+      },
+    });
+    const res = await ask(c, made.cookie, made.version);
+    const id = idOf(res);
+    expect(res.body).toMatchObject({ state: 'failed', fallbackAllowed: true });
+    expect((await rows(w)).at(-1)).toMatchObject({
+      public_id: id,
+      state: 'failed',
+      error_code: 'storage_unavailable',
+    });
+    const events = (await driveEvents(w, DBW)).filter((event) => event.object_id === id);
+    expect(events).toMatchObject([
+      { action: 'application.draft_pdf_requested', object_id: id },
+      {
+        action: 'application.draft_pdf_failed',
+        object_id: id,
+        new_value: { errorCode: 'storage_unavailable' },
+      },
+    ]);
+    expect(await jobIds(w)).toEqual([]);
+    expect(c.logs.text).not.toContain('store down');
+    expect((await confirm(c, made.cookie, id, 'preview')).status).toBe(200);
+    expect((await submit(c, made.cookie, DBW, B0(made.version))).status).toBe(200);
   });
 
   it('TC-R1-153-65 a queue that does not answer keeps the request for the sweep', async () => {

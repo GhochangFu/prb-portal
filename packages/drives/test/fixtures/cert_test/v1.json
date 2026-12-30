@@ -122,7 +122,7 @@
           },
           "help": {
             "en": "Select the category of your caste certificate issued by the Government of West Bengal. If you do not have one, select Unreserved (UR).",
-            "bn": "পশ্চিমবঙ্গ সরকারের দেওয়া জাতিগত শংসাপত্র অনুযায়ী শ্রেণি নির্বাচন করুন। শংসাপত্র না থাকলে অসংরক্ষিত (UR) নির্বাচন করুন।"
+            "bn": "পশ্চিমবঙ্গ সরকারের দেওয়া জাতিগত শংসাপত্র অনুযায়ী শ্রেণি নির্বাচন করুন। শংসাপত্র না থাকলে অসংরক্ষিত (ইউআর) নির্বাচন করুন।"
           },
           "required": true,
           "options": [
@@ -130,7 +130,7 @@
               "code": "G",
               "label": {
                 "en": "Unreserved (UR)",
-                "bn": "অসংরক্ষিত (UR)"
+                "bn": "অসংরক্ষিত (ইউআর)"
               }
             },
             {

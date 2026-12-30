@@ -1,6 +1,8 @@
 // The test drive with the certificate details in the browser (R1-153): the fixture cert_test of
-// @prb/drives, 4 years earlier, so that the drive list of the other tests does not show it. The
-// renewed OBC certificate is necessary for an original before 2022-01-01.
+// @prb/drives, 4 years earlier. It stays in the database of the run. A later test with a clock
+// before its window has it in the list of the drives, so its texts must pass the checks of the look
+// (no Latin letter in a Bengali text). The renewed OBC certificate is necessary for an original
+// before 2022-01-01.
 import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';

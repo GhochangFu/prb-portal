@@ -153,6 +153,13 @@ function deps(w: DocumentsWorld, store: FileStore = w.store) {
 }
 
 const run = (lastAttempt = false) => ({ jobId: 'draft-drive_a-test', lastAttempt });
+const failedEvent = (id: string, errorCode: string) => ({
+  action: 'application.draft_pdf_failed',
+  object_type: 'application_draft_pdf',
+  object_id: id,
+  actor_role: 'system',
+  new_value: { errorCode },
+});
 const job = (id: string): DraftPdfJobData => ({ driveCode: DRIVE, draftPdfId: id });
 
 describe('R1-153 the job draft-pdf', () => {
@@ -221,6 +228,7 @@ describe('R1-153 the job draft-pdf', () => {
       code: 'storage_unavailable',
     });
     expect((await stateOf(w, id))?.state).toBe('requested');
+    expect(await w.events('application.draft_pdf')).toEqual([]);
     await expect(runDraftPdf(d, job(id), run(true))).rejects.toMatchObject({
       code: 'storage_unavailable',
     });
@@ -228,6 +236,9 @@ describe('R1-153 the job draft-pdf', () => {
       state: 'failed',
       error_code: 'storage_unavailable',
     });
+    expect(await w.events('application.draft_pdf')).toMatchObject([
+      failedEvent(id, 'storage_unavailable'),
+    ]);
   });
 
   it('TC-R1-153-65 a lost record fails at the first attempt', async () => {
@@ -243,6 +254,9 @@ describe('R1-153 the job draft-pdf', () => {
       state: 'failed',
       error_code: 'draft_source_missing',
     });
+    expect(await w.events('application.draft_pdf')).toMatchObject([
+      failedEvent(id, 'draft_source_missing'),
+    ]);
   });
 
   it('TC-R1-153-65 another photo than the photo of the record gives no PDF', async () => {
@@ -303,6 +317,7 @@ describe('R1-153 the clean-up of the draft PDFs', () => {
     expect(added).toEqual([job(lost)]);
     expect((await stateOf(w, fresh))?.state).toBe('requested');
     expect(await stateOf(w, old)).toMatchObject({ state: 'failed', error_code: 'timeout' });
+    expect(await w.events('application.draft_pdf')).toMatchObject([failedEvent(old, 'timeout')]);
   });
 
   it('TC-R1-153-72 it removes the files of a replaced, a submitted and an old draft', async () => {
@@ -319,6 +334,10 @@ describe('R1-153 the clean-up of the draft PDFs', () => {
       requestedAt: ago(25 * HOUR),
     });
     await sweep(w);
+    const events = await w.events('application.draft_pdf_removed');
+    expect(events.map((event) => event.object_id).sort()).toEqual(
+      [replaced, submitted, old, failed].sort(),
+    );
     for (const id of [replaced, submitted, old, failed]) {
       expect((await stateOf(w, id))?.removed, id).toBe(true);
       expect(await w.objectAt(draftPdfKeyOf(DRIVE, id))).toBeUndefined();

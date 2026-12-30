@@ -528,9 +528,16 @@ describe('TC-R1-153-106 the table of the documents', () => {
     documentSlots,
   });
 
-  it('prints the checked files, with version 10, and writes no detail to a log', async () => {
+  it('TC-R1-153-19 more than 1 year after the submit it prints the checked files, with version 10, and writes no detail to a log', async () => {
     const w = world();
     const { applicationId } = await w.seed(seed(['document.madhyamik', 'document.st']));
+    // The day of the submit is the issue date of the certificate, 1 year before the job.
+    await w.sql(DATABASE, (client) =>
+      client.query(
+        "update application set submitted_at = now() - interval '366 days', extra_fields = jsonb_set(extra_fields, '{st_date}', to_jsonb(to_char((now() - interval '366 days') at time zone 'Asia/Kolkata', 'YYYY-MM-DD'))) where id = $1::bigint",
+        [applicationId],
+      ),
+    );
     const { deps, renderer } = setup(w, { checksumKey: K1 });
     expect((await runApplicationPdf(deps, job(applicationId), run())).status).toBe('made');
     const html = renderer.calls.at(-1) ?? '';

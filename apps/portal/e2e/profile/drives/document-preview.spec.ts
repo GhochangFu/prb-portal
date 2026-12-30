@@ -16,6 +16,7 @@ import {
   slowPhone,
   trafficOf,
 } from './preview-world';
+import { readLogs } from '../service-logs';
 import { submitAndWait, submitButton } from './submit-world';
 import { expect, test } from './upload-world';
 
@@ -97,6 +98,10 @@ test('TC-R1-153-44 -45 -50 10 JPEG files: 1 link and 1 load for each row on the 
   // The HTML of the server has no signed link.
   const html = await (await page.request.get(`/drives/${MANY}/apply?section=uploads`)).text();
   expect(html).not.toMatch(/X-Amz|Signature=/);
+  // The logs of the portal and of the API have no signed link after the 10 previews.
+  const logs = await readLogs();
+  expect(logs.join('')).toContain('/link');
+  for (const log of logs) expect(log).not.toMatch(/X-Amz|Signature=/);
 });
 
 for (const [name, size] of [
