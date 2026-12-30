@@ -1,4 +1,5 @@
 // The pure changes and views of the tree of a draft (R1-108). No database.
+import { readFile } from 'node:fs/promises';
 import { canonicalText, loadDriveConfigText } from '@prb/drives';
 import type { Json } from '@prb/drives';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -19,6 +20,7 @@ import type { SourceTexts } from './support/draft.js';
 import type { JsonObject } from './support/trees.js';
 
 const CODE = 'kp_cons_2027';
+const CERTIFICATES = new URL('../../drives/test/fixtures/cert_test/v1.json', import.meta.url);
 const REFUSED = { ok: false, code: 'config_draft_invalid' };
 
 let r: SourceTexts;
@@ -551,6 +553,26 @@ describe('the views of a draft', () => {
       seatMatrix: null,
       seatMatrixState: 'hidden_by_errors',
     });
+  });
+
+  it('TC-R1-153-24 a save of the draft keeps the new keys, and the view shows them', async () => {
+    const text = await readFile(CERTIFICATES, 'utf8');
+    const rules = objectOf(text).rules;
+    const saved = applyBasicChange(
+      canonicalText(objectOf(text) as Json),
+      { part: 'names', nameEn: 'A new name', nameBn: 'নতুন নাম', advertisementNo: 'TEST-1' },
+      text,
+    );
+    if (!saved.ok) throw new Error(saved.code);
+    expect(objectOf(saved.config).names).toStrictEqual({ en: 'A new name', bn: 'নতুন নাম' });
+    // The caption, the details, notFuture and the 2 fixed dates are in the rules.
+    expect(objectOf(saved.config).rules).toStrictEqual(rules);
+    const parts = draftOtherParts(saved.config);
+    const ews = parts.documents.find(({ id }) => id === 'ews_certificate');
+    expect(ews?.details).toStrictEqual(['ews_no', 'ews_date', 'ews_authority']);
+    expect(ews?.caption?.en).toContain('Annexure-C');
+    expect(parts.fields.find(({ id }) => id === 'ews_date')?.notFuture).toBe(true);
+    expect(parts.fields.find(({ id }) => id === 'ews_no')).not.toHaveProperty('notFuture');
   });
 
   it('TC-R1-108-51 (view) wrong types give empty values and no throw', () => {
