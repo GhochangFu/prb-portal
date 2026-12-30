@@ -2281,17 +2281,17 @@ The state must be an active state of the masters. The address in an answer has `
 `{ code, nameEn, nameBn, active }`. The subdivision is the subdivision of the police station and is
 `null` for another state. No answer has the commissionerate.
 
-| Route                                          | Body                                                                                            | Answers                                                                                                                                |
-| ---------------------------------------------- | ----------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /profile`                                 | —                                                                                               | `200` `PV`. An account with no row gets version `0` and no write. `Cache-Control: no-store`.                                           |
-| `PUT /profile/personal`                        | `{ version, fatherName, motherName, gender, category }`                                         | `200` `PV`. `gender`: `male`, `female`, `transgender`. `category`: `UR`, `SC`, `ST`, `OBC`, `EWS`.                                     |
-| `PUT /profile/address`                         | `{ version, permanent, communicationSameAsPermanent, communication }`                           | `200` `PV`. The address form is above. `communication` is `null` when the 2 addresses are the same.                                    |
-| `PUT /profile/education`                       | `{ version, items: [{ level, board, year, rollNumber }] }`                                      | `200` `PV`. At most 10 items, each `level` 1 time, except `other` (it can repeat). `year` from 1950 to the year of today in IST.       |
-| `PUT /profile/languages`                       | `{ version, items: [{ language, ability }] }`                                                   | `200` `PV`. `language`: `bengali`, `nepali`; `ability`: `read_write_speak`, `none`.                                                    |
-| `PUT /profile/aadhaar`                         | `{ version, aadhaar }`: 12 digits, or 3 groups of 4 digits with 1 space between them, or `null` | `200` `PV`. `null` removes the number. A bad number gives `422` `aadhaar_invalid`. A JSON number gives `400`.                          |
-| `GET /masters/states`                          | —                                                                                               | `200` `[{ code, nameEn, nameBn }]`: the active states, sorted by `nameEn`, then `code`.                                                |
-| `GET /masters/districts`                       | —                                                                                               | `200` `[{ code, nameEn, nameBn }]`: the active districts, sorted by `nameEn`, then `code`.                                             |
-| `GET /masters/districts/:code/police-stations` | —                                                                                               | `200` the active police stations of the active subdivisions of an active district; `404` when the district is not there or not active. |
+| Route                                          | Body                                                                                            | Answers                                                                                                                                                                                  |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /profile`                                 | —                                                                                               | `200` `PV`. An account with no row gets version `0` and no write. `Cache-Control: no-store`.                                                                                             |
+| `PUT /profile/personal`                        | `{ version, fatherName, motherName, gender, category, name?, dateOfBirth? }`                    | `200` `PV`. `name` and `dateOfBirth` (R1-152) can be absent: then they do not change (see below). `gender`: `male`, `female`, `transgender`. `category`: `UR`, `SC`, `ST`, `OBC`, `EWS`. |
+| `PUT /profile/address`                         | `{ version, permanent, communicationSameAsPermanent, communication }`                           | `200` `PV`. The address form is above. `communication` is `null` when the 2 addresses are the same.                                                                                      |
+| `PUT /profile/education`                       | `{ version, items: [{ level, board, year, rollNumber }] }`                                      | `200` `PV`. At most 10 items, each `level` 1 time, except `other` (it can repeat). `year` from 1950 to the year of today in IST.                                                         |
+| `PUT /profile/languages`                       | `{ version, items: [{ language, ability }] }`                                                   | `200` `PV`. `language`: `bengali`, `nepali`; `ability`: `read_write_speak`, `none`.                                                                                                      |
+| `PUT /profile/aadhaar`                         | `{ version, aadhaar }`: 12 digits, or 3 groups of 4 digits with 1 space between them, or `null` | `200` `PV`. `null` removes the number. A bad number gives `422` `aadhaar_invalid`. A JSON number gives `400`.                                                                            |
+| `GET /masters/states`                          | —                                                                                               | `200` `[{ code, nameEn, nameBn }]`: the active states, sorted by `nameEn`, then `code`.                                                                                                  |
+| `GET /masters/districts`                       | —                                                                                               | `200` `[{ code, nameEn, nameBn }]`: the active districts, sorted by `nameEn`, then `code`.                                                                                               |
+| `GET /masters/districts/:code/police-stations` | —                                                                                               | `200` the active police stations of the active subdivisions of an active district; `404` when the district is not there or not active.                                                   |
 
 The masters routes have no cache: each request reads the database, so a master load shows at once.
 The district list has no state: the districts are the districts of West Bengal.
@@ -2322,6 +2322,23 @@ The decryption of the stored Aadhaar number is not a check. A stored number that
 The Aadhaar number is compared with the decrypted stored number: the same number writes nothing and
 makes no new encryption. Only a change encrypts it again, with the active key.
 
+### The name and the date of birth (R1-152)
+
+The candidate can change `name` and `dateOfBirth` until the first submitted application of the
+account, in any drive (owner decision of 2026-12-29). The rules are those of the sign-up
+(`@prb/accounts`). A body with the 2 stored values changes nothing.
+
+- The source of the lock is the drive databases, not `candidate_summary` (a copy that can be late).
+  After the version check, the API looks in each drive that is ready for a submitted application of
+  the account. One is there: `409` `identity_locked`. A drive does not answer in time: `503`
+  `drive_unavailable`, and nothing is saved.
+- A submit and a change take the same account key in the drive database (an advisory lock), so they
+  run one after the other. The change holds the key of each ready drive until the central write is
+  committed. 2 changes at the same moment: 1 writes, the other gets `409` `profile_changed`.
+- The change writes the audit event `account.identity_change` and 1 row in `duplicate_check_work`. A
+  match that staff decided stays decided.
+- `prb_app` can update only the columns that migration `central/0042_account_identity_change` gives.
+
 ### Profile error codes
 
 | Code                | Status | When                                                                                                                  |
@@ -2331,9 +2348,11 @@ makes no new encryption. Only a change encrypts it again, with the active key.
 | `forbidden`         | 403    | A `PUT` without the `Origin` of the portal.                                                                           |
 | `not_found`         | 404    | A police station list of a district that is not there or not active.                                                  |
 | `profile_changed`   | 409    | The `version` is not the stored version, and the values are not the stored values.                                    |
+| `identity_locked`   | 409    | R1-152: a new `name` or `dateOfBirth`, and the account has a submitted application. Nothing is saved.                 |
 | `payload_too_large` | 413    | A JSON body of more than 16384 bytes.                                                                                 |
 | `profile_invalid`   | 422    | A field fails a rule (also a master code). The body also has `fields` (see the field codes).                          |
 | `aadhaar_invalid`   | 422    | The Aadhaar number does not have 12 digits, starts with 0 or 1, or has a wrong Verhoeff check digit. No other detail. |
+| `drive_unavailable` | 503    | R1-152: a new `name` or `dateOfBirth`, and a drive database does not answer. Nothing is saved.                        |
 | `internal_error`    | 500    | An error of the database or of Redis. No detail. A stored Aadhaar number that does not decrypt is not a cause.        |
 
 ### Field codes
@@ -2341,22 +2360,23 @@ makes no new encryption. Only a change encrypts it again, with the active key.
 An item of `fields` is `{ path, code }`. The path is the key of the field in the body, for example
 `fatherName`, `permanent.pinCode` or `items.1.level`. An item never holds the value.
 
-| Code                | When                                                                                                                                                                          |
-| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `required`          | The value is empty after the spaces at the 2 ends are removed.                                                                                                                |
-| `too_long`          | The text has more code points than the limit (`line` 200, `districtName` 100, `policeStationName` 100, `postOffice` 100, `railwayStation` 100, `board` 200, `rollNumber` 30). |
-| `name_invalid`      | A name has a character that the name rule of R1-06 does not allow, or a lone surrogate.                                                                                       |
-| `name_mixed_script` | A name has Latin and Bengali letters.                                                                                                                                         |
-| `value_not_allowed` | The value is not in the list of the field (`gender`, `category`, `level`, `language`, `ability`).                                                                             |
-| `invalid_character` | A free text has a control character, a lone surrogate or another character that is not allowed.                                                                               |
-| `pin_invalid`       | The PIN code is not 6 digits that do not start with 0.                                                                                                                        |
-| `year_out_of_range` | The year is before 1950 or after the year of today in IST.                                                                                                                    |
-| `too_many`          | A list has more than 10 items.                                                                                                                                                |
-| `duplicate`         | A `level` (not `other`) or a `language` is 2 times in the list.                                                                                                               |
-| `not_allowed`       | `communication` is not `null` while `communicationSameAsPermanent` is `true`, or a field is set that the state does not use.                                                  |
-| `master_unknown`    | The master code is not in the table.                                                                                                                                          |
-| `master_inactive`   | The master row is not active.                                                                                                                                                 |
-| `master_mismatch`   | The police station is not in the district.                                                                                                                                    |
+| Code                    | When                                                                                                                                                                          |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `required`              | The value is empty after the spaces at the 2 ends are removed.                                                                                                                |
+| `too_long`              | The text has more code points than the limit (`line` 200, `districtName` 100, `policeStationName` 100, `postOffice` 100, `railwayStation` 100, `board` 200, `rollNumber` 30). |
+| `name_invalid`          | A name has a character that the name rule of R1-06 does not allow, or a lone surrogate.                                                                                       |
+| `name_mixed_script`     | A name has Latin and Bengali letters.                                                                                                                                         |
+| `date_of_birth_invalid` | R1-152: the date of birth is not a date, or fails the age rule of the sign-up.                                                                                                |
+| `value_not_allowed`     | The value is not in the list of the field (`gender`, `category`, `level`, `language`, `ability`).                                                                             |
+| `invalid_character`     | A free text has a control character, a lone surrogate or another character that is not allowed.                                                                               |
+| `pin_invalid`           | The PIN code is not 6 digits that do not start with 0.                                                                                                                        |
+| `year_out_of_range`     | The year is before 1950 or after the year of today in IST.                                                                                                                    |
+| `too_many`              | A list has more than 10 items.                                                                                                                                                |
+| `duplicate`             | A `level` (not `other`) or a `language` is 2 times in the list.                                                                                                               |
+| `not_allowed`           | `communication` is not `null` while `communicationSameAsPermanent` is `true`, or a field is set that the state does not use.                                                  |
+| `master_unknown`        | The master code is not in the table.                                                                                                                                          |
+| `master_inactive`       | The master row is not active.                                                                                                                                                 |
+| `master_mismatch`       | The police station is not in the district.                                                                                                                                    |
 
 ### Profile audit actions
 
@@ -2514,6 +2534,13 @@ full number, and it shows only `XXXX XXXX` and the last 4 digits. When the store
 decrypt, the Aadhaar row says that the number cannot be read; it has `Remove`, and the candidate
 can enter the number again. The browser keeps no Aadhaar number (no `localStorage`, no
 `sessionStorage`, no URL); the form clears the field after a save.
+
+The personal form has the name and the date of birth as inputs until the first submitted
+application, and then as values with the reason (R1-152). The list of the applications can be late:
+then the server refuses the save, and the form keeps the other answers. `/profile/preview` and
+`/bn/profile/preview` show the full profile read only, with 1 link "Change" for each section and the
+button "My details are correct". The save that completes the profile opens it. The button only shows a
+confirmation and the link to the advertisements: nothing is stored, and it stops no application.
 
 | Variable                       | Values                                                                                                                                                                                                                                                                          |
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -4033,7 +4060,8 @@ compared with no tolerance.
 
 ### What starts a check
 
-1. The save of a new or different father's name or mother's name
+1. The save of a new or different father's name or mother's name, or of a new name or date of birth
+   (R1-152)
    (`PUT /candidate/v1/profile/personal`) writes 1 row in `duplicate_check_work` in the same
    transaction, also when both names change (the trigger `duplicate_check_enqueue` of migration
    `0010_duplicate_check`). So the save has 1 more `audit_change` row.
@@ -4914,6 +4942,15 @@ the error paths get the prefix `rules.`), `posts` (optional) and `seatMatrix` (o
   `editWindow.fields`). The text of a rule on the field names the districts and the subdivisions
   with their master names (English and Bengali), never with the codes. A submitted application
   keeps the value of its profile snapshot.
+
+- The fields `class_x_year`, `hs_year` and `graduation_year` (R1-152): when a drive has 1 of them as
+  a `number` field, the year comes from the education section of the profile (`madhyamik`,
+  `higher_secondary`, `graduation`; `EXAM_YEAR_FIELDS` of `@prb/eligibility`). The candidate does not
+  answer it (a value in a section body gives `from_profile`), and no key of the file is necessary.
+  This also applies to each published version. The draft view has `examYears`: the year of each such
+  field, or `null` when the profile does not have the level. A required year that is missing gives
+  `required`. Do not write a year field in `editWindow.fields`: an edit after the submit reads the
+  submitted application, not the profile, so the candidate could change the year there.
 
 An error has only the keys `path`, `code` and `params`, and never the value. The errors are sorted
 by path, then by code. The codes of the file: `file_too_large`, `invalid_encoding`,
