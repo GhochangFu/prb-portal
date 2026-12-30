@@ -1,5 +1,5 @@
 // The details of a document (R1-153): the fields of the form that its key `details` names. Pure.
-import type { DraftDocument, DraftView } from '@prb/application/form';
+import { detailColumnsOf, type DraftDocument, type DraftView } from '@prb/application/form';
 import type { Lang } from '@prb/ui';
 import type { FieldConfig } from '../display';
 
@@ -24,4 +24,17 @@ export function missingDetailsOf(view: DraftView, lang: Lang): string[] {
       .filter((field) => field.required && !Object.hasOwn(view.values, field.id))
       .map((field) => `${document.label[lang]}: ${field.label[lang]}`),
   );
+}
+
+/** The id of the field with the number of the document. */
+export function numberDetailOf(view: DraftView, document: DraftDocument): string | undefined {
+  const fields = (document.details ?? []).flatMap(
+    (id) => view.form.fields.find((field) => field.id === id) ?? [],
+  );
+  return detailColumnsOf(fields).number?.id;
+}
+
+/** True when a detail of a document shows (with the typed values, when `visible` is given). */
+export function hasShownDetails(view: DraftView, visible?: readonly string[]): boolean {
+  return view.documents.some((document) => shownDetailsOf(view, document, visible).length > 0);
 }

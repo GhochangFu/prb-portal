@@ -233,7 +233,6 @@ export function PreviewStep({
               {view.draftPdf === undefined ? null : (
                 <DraftPdfBox
                   lang={lang}
-                  view={view}
                   pdf={draft}
                   error={draft.ticked ? undefined : submit.errorOf('draft')}
                   busy={submit.busy}

@@ -47,7 +47,8 @@ import { withRules } from '../preview/notice';
 import { ReadOnlyAnswers } from '../ReadOnlyAnswers';
 import { spanOf } from '../span';
 import { DetailFields } from '../upload/DetailFields';
-import { shownDetailsOf } from '../upload/details';
+import { hasShownDetails, shownDetailsOf } from '../upload/details';
+import { DetailsWarning } from '../upload/DetailsWarning';
 import { DocumentTable } from '../upload/DocumentTable';
 import { ReadOnlyFiles } from '../upload/ReadOnlyFiles';
 import { fieldIdOf } from '../upload/slot';
@@ -344,6 +345,7 @@ function EditFields({
             </FieldGridItem>
           ))}
       </FieldGrid>
+      {hasShownDetails(view, shownIds) ? <DetailsWarning lang={lang} /> : null}
       {detailGroups.map(({ document, fields }) => (
         <div key={document.slot} className="rb-doc-group" data-details={document.slot}>
           <h3>{document.label[lang]}</h3>

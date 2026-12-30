@@ -461,7 +461,7 @@ describe('TC-R1-153-92 the warning about the document details', () => {
     const view = certificateView('EWS', detailsOf('ews', '2026-04-01'));
     const { container } = render(createElement(PreviewGroups, { lang: 'en', view, edit: true }));
     expect(times(container, WARNING.en[1])).toBe(1);
-    const section = [...container.querySelectorAll('section')].find((item) =>
+    const section = [...container.querySelectorAll('.rb-preview-group')].find((item) =>
       item.textContent.includes(WARNING.en[1]),
     );
     expect(section?.querySelector('a')?.getAttribute('href')).toContain('section=uploads');

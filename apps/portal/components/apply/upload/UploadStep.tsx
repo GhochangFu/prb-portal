@@ -30,7 +30,8 @@ import { stepPositionOf } from '../steps';
 import type { ShownError } from '../useDraftSave';
 import { useSavedShown } from '../useSavedShown';
 import { tickedOf } from './declarations';
-import { shownDetailsOf } from './details';
+import { hasShownDetails, shownDetailsOf } from './details';
+import { DetailsWarning } from './DetailsWarning';
 import { DocumentTable } from './DocumentTable';
 import {
   cardIdsOf,
@@ -324,6 +325,7 @@ export function UploadStep({
               />
             );
           })}
+          {hasShownDetails(view, details.visible) ? <DetailsWarning lang={lang} /> : null}
           <DocumentTable
             lang={lang}
             view={details.active ? { ...view, documents: details.documents } : view}

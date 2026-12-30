@@ -243,6 +243,8 @@ test.describe('the legacy fields of the personal details', () => {
     await save(page).click();
     await expect(page.getByRole('status')).toHaveText('Personal details saved.');
 
+    // R1-153: the save completed the profile, so the preview is open.
+    await page.goto('/profile');
     await page
       .locator('#education')
       .getByRole('link', { name: 'Edit education', exact: true })

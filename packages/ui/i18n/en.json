@@ -961,7 +961,6 @@
   "upload.preview.next": "Next page",
   "preview.draft.title": "Draft PDF",
   "preview.draft.lead": "See your application form as a PDF before you submit. Each page has the word DRAFT. It is not your final form.",
-  "preview.draft.details": "The numbers and dates of your certificates are on this page. They are not in the PDF.",
   "preview.draft.make": "Make the draft PDF",
   "preview.draft.waiting": "The draft PDF is in work. This takes a few seconds.",
   "preview.draft.slow": "The draft PDF takes more time than usual. You can wait on this page.",
@@ -973,5 +972,8 @@
   "preview.draft.changed": "Something changed after the draft PDF. Make a new draft PDF and check it.",
   "preview.draft.noLoad": "The draft PDF did not open. Try again, or use Download.",
   "preview.error.draft": "Open the draft PDF, check it and tick the box below it.",
-  "ews.certificate": "The EWS certificate must be in the Annexure-C format, for jobs under the Government of West Bengal. A certificate for Government of India jobs (Annexure-D) or from another state is not valid."
+  "ews.certificate": "The EWS certificate must be in the Annexure-C format, for jobs under the Government of West Bengal. A certificate for Government of India jobs (Annexure-D) or from another state is not valid.",
+  "upload.details.warning.title": "Check the document details carefully",
+  "upload.details.warning.text": "The number, issue date and issuing authority that you enter must be the same as in the file that you upload. If they do not match, or if any information is false, your candidature may be cancelled.",
+  "upload.details.numberHint": "Enter the number exactly as it is in the uploaded document."
 }

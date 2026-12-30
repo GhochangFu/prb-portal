@@ -13,6 +13,7 @@ import { requestSettle } from '../ApplyLive';
 import { profileLineText, readFieldsOf } from '../display';
 import { DocumentPreview } from '../files/DocumentPreview';
 import { formStepsOf } from '../steps';
+import { hasShownDetails } from '../upload/details';
 import { DetailsList } from '../upload/DetailsList';
 import { shownFileName } from '../upload/file-name';
 import { FilePreview } from '../upload/FilePreview';
@@ -40,6 +41,7 @@ function Group({
   rows: readonly Row[];
   /** The group of the pictures and the documents. */
   files?: boolean;
+  /** Below the rows; in the group of the files, above them (near the Edit link). */
   children?: ReactNode;
 }): ReactElement {
   const router = useRouter();
@@ -64,6 +66,7 @@ function Group({
           </a>
         )}
       </div>
+      {files ? children : null}
       <dl className={files ? 'rb-kv rb-preview-list rb-preview-files' : 'rb-kv rb-preview-list'}>
         {rows.map((row) => (
           <div key={row.key}>
@@ -72,7 +75,7 @@ function Group({
           </div>
         ))}
       </dl>
-      {children}
+      {files ? null : children}
     </div>
   );
 }
@@ -187,7 +190,13 @@ export function PreviewGroups({
               ),
           };
         })}
-      />
+      >
+        {edit && hasShownDetails(view) ? (
+          <p className="rb-preview-note rb-preview-note-first">
+            {t(lang, 'upload.details.warning.text')}
+          </p>
+        ) : null}
+      </Group>
       <ProfileGroup profile={view.profile} lang={lang} />
     </>
   );

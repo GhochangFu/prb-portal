@@ -2,7 +2,6 @@
 // The draft PDF before the final submit (R1-153 part 3): make it, open it, tick it. The way out
 // (`fallbackAllowed` of the server): no PDF can be made, so the candidate confirms the answers on the
 // page. The state is in useDraftPdf.
-import { detailsSectionOf, type DraftView } from '@prb/application/form';
 import { Icon, t, type Lang } from '@prb/ui';
 import type { ReactElement } from 'react';
 import { FileWindow } from '../files/FileWindow';
@@ -11,7 +10,6 @@ import type { DraftPdf } from './useDraftPdf';
 
 export interface DraftPdfBoxProps {
   lang: Lang;
-  view: DraftView;
   pdf: DraftPdf;
   error: string | undefined;
   /** The step sends a request. */
@@ -20,7 +18,7 @@ export interface DraftPdfBoxProps {
 }
 
 export function DraftPdfBox(props: DraftPdfBoxProps): ReactElement {
-  const { lang, view, pdf, error, busy, onAsk } = props;
+  const { lang, pdf, error, busy, onAsk } = props;
   const { draft } = pdf;
   const title = t(lang, 'preview.draft.title');
   const errorId = `${DRAFT_ID}-error`;
@@ -62,9 +60,6 @@ export function DraftPdfBox(props: DraftPdfBoxProps): ReactElement {
         </span>
       </h3>
       <p className="rb-hint">{t(lang, 'preview.draft.lead')}</p>
-      {detailsSectionOf(view) === null ? null : (
-        <p className="rb-hint">{t(lang, 'preview.draft.details')}</p>
-      )}
       {error === undefined ? null : (
         <p className="rb-error-msg" id={errorId}>
           <Icon name="alert" />

@@ -26,17 +26,22 @@ export function FieldControl({
   field,
   view,
   error,
+  extraHint,
 }: {
   lang: Lang;
   field: FieldConfig;
   view: DraftView;
   error: string | undefined;
+  /** R1-153: a hint of the portal, after the help text of the drive file. */
+  extraHint?: string | undefined;
 }): ReactElement {
   if (isProfileField(view, field.id)) {
     return <ProfileValue lang={lang} field={field} view={view} error={error} />;
   }
   const label = field.label[lang];
-  const hint = field.help?.[lang];
+  const help = field.help?.[lang];
+  const hint =
+    help === undefined || extraHint === undefined ? (help ?? extraHint) : `${help} ${extraHint}`;
   const stored = Object.hasOwn(view.values, field.id) ? view.values[field.id] : undefined;
   switch (field.type) {
     case 'yes_no':

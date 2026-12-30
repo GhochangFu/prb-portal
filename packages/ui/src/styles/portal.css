@@ -4206,6 +4206,9 @@ html[lang='bn'] .rb-portal .rb-drive-card :is(.rb-rule-ok, .rb-rule-no, .rb-rule
   font-size: var(--density-label);
   color: var(--ink-muted);
 }
+.rb-portal .rb-preview-note-first {
+  padding-top: 0.625rem;
+}
 .rb-portal .rb-preview-confirm > .rb-fieldset {
   margin: 0 0 0.75rem;
 }

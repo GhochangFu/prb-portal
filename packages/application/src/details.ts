@@ -18,3 +18,27 @@ export function detailsSectionOf(source: DetailsSource): string | null {
   const details = detailFieldsOf(source);
   return source.form.fields.find((field) => details.has(field.id))?.section ?? null;
 }
+
+/** The 3 details that the pages and the PDF know. */
+export interface DetailColumns<F> {
+  number?: F;
+  date?: F;
+  authority?: F;
+}
+
+/**
+ * The details of a document by their meaning: its date field is the issue date, its first other
+ * field is the number, and the next one is the issuing authority. `fields`: in the order of the key
+ * `details`, also when some of them do not show.
+ */
+export function detailColumnsOf<F extends { type: string }>(
+  fields: readonly F[],
+): DetailColumns<F> {
+  const date = fields.find((field) => field.type === 'date');
+  const [number, authority] = fields.filter((field) => field.type !== 'date');
+  return {
+    ...(number === undefined ? {} : { number }),
+    ...(date === undefined ? {} : { date }),
+    ...(authority === undefined ? {} : { authority }),
+  };
+}
