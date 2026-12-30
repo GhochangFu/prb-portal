@@ -123,7 +123,15 @@ export function useDetails(options: {
         ? [{ path, fieldId: field.id, code, params: {} }]
         : [];
     });
-    return shownErrorsOf(lang, view.form, [...next.issues, ...missing]);
+    // In the order of the page.
+    const order = fields.map((field) => field.id);
+    return shownErrorsOf(
+      lang,
+      view.form,
+      [...next.issues, ...missing].sort(
+        (a, b) => order.indexOf(a.fieldId) - order.indexOf(b.fieldId),
+      ),
+    );
   };
 
   /** The save itself. It runs in the queue. */

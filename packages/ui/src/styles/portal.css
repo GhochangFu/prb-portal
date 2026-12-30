@@ -4981,8 +4981,7 @@ html[lang='bn'] .rb-portal .rb-ad-note {
 
 /* R1-153: the caption and the details of a document, in the row under the document. */
 .rb-portal .rb-doctable tr.rb-doc-more > td {
-  padding-top: 0;
-  padding-bottom: 0.75rem;
+  padding-block: 0.25rem 0.75rem;
 }
 .rb-portal .rb-doctable tr:has(+ .rb-doc-more) > :is(th, td) {
   border-bottom: 0;
@@ -5026,8 +5025,13 @@ html[lang='bn'] .rb-portal .rb-ad-note {
     border-start-start-radius: 0;
     border-start-end-radius: 0;
   }
-  .rb-portal .rb-doctable tbody tr.rb-doc-more > td {
+  .rb-portal .rb-doctable tbody tr.rb-doc-more > td:not(:empty) {
     display: block;
-    padding: 0;
+  }
+  .rb-portal .rb-doctable tbody tr.rb-doc-more > td::before {
+    content: none;
+  }
+  .rb-portal .rb-doctable tbody tr.rb-doc-more > td > * {
+    justify-self: stretch;
   }
 }

@@ -23,6 +23,14 @@ const COMPARE_KEYS: Readonly<Record<string, MessageKey>> = {
   lte: 'upload.needed.lte',
 };
 
+/** The words for a date: "before", not "less than" (R1-153). */
+const DATE_KEYS: Readonly<Record<string, MessageKey>> = {
+  gt: 'upload.needed.date.gt',
+  gte: 'upload.needed.date.gte',
+  lt: 'upload.needed.date.lt',
+  lte: 'upload.needed.date.lte',
+};
+
 /** The opposite operator of a leaf (the `not` of the leaf). */
 const OPPOSITE: Readonly<Record<string, string>> = {
   eq: 'ne',
@@ -136,7 +144,7 @@ function leafText(
     case 'gte':
     case 'lt':
     case 'lte':
-      return t(lang, COMPARE_KEYS[op] ?? fail(), {
+      return t(lang, (field.type === 'date' ? DATE_KEYS : COMPARE_KEYS)[op] ?? fail(), {
         field: label,
         value: orderedText(field, node.value, lang),
       });

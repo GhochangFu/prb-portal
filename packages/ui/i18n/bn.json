@@ -949,5 +949,9 @@
   "apply.examYear.required": "{label} আপনার প্রোফাইলে নেই। শিক্ষাগত যোগ্যতা বিভাগে এটি যোগ করুন।",
   "apply.error.future_date": "\"{label}\" {day}-এর পরে হতে পারবে না।",
   "submit.error.details": "বাকি আছে: {details}।",
-  "submit.error.rules": "যে শর্ত পূরণ হয়নি: {rules}।"
+  "submit.error.rules": "যে শর্ত পূরণ হয়নি: {rules}।",
+  "upload.needed.date.gt": "{field} {value}-এর পরে",
+  "upload.needed.date.gte": "{field} {value} বা তার পরে",
+  "upload.needed.date.lt": "{field} {value}-এর আগে",
+  "upload.needed.date.lte": "{field} {value} বা তার আগে"
 }

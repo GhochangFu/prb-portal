@@ -949,5 +949,9 @@
   "apply.examYear.required": "{label} is not in your profile. Add it in the education section.",
   "apply.error.future_date": "\"{label}\" must not be after {day}.",
   "submit.error.details": "Missing: {details}.",
-  "submit.error.rules": "You do not meet: {rules}."
+  "submit.error.rules": "You do not meet: {rules}.",
+  "upload.needed.date.gt": "{field} is after {value}",
+  "upload.needed.date.gte": "{field} is on or after {value}",
+  "upload.needed.date.lt": "{field} is before {value}",
+  "upload.needed.date.lte": "{field} is on or before {value}"
 }
