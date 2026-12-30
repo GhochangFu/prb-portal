@@ -9,8 +9,8 @@ const NEW: Record<string, { en: string; bn: string }> = {
   'drives.noFee': { en: 'No fee for your category', bn: 'আপনার শ্রেণির জন্য কোনো ফি নেই' },
   'drives.lastDateNoFee': { en: 'Last date to apply: {date}', bn: 'আবেদনের শেষ তারিখ: {date}' },
   'submitted.complete': {
-    en: 'Your application is complete. No fee is required for this application.',
-    bn: 'আপনার আবেদন সম্পূর্ণ হয়েছে। এই আবেদনের জন্য কোনো ফি লাগবে না।',
+    en: 'Your application is complete.',
+    bn: 'আপনার আবেদন সম্পূর্ণ হয়েছে।',
   },
 };
 

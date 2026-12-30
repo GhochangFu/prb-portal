@@ -8,7 +8,7 @@ import { homeSessionUser, loadSessionUser } from '../lib/account-api.server';
 import { isFlowPath } from '../lib/account-paths';
 import { SESSION_COOKIE } from '../lib/candidate-api.server';
 import { committedTexts, lastUpdatedOf, publicPages } from '../lib/page-texts';
-import { showDrafts } from '../lib/portal-env';
+import { bengaliShown, showDrafts } from '../lib/portal-env';
 import { requestShellContext } from '../lib/request-context';
 import { currentNavMatchOf, currentNavOf, isAdvertPath, isGuidePath } from '../lib/shell-context';
 
@@ -51,6 +51,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           publicPages={publicPages(committedTexts(), drafts)}
           user={user}
           flow={flow}
+          languages={bengaliShown()}
           currentNav={currentNavOf(path)}
           currentNavMatch={currentNavMatchOf(path)}
         >

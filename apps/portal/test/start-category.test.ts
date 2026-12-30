@@ -126,12 +126,18 @@ describe('the pair Category of the start page strip (R1-67)', () => {
       }
     }
 
-    // (d) (a) with a fee of 0: 4 pairs, the Fee value is the text of frame.noFee.
+    // (d) (a) with a fee of 0: 3 pairs, no Fee pair (R1-151).
     const free = driveItem(CODE, { categoryLabel: SC, fee: { onlinePaise: 0 } });
     for (const lang of LANGS) {
       const shown = shownPairs(free, lang);
-      expect(shown, lang).toHaveLength(4);
-      expect(shown[2], lang).toStrictEqual([t(lang, 'frame.fee'), t(lang, 'frame.noFee')]);
+      expect(
+        shown.map(([label]) => label),
+        lang,
+      ).toStrictEqual([
+        t(lang, 'frame.advtNo'),
+        t(lang, 'frame.category'),
+        t(lang, 'strip.lastDate'),
+      ]);
     }
 
     // A drive that is not open shows no strip.

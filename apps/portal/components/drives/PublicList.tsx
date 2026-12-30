@@ -39,7 +39,8 @@ export function compareAdvertisements(
 }
 
 function PublicCard({ lang, drive }: { lang: Lang; drive: PublicAdvertisement }): ReactElement {
-  const { window, fee } = drive;
+  const { window } = drive;
+  const fee = feeText(lang, drive.fee);
   const coming = window === 'upcoming';
   const name = drive.names[lang];
   return (
@@ -66,7 +67,7 @@ function PublicCard({ lang, drive }: { lang: Lang; drive: PublicAdvertisement })
       {fee === null ? null : (
         <p className="rb-drive-fact">
           <span className="rb-drive-label">{t(lang, 'home.open.fee')}</span>
-          <strong className="rb-drive-value">{feeText(lang, fee)}</strong>
+          <strong className="rb-drive-value">{fee}</strong>
         </p>
       )}
       <div className="rb-card-foot">

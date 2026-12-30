@@ -10,7 +10,7 @@ const FOLDER = fileURLToPath(new URL('../../../docs/ux/screens/r1-104/', import.
 if (process.env.R1_104_SCREENS === '1') {
   test('TC-R1-104-43 the pictures of the pages', async ({ browser }) => {
     test.setTimeout(240_000);
-    const drafts = startNext('dev', 3113, { PORTAL_SHOW_DRAFTS: '1' });
+    const drafts = startNext('dev', 3113, { PORTAL_SHOW_DRAFTS: '1', PORTAL_BENGALI: '1' });
     try {
       await expect.poll(drafts.health, { timeout: 90_000 }).toBe(200);
       for (const [name, origin, path] of [

@@ -290,11 +290,11 @@ describe('the OTP step of the account screens', () => {
     expect(all).toHaveLength(6);
     expect(all.map((b) => b.getAttribute('autocomplete'))).toEqual([
       'one-time-code',
-      null,
-      null,
-      null,
-      null,
-      null,
+      'off',
+      'off',
+      'off',
+      'off',
+      'off',
     ]);
     for (const box of all) expect(box.getAttribute('inputmode')).toBe('numeric');
     expect(all.map((b) => b.getAttribute('aria-label'))).toEqual(

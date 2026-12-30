@@ -28,6 +28,9 @@ export interface Upstreams {
   api: string; // the origin of C, for example http://127.0.0.1:3104
   otp: string; // the origin of O, for example http://127.0.0.1:3105
   portal: string; // the origin of next start, for example http://127.0.0.1:3101
+  // For a second proxy only (R1-151): the Origin header that C and O get in place of the origin of
+  // this proxy, because they accept 1 origin. A different Origin header goes on as it is.
+  originFor?: { own: string; sent: string };
 }
 
 export interface StartedProxy {
@@ -54,6 +57,10 @@ function forward(upstreams: Upstreams, req: IncomingMessage, res: ServerResponse
   const path = req.url ?? '/';
   const target = new URL(upstreamOf(upstreams, path));
   const headers = { ...req.headers, 'x-forwarded-for': forwardedFor(req) };
+  const { originFor } = upstreams;
+  if (originFor !== undefined && path.startsWith(API_PREFIX) && headers.origin === originFor.own) {
+    headers.origin = originFor.sent;
+  }
   const upstream = request(
     {
       hostname: target.hostname,

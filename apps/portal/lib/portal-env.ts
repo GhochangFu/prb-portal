@@ -154,6 +154,19 @@ export function showDrafts(): boolean {
 }
 
 /**
+ * PORTAL_BENGALI: 1 shows the Bengali pages and the language links, also in production (R1-151, a
+ * request of the Board). Default 0: no page has a language link, and proxy.ts sends each /bn address
+ * to the same English address. Another value throws, and the portal does not start
+ * (lib/start-check.ts).
+ */
+export function bengaliShown(): boolean {
+  const value = process.env.PORTAL_BENGALI;
+  if (value === undefined || value === '0') return false;
+  if (value !== '1') throw new Error('PORTAL_BENGALI must be 0 or 1');
+  return true;
+}
+
+/**
  * GUIDES_DIR: the folder with the guides "How to apply", 1 folder for each drive (R1-144). Not set:
  * no drive has a guide. A path that is not absolute throws, and the portal does not start
  * (lib/start-check.ts).

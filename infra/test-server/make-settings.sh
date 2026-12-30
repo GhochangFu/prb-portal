@@ -146,6 +146,7 @@ bot_check() {
   common
   echo "CANDIDATE_API_URL=http://api-candidate:3000"
   echo "GUIDES_DIR=/guides"
+  echo "PORTAL_BENGALI=0"
   echo "FILES_S3_PUBLIC_ENDPOINT=https://s3.$region.amazonaws.com"
 } >"$work/portal.env"
 {

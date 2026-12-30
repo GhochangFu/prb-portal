@@ -543,7 +543,7 @@ const ENV_READERS: Record<string, string[]> = {
   'apps/portal/instrumentation.ts': ['NEXT_RUNTIME'],
   // R1-104: the times of the help and policy texts, and the development setting of the drafts.
   // R1-131: the origin of the file store, for the link of the official PDF.
-  // R1-144: the folder of the guides "How to apply".
+  // R1-144: the folder of the guides "How to apply". R1-151: the setting that shows Bengali.
   'apps/portal/lib/portal-env.ts': [
     'CANDIDATE_API_URL',
     'FILES_S3_PUBLIC_ENDPOINT',
@@ -556,12 +556,13 @@ const ENV_READERS: Record<string, string[]> = {
     'OTP_RECIPIENT_WINDOW_SECONDS',
     'OTP_RESEND_COOLDOWN_SECONDS',
     'OTP_TTL_SECONDS',
+    'PORTAL_BENGALI',
     'PORTAL_SHOW_DRAFTS',
     'PUBLIC_DRIVES_COPY_SECONDS',
     'SESSION_ABSOLUTE_SECONDS',
     'SESSION_IDLE_SECONDS',
   ],
-  'apps/portal/proxy.ts': ['FILES_S3_PUBLIC_ENDPOINT'],
+  'apps/portal/proxy.ts': ['FILES_S3_PUBLIC_ENDPOINT', 'PORTAL_BENGALI'],
   // R1-144: the command of the guide script reads the one-time code and the path of the browser.
   'apps/portal/guide/cli.ts': ['*', 'PLAYWRIGHT_CHROMIUM_PATH'],
   'apps/console/app/display/route.ts': ['NODE_ENV'],

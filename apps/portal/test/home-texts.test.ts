@@ -40,12 +40,12 @@ describe('the texts of the home page', () => {
     const range = publicFacts('kp_cons_2024').fee;
     if (range === null) throw new Error('kp_cons_2024 has no online fee');
     expect([free, one, range].map((fee) => feeText('en', fee))).toStrictEqual([
-      'No fee',
+      null,
       '₹170',
       '₹20 to ₹170, by category',
     ]);
     expect([free, one, range].map((fee) => feeText('bn', fee))).toStrictEqual([
-      'ফি নেই',
+      null,
       '₹১৭০',
       '₹২০ থেকে ₹১৭০, শ্রেণি অনুযায়ী',
     ]);

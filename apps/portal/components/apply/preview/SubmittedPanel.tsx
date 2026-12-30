@@ -3,7 +3,8 @@
 // name, the time of the submit, and "Pay the fee", which is inactive until the payment opens. The
 // heading has the id of the heading of a step, so the focus goes to it after the submit.
 // R1-69: an application with the payment state 'not_required' (fee 0) is complete at the submit:
-// the panel says so and shows no "Pay the fee" button and no payment note.
+// the panel says so, with no word about a fee (R1-151). It has no "Pay the fee" button and no payment
+// note.
 // R1-97: the confirmation is a navy band with a tick, and the PDF link is its main action.
 // R1-121: the period in which some answers can still change, when the server gives one.
 import type { DraftView } from '@prb/application/form';

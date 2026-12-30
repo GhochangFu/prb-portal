@@ -86,14 +86,15 @@ test.describe('accessibility of the zero-fee pages', () => {
       await expect(main(page).getByRole('button', { name: t('bn', 'submitted.pay') })).toHaveCount(
         0,
       );
-      await expect(feePair(page)).toHaveText('ফি নেই');
+      await expect(feePair(page)).toHaveCount(0);
       await pageChecks(page, width, conf);
 
       await page.goto('/bn/drives');
       const card = main(page)
         .locator('article')
         .filter({ has: page.getByRole('heading', { level: 2, name: Z_NAME_BN, exact: true }) });
-      await expect(card.getByText(t('bn', 'drives.noFee'), { exact: true })).toBeVisible();
+      await expect(card).toBeVisible();
+      await expect(card).not.toContainText(t('bn', 'drives.noFee'));
       await pageChecks(page, width, '/bn/drives');
 
       // A second account with a draft that is not submitted.
@@ -103,7 +104,7 @@ test.describe('accessibility of the zero-fee pages', () => {
       const step = `/bn${ZW}?section=personal`;
       await page.goto(step);
       await expect(main(page).locator('#rb-apply-section-title')).toBeVisible();
-      await expect(feePair(page)).toHaveText('ফি নেই');
+      await expect(feePair(page)).toHaveCount(0);
       await pageChecks(page, width, step);
     });
   }

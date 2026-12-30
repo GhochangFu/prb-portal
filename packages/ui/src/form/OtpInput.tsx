@@ -2,6 +2,9 @@
 // 6 one-digit boxes for the one-time password (design system OtpInput, with the words of ux §5.3).
 // The props have no code, value or default value: the server never sends an OTP back to the
 // browser (design §16). The boxes are not controlled, so the markup never has a `value`.
+// The digits show as dots until the candidate shows them (R1-151, a request of the Board). The style
+// hides them, not `type="password"`: a password box makes a browser offer to save the OTP, and it
+// can stop the fill from an SMS (`one-time-code`).
 import {
   useEffect,
   useId,
@@ -13,6 +16,8 @@ import {
   type SyntheticEvent,
 } from 'react';
 import { formatNumber, toAsciiDigits, toBengaliDigits } from '../text/format.js';
+import { Icon } from '../primitives/Icon.js';
+import { useHydrated } from '../shell/useHydrated.js';
 import { t, type Lang } from '../text/i18n.js';
 import { describedBy, ErrorMessage } from './parts.js';
 
@@ -65,6 +70,7 @@ export function OtpInput(props: OtpInputProps): ReactElement {
   const { sentTo, lang = 'en', name, error, resendAfter = 0, resendToken } = props;
   const { onComplete, onResend } = props;
   const id = useId();
+  const legendId = `${id}-legend`;
   const firstBoxId = props.id ?? `${id}-1`;
   const hintId = `${id}-hint`;
   const errorId = error === undefined ? props.errorId : `${id}-error`;
@@ -72,6 +78,13 @@ export function OtpInput(props: OtpInputProps): ReactElement {
   const [remaining, setRemaining] = useState(resendAfter);
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
+  const hydrated = useHydrated();
+  const [shown, setShown] = useState(false);
+
+  // A new code is hidden again.
+  useEffect(() => {
+    setShown(false);
+  }, [resendToken]);
 
   // A new `resendAfter` or `resendToken` starts the count again and ends the busy state.
   useEffect(() => {
@@ -174,11 +187,13 @@ export function OtpInput(props: OtpInputProps): ReactElement {
   const total = formatNumber(LENGTH, lang);
   return (
     <fieldset className="rb-fieldset">
-      <legend className="rb-legend">{props.legend ?? t(lang, 'otp.legend')}</legend>
+      <legend className="rb-legend" id={legendId}>
+        {props.legend ?? t(lang, 'otp.legend')}
+      </legend>
       <p className="rb-hint" id={hintId}>
         {props.hint ?? t(lang, 'otp.sentTo', { number: sentTo })}
       </p>
-      <div className="rb-otp">
+      <div className="rb-otp" data-shown={shown ? '' : undefined}>
         {BOXES.map((index) => (
           <input
             key={index}
@@ -189,7 +204,7 @@ export function OtpInput(props: OtpInputProps): ReactElement {
             name={name}
             aria-label={t(lang, 'otp.digit', { n: formatNumber(index + 1, lang), total })}
             inputMode="numeric"
-            autoComplete={index === 0 ? 'one-time-code' : undefined}
+            autoComplete={index === 0 ? 'one-time-code' : 'off'}
             maxLength={index === 0 ? LENGTH : 1}
             aria-invalid={errorId === undefined ? undefined : 'true'}
             aria-describedby={index === 0 ? describedBy(hintId, errorId) : undefined}
@@ -208,8 +223,22 @@ export function OtpInput(props: OtpInputProps): ReactElement {
           {error}
         </ErrorMessage>
       )}
-      {props.resend === false ? null : (
-        <div className="rb-otp-meta">
+      <div className="rb-otp-meta">
+        {/* The text does not change: aria-pressed tells the state. The legend names the field. */}
+        <button
+          type="button"
+          className="rb-btn rb-btn-tertiary rb-otp-show"
+          hidden={!hydrated}
+          aria-pressed={shown}
+          aria-describedby={legendId}
+          onClick={() => {
+            setShown(!shown);
+          }}
+        >
+          <Icon name={shown ? 'eyeOff' : 'eye'} />
+          {t(lang, 'otp.show')}
+        </button>
+        {props.resend === false ? null : (
           <button
             type="button"
             className="rb-btn rb-btn-tertiary"
@@ -221,8 +250,8 @@ export function OtpInput(props: OtpInputProps): ReactElement {
               ? t(lang, 'otp.resendIn', { time: clock(remaining, lang) })
               : t(lang, 'otp.resend')}
           </button>
-        </div>
-      )}
+        )}
+      </div>
     </fieldset>
   );
 }

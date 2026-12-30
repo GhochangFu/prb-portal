@@ -235,10 +235,9 @@ describe('the advertisement page', () => {
     );
     expect(all(one, 'b, i')).toEqual([]);
     expect(textOf(all(one, 'h1')[0])).toBe('<b>x</b> & "y"');
-    expect(tilesOf(one)).toContain('Application fee: No fee');
-    const fee = card(one, 'Application fee');
-    expect(rowsOf(fee)).toEqual(['All candidates: No fee']);
-    expect(textOf(fee)).not.toContain('more than one line');
+    // R1-151 (owner answer of 2026-12-30): a drive with no fee has no fee tile and no fee card.
+    expect(textOf(one)).not.toMatch(/\bfee\b/i);
+    expect(card(one, 'Application fee')).toBeUndefined();
     expect(rowsOf(card(one, 'Age limits'))).toEqual([
       'Category is SC: 18 to 40 years / Minimum service in years: 3 / Minimum age after the years of service are taken off: 17',
       'All other candidates: 18 to 27 years',

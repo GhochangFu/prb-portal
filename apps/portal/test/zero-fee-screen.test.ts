@@ -40,8 +40,8 @@ const { DriveCard } = await import('../components/drives/DriveCard.js');
 
 const loadFileLink = vi.mocked(client.loadFileLink);
 const CODE = 'wbp_cons_2024';
-const COMPLETE_EN = 'Your application is complete. No fee is required for this application.';
-const COMPLETE_BN = 'আপনার আবেদন সম্পূর্ণ হয়েছে। এই আবেদনের জন্য কোনো ফি লাগবে না।';
+const COMPLETE_EN = 'Your application is complete.';
+const COMPLETE_BN = 'আপনার আবেদন সম্পূর্ণ হয়েছে।';
 
 function shown(changes: Partial<DraftView> = {}): DraftView {
   const view = draftView(CODE);
@@ -163,7 +163,9 @@ describe('the strip and the drive card of a zero fee', () => {
         textOf(pair.querySelector('dt')),
         textOf(pair.querySelector('.rb-strip-value')),
       ]);
-      expect(pairs).toContainEqual(['Fee', 'No fee']);
+      // R1-151 (a request of the Board): a fee of 0 has no Fee pair.
+      expect(pairs.map(([label]) => label)).not.toContain('Fee');
+      expect(textOf(page.container)).not.toContain('No fee');
       expect(textOf(page.container)).not.toContain('₹');
       cleanup();
     }
@@ -181,10 +183,11 @@ describe('the strip and the drive card of a zero fee', () => {
       return text;
     };
     const en0 = card('en', { onlinePaise: 0 });
-    expect(en0).toContain('No fee for your category');
+    // R1-151 (a request of the Board): a fee of 0 has no text on the card.
+    expect(en0).not.toContain('No fee');
     expect(en0).not.toContain('₹');
     const bn0 = card('bn', { onlinePaise: 0 });
-    expect(bn0).toContain('আপনার শ্রেণির জন্য কোনো ফি নেই');
+    expect(bn0).not.toContain('আপনার শ্রেণির জন্য কোনো ফি নেই');
     expect(bn0).not.toContain('₹');
     expect(card('en', { onlinePaise: 2000 })).toContain('Fee for your category: ₹20');
     expect(card('bn', { onlinePaise: 2000 })).toContain('আপনার শ্রেণির ফি: ₹২০');
@@ -208,6 +211,7 @@ describe('the strip and the drive card of a zero fee', () => {
     expect(bn0).not.toContain('আবেদন ও ফি জমার শেষ তারিখ');
     expect(card('en', { onlinePaise: 17000 })).toContain('Last date to apply and pay: ');
     expect(card('bn', { onlinePaise: 17000 })).toContain('আবেদন ও ফি জমার শেষ তারিখ: ');
-    expect(card('en', null)).toContain('Last date to apply and pay: ');
+    // R1-151: a fee that is not known gives no text with "pay".
+    expect(card('en', null)).toContain('Last date to apply: ');
   });
 });

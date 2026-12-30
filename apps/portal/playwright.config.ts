@@ -77,6 +77,8 @@ export default defineConfig({
       PUBLIC_DRIVES_COPY_SECONDS: '0',
       // The guide script writes the guide of the test drive here (R1-144).
       GUIDES_DIR: E2E_GUIDES_DIR,
+      // The Bengali tests stay (R1-151). The tests with the setting off start their own server.
+      PORTAL_BENGALI: '1',
     },
   },
 });

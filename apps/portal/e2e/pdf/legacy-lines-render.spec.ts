@@ -141,6 +141,10 @@ async function fontNamesOf(pdf: Uint8Array): Promise<string[]> {
   ].sort();
 }
 
+/** The 2 rows of the 4 fee lines in the golden files of main. */
+const GOLDEN_FEES =
+  'Application Fees : Rs. 0.00 Bank Charge : Rs. 0.00\nProcessing Charge : Rs. 0.00 Total Fees paid : Rs. 0.00\n';
+
 test('TC-R1-88-43 the PDF of a drive with no pdf block is the PDF of main', async () => {
   for (const [candidate, file] of [
     [F1, 'legacy-f1-en.json'],
@@ -155,7 +159,9 @@ test('TC-R1-88-43 the PDF of a drive with no pdf block is the PDF of main', asyn
     expect(
       pages.map((page) => linesText(page).join('\n')),
       file,
-    ).toEqual(golden.pages);
+      // R1-151: F1 and F2 have no fee, so the 2 rows of the fee lines are not in the PDF.
+    ).toEqual(golden.pages.map((page) => page.replace(GOLDEN_FEES, '')));
+    expect(golden.pages.join('\n'), file).toContain(GOLDEN_FEES);
     expect(await pdfImages(pdf), file).toEqual(golden.images);
     expect(await fontNamesOf(pdf), file).toEqual(golden.fonts);
   }
@@ -605,8 +611,12 @@ test('TC-R1-88-45 the longest allowed lists keep 2 pages and cut no text', async
   };
   for (const [count, examinations] of lists) {
     const edit = maxDriveEdit(count, examinations);
-    for (const candidate of [EMAX, EMAXB]) {
-      const name = `${String(count)} lines, ${candidate === EMAX ? 'EMAX' : 'EMAXB'}`;
+    // R1-151: a fee applies, so page 2 has the 4 fee lines also (the highest page 2).
+    for (const [label, candidate] of [
+      ['EMAX', { ...EMAX, paymentState: 'paid' }],
+      ['EMAXB', { ...EMAXB, paymentState: 'paid' }],
+    ] as const) {
+      const name = `${String(count)} lines, ${label}`;
       const model = efrModelOf(candidate, edit);
       expect(model.fit_page_2, name).toBe('f2');
       expect(model.pdf_lines, name).toHaveLength(count);
@@ -662,7 +672,7 @@ test('TC-R1-88-45 the longest allowed lists keep 2 pages and cut no text', async
         .annotations.push({ type: 'freeBelow', description: `${name}: ${free.toFixed(2)} mm` });
       expect(free, name).toBeGreaterThanOrEqual(3);
       expect(outsideMargin(pages), name).toEqual([]);
-      if (candidate === EMAXB) {
+      if (label === 'EMAXB') {
         const runs = pdfTextRuns(pdf).filter((run) => BENGALI.test(run.text));
         expect(runs.length).toBeGreaterThan(0);
         for (const run of runs) expect(run.font).toContain('NotoSansBengali');
@@ -729,7 +739,8 @@ function fitCase(short: number, remarks: readonly string[]) {
     values[field] = value;
   });
   return linesModelOf(
-    efrView(withValues(E1, values), longDriveEdit),
+    // R1-151: a fee applies, so page 2 has the 4 fee lines also (the limits count them).
+    efrView({ ...withValues(E1, values), paymentState: 'paid' }, longDriveEdit),
     { examinations: ['madhyamik'], lines },
     FT_EFR,
   );

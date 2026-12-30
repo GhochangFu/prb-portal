@@ -201,6 +201,7 @@ test('TC-R1-104-51 the help page has the times of the settings of the server', a
     OTP_RECIPIENT_LIMIT: '7',
     OTP_RECIPIENT_DAY_LIMIT: '21',
     SESSION_IDLE_SECONDS: '5400',
+    PORTAL_BENGALI: '1',
   });
   try {
     await expect.poll(server.health, { timeout: 30_000 }).toBe(200);

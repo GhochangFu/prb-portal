@@ -119,6 +119,14 @@ const APPLICATION_PDF_FIELDS: Readonly<Record<string, FieldSpec>> = Object.freez
   // version 3 of application_pdf_legacy uses the list.
   // R1-142: the community of the drive beside the category (version 7 of application_pdf_legacy).
   community_rows: optionalList({ text: TEXT }),
+  // R1-151: the 4 fee lines (versions 8 and 9 of application_pdf_legacy). 1 item for an application
+  // that has a fee; no value for the payment state `not_required`.
+  fee_block: optionalList({
+    application: OPTIONAL_TEXT,
+    bank: OPTIONAL_TEXT,
+    processing: OPTIONAL_TEXT,
+    total: OPTIONAL_TEXT,
+  }),
   pdf_lines: list({ label: TEXT, value: OPTIONAL_TEXT }),
 });
 

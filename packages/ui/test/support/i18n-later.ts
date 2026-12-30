@@ -628,13 +628,16 @@ export const R1_147_KEYS: readonly string[] = [
 /** The new key of R1-150, in the order of the files. */
 export const R1_150_KEYS: readonly string[] = ['side.newTab'];
 
+/** R1-151: the button that shows the digits of an OTP. */
+export const R1_151_KEYS: readonly string[] = ['otp.show'];
+
 /** The 1 old text that R1-85 changes: the candidate now uploads the document in the edit window. */
 const R1_85_OLD_DOCUMENT_ERROR = {
   en: 'This change needs a new document. You cannot make it in the edit now.',
   bn: 'এই পরিবর্তনের জন্য একটি নতুন নথি লাগবে। আপনি এখন সংশোধনে এই পরিবর্তন করতে পারবেন না।',
 } as const;
 
-/** The messages before R1-85 (which came after R1-103) and before R1-131, R1-142, R1-144, R1-147 and R1-150: with no new key, and with the old text. */
+/** The messages before R1-85 (which came after R1-103) and before R1-131, R1-142, R1-144, R1-147, R1-150 and R1-151: with no new key, and with the old text. */
 function beforeR185(messages: Readonly<Record<string, string>>): Record<string, string> {
   const before: Record<string, string> = {};
   const lang = messages['footer.policyTerms'] === 'Terms of use' ? 'en' : 'bn';
@@ -647,6 +650,7 @@ function beforeR185(messages: Readonly<Record<string, string>>): Record<string, 
         ...R1_144_KEYS,
         ...R1_147_KEYS,
         ...R1_150_KEYS,
+        ...R1_151_KEYS,
       ].includes(key)
     )
       continue;
@@ -680,7 +684,16 @@ const R1_104_OLD_NAME_HINT = {
 } as const;
 
 /**
- * The messages before R1-104 and before R1-103 (which came later): with no new key, with the old text of the name hint, and with the
+ * The 1 old text that R1-151 changes (owner answer of 2026-12-30): the text after the submit says no
+ * more that there is no fee. Only the exact new text gets its old second sentence.
+ */
+const R1_151_CUT: Readonly<Record<string, string>> = {
+  'Your application is complete.': ' No fee is required for this application.',
+  'আপনার আবেদন সম্পূর্ণ হয়েছে।': ' এই আবেদনের জন্য কোনো ফি লাগবে না।',
+};
+
+/**
+ * The messages before R1-104, before R1-103 and before R1-151 (which came later): with no new key, with the old text of the name hint, and with the
  * removed text in its old place.
  */
 export function beforeR1104(messages: Readonly<Record<string, string>>): Record<string, string> {
@@ -688,7 +701,8 @@ export function beforeR1104(messages: Readonly<Record<string, string>>): Record<
   const lang = messages['footer.policyTerms'] === 'Terms of use' ? 'en' : 'bn';
   for (const [key, text] of Object.entries(beforeR1103(messages))) {
     if (R1_104_KEYS.includes(key)) continue;
-    before[key] = key === 'profile.hint.name' ? R1_104_OLD_NAME_HINT[lang] : text;
+    if (key === 'profile.hint.name') before[key] = R1_104_OLD_NAME_HINT[lang];
+    else before[key] = key === 'submitted.complete' ? `${text}${R1_151_CUT[text] ?? ''}` : text;
     if (key === 'footer.policyTerms') {
       before['footer.policyRefund'] = R1_104_REMOVED[lang];
     }

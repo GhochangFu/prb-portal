@@ -403,10 +403,6 @@ test('TC-R1-76-41 page 2 has the labels and the values of the legacy form', asyn
         'Employed in any Government Organisation : Yes',
         'Organization Name : Test Municipality',
         'Have you ever been subjected to a criminal investigation as an accused involving moral turpitude? : No',
-        'Application Fees : Rs. 0.00',
-        'Bank Charge : Rs. 0.00',
-        'Processing Charge : Rs. 0.00',
-        'Total Fees paid : Rs. 0.00',
         'Declaration :',
         ...declarations.map(
           (text, index) => `(${['i', 'ii', 'iii', 'iv', 'v'][index] ?? ''}) ${text}`,
@@ -644,13 +640,9 @@ test('TC-R1-76-47 a missing optional value prints as an empty value', async () =
   expect(lines2.some((line) => line.endsWith('Organization Name :'))).toBe(true);
   expect(lines2).toContain('Graduation /');
   expect(lines2).toContain('Post Graduation /');
-  for (const fee of [
-    'Application Fees : Rs. 0.00',
-    'Bank Charge : Rs. 0.00',
-    'Processing Charge : Rs. 0.00',
-    'Total Fees paid : Rs. 0.00',
-  ]) {
-    expect(findAll(two, fee), fee).toHaveLength(1);
+  // R1-151: no fee applies, so the 4 fee lines are not in the PDF.
+  for (const fee of ['Application Fees', 'Bank Charge', 'Processing Charge', 'Total Fees paid']) {
+    expect(findAll(two, fee), fee).toHaveLength(0);
   }
   const all = [...lines1, ...lines2].join('\n');
   for (const part of [
@@ -687,7 +679,9 @@ test('TC-R1-94-11 an EWS candidate has Category : EWS and no EWS line, in the en
 });
 
 test('TC-R1-76-48 the longest values keep 2 pages and cut no text', async () => {
-  for (const candidate of [F4, F4B]) {
+  // R1-151: with the 4 fee lines (a fee applies) and without them.
+  const paid = [F4, F4B].map((item): LegacyCandidate => ({ ...item, paymentState: 'paid' }));
+  for (const candidate of [F4, F4B, ...paid]) {
     const pdf = await pdfOf(candidate);
     const pages = pagesOf(pdf);
     expect(pages, candidate.applicationNo).toHaveLength(2);

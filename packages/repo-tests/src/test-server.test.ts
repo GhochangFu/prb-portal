@@ -163,4 +163,12 @@ describe('infra/test-server', () => {
       expect(runbook).toContain(text);
     }
   });
+
+  it('TC-R1-151-30 the setting that shows Bengali is off here and is in the documents', () => {
+    expect(settingsOf(makeSettings(INPUT), 'portal').PORTAL_BENGALI).toBe('0');
+    expect(readFileSync(`${DIR}README.md`, 'utf8')).toContain('PORTAL_BENGALI=1');
+    const root = (name: string): string => readFileSync(`${repoRoot}${name}`, 'utf8');
+    expect(root('README.md')).toMatch(/^\| `PORTAL_BENGALI` +\|/m);
+    expect(root('.env.example')).toContain('\n# PORTAL_BENGALI=0\n');
+  });
 });

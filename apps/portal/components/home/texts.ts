@@ -34,9 +34,12 @@ export function timeLeftText(lang: Lang, left: TimeLeft): string {
   return left.count === 1 ? t(lang, one) : t(lang, many, { n: formatNumber(left.count, lang) });
 }
 
-/** `No fee`, `₹170`, or the lowest and the highest online fee: `₹20 to ₹170, by category`. */
-export function feeText(lang: Lang, fee: PublicFee): string {
-  if (fee.maxPaise === 0) return t(lang, 'home.fee.none');
+/**
+ * `₹170`, or the lowest and the highest online fee: `₹20 to ₹170, by category`. `null` when the fee
+ * is not known or is 0 for each candidate: the page then says nothing about a fee (R1-151).
+ */
+export function feeText(lang: Lang, fee: PublicFee | null): string | null {
+  if (fee === null || fee.maxPaise === 0) return null;
   const max = formatPaise(fee.maxPaise, lang);
   if (fee.minPaise === fee.maxPaise) return max;
   return t(lang, 'home.fee.range', { min: formatPaise(fee.minPaise, lang), max });

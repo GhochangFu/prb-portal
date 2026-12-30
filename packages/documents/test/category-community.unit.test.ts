@@ -6,6 +6,7 @@ import { legacyLinesDocumentModelOf } from '../src/legacy/model.js';
 import {
   LEGACY_LINES_APPLICATION_PDF_V6,
   LEGACY_LINES_APPLICATION_PDF_V7,
+  LEGACY_LINES_APPLICATION_PDF_V9,
 } from '../src/library/application-pdf-legacy.js';
 import { LIBRARY, findTemplate } from '../src/library/index.js';
 import { checkTemplate } from '../src/template/check.js';
@@ -60,18 +61,20 @@ describe('R1-142 the category and the community of the PDF', () => {
     expect(model.pdf_lines.map((item) => item.label)).not.toContain(line?.label.en);
   });
 
-  it('TC-R1-142-22 version 7 is the lines template; its category row has the community', () => {
+  it('TC-R1-142-22 versions 7 and 9 have the community in the category row; 9 is the lines template (R1-151)', () => {
     expect(
       findTemplate('application_pdf', 'application_pdf_legacy', LIBRARY, { lines: true }),
-    ).toBe(LEGACY_LINES_APPLICATION_PDF_V7);
+    ).toBe(LEGACY_LINES_APPLICATION_PDF_V9);
     for (const language of ['en', 'bn'] as const) {
-      const { html, css } = LEGACY_LINES_APPLICATION_PDF_V7.texts[language];
-      expect(css).toBe(LEGACY_LINES_APPLICATION_PDF_V6.texts[language].css);
-      expect(html).toContain(
-        '<p>Category : <b>{{category_text}}</b></p>\n    {{#each community_rows}}<p>Community : <b>{{text}}</b></p>{{/each}}',
-      );
-      expect(html).not.toContain('EFR Community');
-      expect(checkTemplate({ kind: 'application_pdf', html, css })).toEqual([]);
+      for (const template of [LEGACY_LINES_APPLICATION_PDF_V7, LEGACY_LINES_APPLICATION_PDF_V9]) {
+        const { html, css } = template.texts[language];
+        expect(css).toBe(LEGACY_LINES_APPLICATION_PDF_V6.texts[language].css);
+        expect(html).toContain(
+          '<p>Category : <b>{{category_text}}</b></p>\n    {{#each community_rows}}<p>Community : <b>{{text}}</b></p>{{/each}}',
+        );
+        expect(html).not.toContain('EFR Community');
+        expect(checkTemplate({ kind: 'application_pdf', html, css })).toEqual([]);
+      }
     }
   });
 });

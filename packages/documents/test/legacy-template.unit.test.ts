@@ -72,7 +72,8 @@ describe('the template application_pdf_legacy', () => {
     // R1-94: version 4 of application_pdf_legacy (no EWS line) and version 5 (the lines, with the
     // R1-94 model).
     // R1-141: version 6 (the lines, without the row of the profile community).
-    expect(LIBRARY).toHaveLength(9);
+    // R1-151: versions 8 and 9 (the fee lines only for an application that has a fee).
+    expect(LIBRARY).toHaveLength(11);
     for (const template of LIBRARY) {
       expect(template.kind).toBe('application_pdf');
       for (const language of ['en', 'bn'] as const) {
@@ -88,7 +89,7 @@ describe('the template application_pdf_legacy', () => {
     const found = legacy();
     expect(LIBRARY).toContain(LEGACY_APPLICATION_PDF);
     expect(LEGACY_APPLICATION_PDF.version).toBe(1);
-    expect(found.version).toBe(4);
+    expect(found.version).toBe(8);
     expect(found.model).toBe('legacy');
 
     expect(() => {
@@ -245,7 +246,7 @@ describe('the template application_pdf_legacy', () => {
     expect(count(html, H_ESCAPE)).toBe(4);
   });
 
-  it('TC-R1-76-27 a fee-0 form has 4 fee lines and no transaction box', () => {
+  it('TC-R1-76-27 a fee-0 form has no fee line (R1-151) and no transaction box', () => {
     const html = htmlOf(F1);
     for (const label of [
       'Application Fees',
@@ -253,7 +254,7 @@ describe('the template application_pdf_legacy', () => {
       'Processing Charge',
       'Total Fees paid',
     ]) {
-      expect(html).toContain(`${label} : <b>Rs. 0.00</b>`);
+      expect(html).not.toContain(label);
     }
     for (const part of ['Transaction ID', 'Transaction Date', 'Rupees']) {
       expect(html).not.toContain(part);

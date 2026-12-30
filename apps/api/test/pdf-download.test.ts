@@ -470,6 +470,25 @@ describe('the download of the application PDF', () => {
     expect(await pdfEvents(w, p21.applicationId)).toHaveLength(0);
   });
 
+  it('TC-R1-151-44 (download) a PDF of an older legacy version goes out as it is', async () => {
+    const { w, c } = await setup();
+    const p1 = await submittedCand(w, c);
+    for (const version of [4, 7]) {
+      const old = await seedDocument(
+        w,
+        DBW,
+        p1.applicationId,
+        pdfBytes(`version ${String(version)}`),
+        { template: { code: 'application_pdf_legacy', version } },
+      );
+      const link = redirectOf(await pdf(c, p1.cookie, DBW));
+      expect(keyOfLink(link)).toBe(old.key);
+      const got = await fetch(link);
+      expect(got.status).toBe(200);
+      expect(base64Sha(new Uint8Array(await got.arrayBuffer()))).toBe(old.sha256);
+    }
+  });
+
   it('TC-R1-88-39 the PDF of a drive with a pdf block goes only to its owner', async () => {
     const { w, c } = await setup();
     // P31 first: its submit uses the published version 1 of the drive; it has no PDF.
@@ -487,8 +506,8 @@ describe('the download of the application PDF', () => {
       return result.rows;
     });
     expect(row?.template_code).toBe('application_pdf_legacy');
-    // R1-141: version 6 (the lines template without the row of the profile community).
-    expect(row?.template_version).toBe(7);
+    // R1-151: version 9 (the lines template with the fee lines only when a fee applies).
+    expect(row?.template_version).toBe(9);
 
     const none = await pdf(c, undefined, DBW);
     expectError(none, 401, 'unauthorized');

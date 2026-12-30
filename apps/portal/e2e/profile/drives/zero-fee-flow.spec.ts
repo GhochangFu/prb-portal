@@ -1,6 +1,6 @@
 // The zero-fee application in the browser (R1-69): the final submit on the synthetic drive
 // t_nofee_2024 at 1280 px and on a phone (the confirmation says that the application is complete
-// and shows no "Pay the fee"), the strip and the drive card with "No fee", the fee drive
+// and shows no "Pay the fee"), the strip and the drive card with no fee text (R1-151), the fee drive
 // wbp_cons_2024 as before, the fixture that does not show at the clock of the other tests, and no
 // candidate value in the browser log. The test data is synthetic.
 import { t } from '@prb/ui';
@@ -80,7 +80,8 @@ async function completePanel(page: Page, label: string): Promise<void> {
   await expect(box.getByText(COMPLETE, { exact: true }), label).toBeVisible();
   await expect(main(page).getByRole('button', { name: PAY }), label).toHaveCount(0);
   await expect(page.getByText(PAY_NOTE), label).toHaveCount(0);
-  await expect(feePair(page), label).toHaveText('No fee');
+  // R1-151: no Fee pair in the strip when no fee applies.
+  await expect(feePair(page), label).toHaveCount(0);
   await noZeroRupee(page, label);
 }
 
@@ -139,7 +140,7 @@ test.describe('the zero-fee application', () => {
         const label = `${section} ${width}`;
         await page.goto(`${ZW}?section=${section}`);
         await expect(main(page).locator('#rb-apply-section-title'), label).toBeVisible();
-        await expect(feePair(page), label).toHaveText('No fee');
+        await expect(feePair(page), label).toHaveCount(0);
         await noZeroRupee(page, label);
       }
     });
@@ -150,7 +151,9 @@ test.describe('the zero-fee application', () => {
       await page.goto('/drives');
       const zeroCard = driveCard(page, Z_NAME);
       await expect(zeroCard).toHaveCount(1);
-      await expect(zeroCard.getByText('No fee for your category', { exact: true })).toBeVisible();
+      // R1-151: no fee text and no "pay" on the card of a drive with no fee.
+      await expect(zeroCard).not.toContainText(/No fee|\bpay\b/i);
+      await expect(zeroCard.locator('.rb-drive-fact')).toHaveCount(1);
       await expect(zeroCard).not.toContainText('₹');
       await expect(
         consCard(page).getByText('Fee for your category: ₹170', { exact: true }),

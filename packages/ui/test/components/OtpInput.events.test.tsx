@@ -171,7 +171,7 @@ describe('OtpInput events', () => {
     const { rerender } = render(
       <OtpInput sentTo="+91 98XXXXX210" resendAfter={60} resendToken={1} onResend={onResend} />,
     );
-    const button = screen.getByRole('button');
+    const button = screen.getByRole('button', { name: /^Resend OTP/ });
     expect(button.textContent).toBe('Resend OTP in 1:00');
     expect(button.hasAttribute('disabled')).toBe(true);
 
@@ -217,7 +217,7 @@ describe('OtpInput events', () => {
     vi.useFakeTimers();
     const onResend = vi.fn();
     const { rerender } = render(<OtpInput sentTo="x" resendAfter={0} onResend={onResend} />);
-    const button = screen.getByRole('button');
+    const button = screen.getByRole('button', { name: /^Resend OTP/ });
     expect(button.textContent).toBe('Resend OTP');
     fireEvent.click(button);
     expect(onResend).toHaveBeenCalledTimes(1);
@@ -243,7 +243,7 @@ describe('OtpInput events', () => {
         }),
     );
     render(<OtpInput sentTo="x" resendAfter={0} onResend={onResend} />);
-    const button = screen.getByRole('button');
+    const button = screen.getByRole('button', { name: /^Resend OTP/ });
     fireEvent.click(button);
     expect(button.getAttribute('aria-busy')).toBe('true');
     fireEvent.click(button);
@@ -263,7 +263,7 @@ describe('OtpInput events', () => {
       throw new Error('network');
     });
     render(<OtpInput sentTo="x" resendAfter={0} onResend={onResend} />);
-    const button = screen.getByRole('button');
+    const button = screen.getByRole('button', { name: /^Resend OTP/ });
     // React does not throw an error of a click handler to the caller; the browser reports it.
     const reported: unknown[] = [];
     const onError = (event: ErrorEvent): void => {
