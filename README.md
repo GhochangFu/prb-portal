@@ -4073,16 +4073,24 @@ compared with no tolerance.
 3. The worker step for 1 work item is 1 transaction (`withAudit`, actor `duplicate-check`, action
    `duplicate.check`, `new_value` `{ "entries": n }`): claim the item, find the accounts with the
    same date of birth, a father's name and a mother's name, compare, write the new pairs as `open`
-   entries (a pair that is in the table already, decided or not, is not written again), mark the
-   item processed. An error rolls back the item: it stays pending for the next run.
+   entries, open some decided pairs again (see below), mark the item processed. An error rolls back the item: it stays pending for the next run.
+
+A pair that is in the table already is not written again. **A pair with the status `not_duplicate`
+opens again** (R1-152, owner answer of 2026-12-30) when it matches and the name or the date of birth
+of 1 of the 2 accounts changed after the decision. So a candidate cannot change the identity, wait
+for the decision, and change it back. The entry keeps its ID; it gets the score, the matched fields
+and the time of the new check, and it has no decision. The old decision is in the audit log. This
+also applies to a pair that was unlinked: a new confirm makes a second link row. A change of only a
+name of a parent does not open a decided pair (R1-08), and an open pair and a pair with an active
+link stay as they are.
 
 ### The tables
 
-| Table                  | Rows                                                                                                                                                          |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `duplicate_check_work` | 1 row for each save of a new father's name or mother's name: the account, the time, `processed_at` (null while pending).                                      |
-| `duplicate_entry`      | 1 row for each pair (`account_a` < `account_b`): score, the matched fields, status `open`, `duplicate` or `not_duplicate`, and the decision (by, at, reason). |
-| `candidate_link`       | 1 row for each confirmed pair: the 2 accounts, the entry, the staff member and the time. An unlink keeps the row and sets its 4 unlink columns (see below).   |
+| Table                  | Rows                                                                                                                                                                                                      |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `duplicate_check_work` | 1 row for each save of a new father's name, mother's name, name or date of birth: the account, the time, `processed_at` (null while pending), `identity_changed` (the name or the date of birth changed). |
+| `duplicate_entry`      | 1 row for each pair (`account_a` < `account_b`): score, the matched fields, status `open`, `duplicate` or `not_duplicate`, and the decision (by, at, reason).                                             |
+| `candidate_link`       | 1 row for each confirmed pair: the 2 accounts, the entry, the staff member and the time. An unlink keeps the row and sets its 4 unlink columns (see below).                                               |
 
 `prb_app` cannot remove a `candidate_link` row. It can set only `unlinked_at`, `unlinked_by`,
 `unlink_reason_code` and `unlink_reason` (migration `0011_candidate_unlink`); the 4 columns are
@@ -4107,7 +4115,8 @@ from the server, never from the body. The console pages of the queue are `/dupli
 | `GET /admin/v1/duplicates/:id`           | —                                                                                                                              | The entry with `fields` (`name`, `dateOfBirth`, `fatherName`, `motherName`), the 2 accounts (name, date of birth, `fatherName`, `motherName`, registration time), `decision` and `unlink` |
 | `POST /admin/v1/duplicates/:id/decision` | `{ "decision": "duplicate" \| "not_duplicate", "reason": "..." }` (1 to 1000 code points, not only spaces)                     | `200` `{ id, status, decidedAt }`. `duplicate` also writes 1 `candidate_link` row in the same transaction.                                                                                |
 
-A decided entry takes no second decision. A new check does not open a decided pair again.
+A decided entry takes no second decision. Only the check opens a pair again (see
+[What starts a check](#what-starts-a-check)).
 
 The list (R1-26):
 
@@ -4165,8 +4174,9 @@ transaction, the link row gets its 4 unlink columns, and the entry gets the stat
 `not_duplicate` with the time, the staff member and the free text of the unlink. No row is
 removed. Only the 1 link of the entry changes. `stillLinked` is `true` when the 2 accounts are
 still in 1 group through other active links (for example links A-C and B-C after the unlink of
-A-B); unlink those links too if they are wrong. The duplicate check does not link the pair again
-and does not open it again: the pair keeps its entry with the status `not_duplicate`.
+A-B); unlink those links too if they are wrong. The duplicate check does not link the pair again.
+The pair keeps its entry with the status `not_duplicate`, and it opens again only after a later
+change of the name or the date of birth of 1 of the 2 accounts (R1-152).
 
 | Error code             | Status | Cause                                                                                   |
 | ---------------------- | ------ | --------------------------------------------------------------------------------------- |
@@ -4181,7 +4191,8 @@ Runbook:
 - To find the entry ID of a link: read the `object_id` of the `duplicate.decide` event in the
   audit log, or a super admin or a PRB admin opens `/duplicates?status=duplicate` in the console
   (R1-26) and the pair page of the link, which has the form of the unlink.
-- A wrong unlink cannot be undone in this release: the pair stays `not_duplicate`. The trigger
+- A wrong unlink cannot be undone in this release: the pair stays `not_duplicate`
+  until a candidate changes the name or the date of birth. The trigger
   `candidate_link_unlink_once` refuses each change of a set unlink (`23514`), also with SQL.
 - All unlinks run one after the other (a transaction advisory lock with the key `7267, 1`), so
   `stillLinked` is always correct, also for 2 unlinks at the same time.

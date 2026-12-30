@@ -176,8 +176,12 @@ export function pairOf(x: string, y: string): { accountA: string; accountB: stri
   return a < b ? { accountA: a, accountB: b } : { accountA: b, accountB: a };
 }
 
-// Call it inside withAudit. status open, detected_at now. A pair that has a row is not written
-// again. Returns the number of new rows.
+// Call it inside withAudit. status open, detected_at now. A new pair gets a row. A pair with the
+// decision not_duplicate opens again when the name or the date of birth of 1 of the 2 accounts
+// changed after the decision (R1-152, owner answer Q4): the work item of that change is not
+// processed yet, or it was processed later than the decision. So a change of the names of the
+// parents alone does not open it (R1-08 Q5). The old decision stays in the audit log. Each other
+// pair that has a row stays as it is. Returns the number of the rows that are new or open again.
 export async function insertEntries(
   trx: Transaction<unknown>,
   input: {
@@ -208,6 +212,19 @@ export async function insertEntries(
       returning id::text as id`.execute(trx),
     );
     count += result.rows.length;
+    if (result.rows.length > 0) continue;
+    const reopened = await write(() =>
+      sql<{ id: string }>`update public.duplicate_entry e
+        set status = 'open', score = ${row.score}, match_fields = ${fields}::jsonb,
+          detected_at = ${input.now}, decided_at = null, decided_by = null, decision_reason = null
+      where e.account_a = ${row.accountA}::uuid and e.account_b = ${row.accountB}::uuid
+        and e.status = 'not_duplicate'
+        and exists (select 1 from public.duplicate_check_work w
+          where w.account_id in (e.account_a, e.account_b) and w.identity_changed
+            and (w.processed_at is null or w.processed_at > e.decided_at))
+      returning e.id::text as id`.execute(trx),
+    );
+    count += reopened.rows.length;
   }
   return count;
 }
@@ -243,8 +260,8 @@ export async function countEntries(db: Db, filter: EntryFilter): Promise<number>
   return result.rows[0]?.total ?? 0;
 }
 
-// The link of the entry (1 link for each entry: candidate_link_entry_id_key), or undefined. Not a
-// UUID: undefined.
+// The active link of the entry, else its last link (a pair that opened again after an unlink can
+// have more than 1 link row, R1-152), or undefined. Not a UUID: undefined.
 export async function findLinkOfEntry(db: Db, entryId: string): Promise<EntryLink | undefined> {
   if (!UUID_PATTERN.test(entryId)) return undefined;
   const result = await sql<{
@@ -257,7 +274,8 @@ export async function findLinkOfEntry(db: Db, entryId: string): Promise<EntryLin
     unlink_reason: string | null;
   }>`select linked_at, linked_by::text as linked_by, link_reason, unlinked_at,
       unlinked_by::text as unlinked_by, unlink_reason_code, unlink_reason
-    from public.candidate_link where entry_id = ${entryId}::uuid`.execute(db);
+    from public.candidate_link where entry_id = ${entryId}::uuid
+    order by unlinked_at desc nulls first limit 1`.execute(db);
   const row = result.rows[0];
   if (row === undefined) return undefined;
   return {

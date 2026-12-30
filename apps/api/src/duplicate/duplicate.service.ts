@@ -441,7 +441,8 @@ export class DuplicateService {
 
   // The decision and the unlink of the entry (planner decision D10). A link with unlinked_at set:
   // the decision is the confirm that made the link (linked_at, linked_by, link_reason) and the
-  // unlink is next to it. Each other entry: the decision of the entry columns, unlink null. The
+  // unlink is next to it. An unlink sets decided_at of the entry to its own time; another time is a
+  // later decision, after the pair opened again (R1-152). Each other entry: the decision of the entry columns, unlink null. The
   // staff IDs give only the names.
   private async historyOf(
     trx: Transaction<unknown>,
@@ -452,6 +453,7 @@ export class DuplicateService {
     if (
       link !== undefined &&
       link.unlinkedAt !== null &&
+      link.unlinkedAt.getTime() === entry.decidedAt?.getTime() &&
       link.unlinkedBy !== null &&
       link.unlinkReasonCode !== null &&
       link.unlinkReason !== null

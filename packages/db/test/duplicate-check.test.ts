@@ -44,6 +44,18 @@ afterAll(async () => {
   await world.stop();
 });
 
+// The columns of an entry that prb_app can change: the decision, and (R1-152, 0042) the new detection
+// of a pair that opens again.
+const ENTRY_UPDATABLE = [
+  'score',
+  'match_fields',
+  'status',
+  'detected_at',
+  'decided_at',
+  'decided_by',
+  'decision_reason',
+];
+
 // column, type, null allowed (in the order of the table)
 const COLUMNS: Record<string, [string, string, boolean][]> = {
   duplicate_entry: [
@@ -77,6 +89,8 @@ const COLUMNS: Record<string, [string, string, boolean][]> = {
     ['account_id', 'uuid', false],
     ['created_at', 'timestamp with time zone', false],
     ['processed_at', 'timestamp with time zone', true],
+    // R1-152 (0042): the work item is a change of the name or the date of birth.
+    ['identity_changed', 'boolean', false],
   ],
 };
 
@@ -391,7 +405,7 @@ describe('R1-08 the central duplicate check tables', () => {
         );
         if (r.rows[0]?.ok === true) updatable.push(column);
       }
-      expect(updatable).toEqual(['status', 'decided_at', 'decided_by', 'decision_reason']);
+      expect(updatable).toEqual(ENTRY_UPDATABLE);
     });
 
     const app = open(world.appUrl);
@@ -723,12 +737,7 @@ describe('R1-50 the unlink columns of candidate_link', () => {
         return columns;
       };
       expect(await updatable('candidate_link')).toEqual(UNLINK_COLUMNS);
-      expect(await updatable('duplicate_entry')).toEqual([
-        'status',
-        'decided_at',
-        'decided_by',
-        'decision_reason',
-      ]);
+      expect(await updatable('duplicate_entry')).toEqual(ENTRY_UPDATABLE);
       for (const right of ['DELETE', 'TRUNCATE']) {
         const r = await client.query<{ ok: boolean }>(
           "select has_table_privilege('public.candidate_link', $1) as ok",

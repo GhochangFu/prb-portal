@@ -27,7 +27,7 @@ export interface DuplicateCheckRun {
   processed: number; // the work items that this run marked
   skipped: number; // the work items that another run had
   failed: number;
-  entries: number; // the new entries
+  entries: number; // the entries that are new or open again
 }
 
 export type WorkResult = 'processed' | 'skipped' | 'failed';
