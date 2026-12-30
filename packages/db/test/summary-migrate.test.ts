@@ -150,6 +150,7 @@ describe('migration 0003 on the databases of R1-03', () => {
             '0018_application_edit',
             '0032_admin_drive_login',
             '0039_summary_edit_count',
+            '0043_application_draft_pdf',
           ],
         },
       ],
@@ -245,7 +246,8 @@ describe('migration 0003 on the databases of R1-03', () => {
           r.name !== '0016_application_hold' &&
           r.name !== '0018_application_edit' &&
           r.name !== '0032_admin_drive_login' &&
-          r.name !== '0039_summary_edit_count',
+          r.name !== '0039_summary_edit_count' &&
+          r.name !== '0043_application_draft_pdf',
       ),
     ).toEqual(historyBefore.drive);
 

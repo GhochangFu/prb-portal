@@ -294,6 +294,11 @@ describe('@prb/http', () => {
       [422, 'place_too_long'],
       [422, 'place_invalid'],
       [409, 'application_submitted'],
+      // R1-153: the draft PDF.
+      [404, 'draft_pdf_not_found'],
+      [409, 'draft_pdf_not_ready'],
+      [409, 'draft_pdf_not_opened'],
+      [409, 'draft_pdf_not_confirmed'],
     ] as const) {
       const { host, sent } = hostOf('req-3');
       filter.catch(new CodedHttpException(status, code), host);

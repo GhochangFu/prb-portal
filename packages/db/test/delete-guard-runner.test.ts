@@ -377,6 +377,7 @@ describe('R1-42 the migration runner', () => {
             '0018_application_edit',
             '0032_admin_drive_login',
             '0039_summary_edit_count',
+            '0043_application_draft_pdf',
           ],
         },
         {
@@ -396,6 +397,7 @@ describe('R1-42 the migration runner', () => {
             '0018_application_edit',
             '0032_admin_drive_login',
             '0039_summary_edit_count',
+            '0043_application_draft_pdf',
           ],
         },
       ],

@@ -477,6 +477,7 @@ describe('the audit queues of the worker', () => {
       filePrintSweep: 'file-print-sweep',
       documents: 'documents',
       documentsSweep: 'documents-sweep',
+      draftDocuments: 'draft-documents',
       driveAlert: 'drive-alert',
     });
     const schedulers = await linkQueue.getJobSchedulers();

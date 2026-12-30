@@ -608,7 +608,15 @@ describe('R1-117 databases that are there now', () => {
         ADMIN_LOGIN_MIGRATION,
       );
       expect(await migrateAllDrives({ url: world.migratorUrl })).toMatchObject({
-        drives: [{ applied: [ADMIN_LOGIN_DRIVE_MIGRATION, '0039_summary_edit_count'] }],
+        drives: [
+          {
+            applied: [
+              ADMIN_LOGIN_DRIVE_MIGRATION,
+              '0039_summary_edit_count',
+              '0043_application_draft_pdf',
+            ],
+          },
+        ],
       });
 
       // R1-84: drive file 0039 adds 1 outbox row for the 1 application of the drive.

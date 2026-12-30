@@ -1,0 +1,284 @@
+// R1-153 part 3: the job draft-pdf and its clean-up on a real PostgreSQL and SeaweedFS, with the
+// fake renderer.
+import { newUploadId, type FileStore, FileStorageError } from '@prb/files';
+import { draftPdfDigestOf, type DraftPdfSource } from '@prb/application';
+import { beforeEach, describe, expect, it } from 'vitest';
+import {
+  draftPdfJobOptions,
+  draftPdfKeyOf,
+  draftSourceKeyOf,
+  parseDraftPdfJobData,
+  type DraftPdfJobData,
+} from '../src/draft.js';
+import { runDraftPdf, runDraftPdfSweep } from '../src/jobs/draft-job.js';
+import { runApplicationPdf } from '../src/jobs/pdf-job.js';
+import { createFakeRenderer } from '../src/test-support/fake-renderer.js';
+import { DATABASE, DRIVE, useDocumentsWorld, type DocumentsWorld } from './support/world.js';
+
+const world = useDocumentsWorld();
+const NOW = new Date('2026-12-30T10:00:00.000Z');
+const ago = (ms: number) => new Date(NOW.getTime() - ms);
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+
+beforeEach(async () => {
+  await world().sql(DATABASE, (client) => client.query('delete from application_draft_pdf'));
+});
+
+interface State {
+  state: string;
+  error_code: string | null;
+  made: boolean;
+  removed: boolean;
+}
+
+async function stateOf(w: DocumentsWorld, id: string): Promise<State | undefined> {
+  const [row] = await w.sql<State>(DATABASE, (client) =>
+    client.query(
+      'select state, error_code, made_at is not null as made, removed_at is not null as removed from application_draft_pdf where public_id = $1',
+      [id],
+    ),
+  );
+  return row;
+}
+
+/** The record that the request of the candidate of a seeded application stores. */
+async function sourceOf(w: DocumentsWorld, applicationId: string): Promise<DraftPdfSource> {
+  const [row] = await w.sql<Record<string, never>>(DATABASE, (client) =>
+    client.query(
+      'select dob::text as dob, gender, caste, domicile_state, post, post_preferences, extra_fields, profile_snapshot, place, declarations, payment_state from application where id = $1::bigint',
+      [applicationId],
+    ),
+  );
+  if (row === undefined) throw new Error('no application');
+  const { profileVersion: _version, ...profile } = row.profile_snapshot as Record<string, unknown>;
+  return {
+    format: 1,
+    configVersion: 1,
+    columns: {
+      dob: row.dob,
+      gender: row.gender,
+      caste: row.caste,
+      domicileState: row.domicile_state,
+      post: row.post,
+      postPreferences: row.post_preferences,
+      isExServiceman: false,
+      isCivicVolunteer: false,
+      isHomeGuard: false,
+      isMsp: false,
+      isSports: false,
+      fee: null,
+      extraFields: row.extra_fields,
+    },
+    profile: profile as unknown as DraftPdfSource['profile'],
+    place: row.place,
+    language: 'en',
+    declarations: row.declarations,
+    paymentState: row.payment_state,
+    files: [],
+  };
+}
+
+interface Options {
+  requestedAt?: Date;
+  state?: 'requested' | 'made' | 'failed';
+  withPdf?: boolean;
+  withSource?: boolean;
+}
+
+async function request(
+  w: DocumentsWorld,
+  candidateId: string,
+  source: DraftPdfSource,
+  options: Options = {},
+): Promise<string> {
+  const id = newUploadId();
+  if (options.withSource !== false) {
+    await w.root.put(
+      draftSourceKeyOf(DRIVE, id),
+      new TextEncoder().encode(JSON.stringify(source)),
+      'application/json',
+    );
+  }
+  if (options.withPdf === true) {
+    await w.root.put(draftPdfKeyOf(DRIVE, id), new Uint8Array([1]), 'application/pdf');
+  }
+  const state = options.state ?? 'requested';
+  await w.sql(DATABASE, (client) =>
+    client.query(
+      "insert into application_draft_pdf (public_id, candidate_id, source_digest, config_version, state, error_code, requested_at, made_at) values ($1, $2, $3, 1, $4, case when $4 = 'failed' then 'render_failed' end, $5, case when $4 = 'made' then $5::timestamptz end)",
+      [id, candidateId, draftPdfDigestOf(source), state, options.requestedAt ?? NOW],
+    ),
+  );
+  return id;
+}
+
+function deps(w: DocumentsWorld, store: FileStore = w.store) {
+  const renderer = createFakeRenderer();
+  return {
+    renderer,
+    deps: { centralDatabaseUrl: w.audit.appUrl, store, renderer, logger: w.logger },
+  };
+}
+
+const run = (lastAttempt = false) => ({ jobId: 'draft-drive_a-test', lastAttempt });
+const job = (id: string): DraftPdfJobData => ({ driveCode: DRIVE, draftPdfId: id });
+
+describe('R1-153 the job draft-pdf', () => {
+  it('TC-R1-153-65 it makes 1 PDF with the values of the final PDF, and runs again with no change', async () => {
+    const w = world();
+    const { applicationId, candidateId } = await w.seed({ paymentState: 'not_required' });
+    const id = await request(w, candidateId, await sourceOf(w, applicationId));
+    const { deps: d, renderer } = deps(w);
+    await expect(runDraftPdf(d, job(id), run())).resolves.toEqual({ status: 'made' });
+    expect(await stateOf(w, id)).toEqual({
+      state: 'made',
+      error_code: null,
+      made: true,
+      removed: false,
+    });
+    expect(await w.objectAt(draftPdfKeyOf(DRIVE, id))).toBeDefined();
+    await expect(runDraftPdf(d, job(id), run())).resolves.toEqual({ status: 'exists' });
+    expect(renderer.calls).toHaveLength(1);
+    const draft = renderer.calls[0] ?? '';
+    expect(draft).toContain('class="draft-mark"');
+    expect(draft).not.toContain('WC24000001');
+
+    await runApplicationPdf(d, { driveCode: DRIVE, applicationId }, run());
+    const final = renderer.calls[1] ?? '';
+    const bodyOf = (html: string) => html.slice(html.indexOf('<body>'));
+    const plain = bodyOf(draft).replace(/<div class="draft-mark"[\s\S]*?<\/div>(?=<\/body>)/, '');
+    expect(plain).toBe(
+      bodyOf(final)
+        .replaceAll('WC24000001', 'DRAFT')
+        .replaceAll(/10 March 2024[^<]*/g, 'DRAFT'),
+    );
+    const events = await w.events('application.draft_pdf');
+    expect(events.map((event) => event.action)).toEqual(['application.draft_pdf_made']);
+  });
+
+  it('TC-R1-153-65 a store error is tried again, and the last attempt marks the row as failed', async () => {
+    const w = world();
+    const { applicationId, candidateId } = await w.seed();
+    const id = await request(w, candidateId, await sourceOf(w, applicationId));
+    const broken: FileStore = {
+      ...w.store,
+      put: () => Promise.reject(new FileStorageError(new Error('down'))),
+    };
+    const { deps: d } = deps(w, broken);
+    await expect(runDraftPdf(d, job(id), run())).rejects.toMatchObject({
+      code: 'storage_unavailable',
+    });
+    expect((await stateOf(w, id))?.state).toBe('requested');
+    await expect(runDraftPdf(d, job(id), run(true))).rejects.toMatchObject({
+      code: 'storage_unavailable',
+    });
+    expect(await stateOf(w, id)).toMatchObject({
+      state: 'failed',
+      error_code: 'storage_unavailable',
+    });
+  });
+
+  it('TC-R1-153-65 a lost record fails at the first attempt', async () => {
+    const w = world();
+    const { applicationId, candidateId } = await w.seed();
+    const id = await request(w, candidateId, await sourceOf(w, applicationId), {
+      withSource: false,
+    });
+    await expect(runDraftPdf(deps(w).deps, job(id), run())).rejects.toMatchObject({
+      code: 'draft_source_missing',
+    });
+    expect(await stateOf(w, id)).toMatchObject({
+      state: 'failed',
+      error_code: 'draft_source_missing',
+    });
+  });
+
+  it('TC-R1-153-65 the data and the options of the job', () => {
+    const id = newUploadId();
+    expect(parseDraftPdfJobData(job(id))).toEqual(job(id));
+    for (const data of [
+      null,
+      {},
+      job('x'),
+      { ...job(id), more: 1 },
+      { ...job(id), driveCode: 'A' },
+    ]) {
+      expect(() => parseDraftPdfJobData(data)).toThrow('bad_job_data');
+    }
+    expect(draftPdfJobOptions(job(id))).toMatchObject({
+      jobId: `draft-${DRIVE}-${id}`,
+      attempts: 5,
+      backoff: { type: 'fixed', delay: 5000 },
+    });
+  });
+});
+
+describe('R1-153 the clean-up of the draft PDFs', () => {
+  const sweep = (w: DocumentsWorld, added: DraftPdfJobData[] = []) =>
+    runDraftPdfSweep(
+      {
+        centralDatabaseUrl: w.audit.appUrl,
+        store: w.store,
+        logger: w.logger,
+        now: () => NOW,
+      },
+      (data) => {
+        added.push(data);
+        return Promise.resolve(true);
+      },
+    );
+
+  it('TC-R1-153-65 the sweep adds a request that the queue lost, and fails a very old one', async () => {
+    const w = world();
+    const { applicationId } = await w.seed();
+    const source = await sourceOf(w, applicationId);
+    const fresh = await request(w, 'cand-1', source, { requestedAt: ago(10_000) });
+    const lost = await request(w, 'cand-2', source, { requestedAt: ago(MINUTE) });
+    const old = await request(w, 'cand-3', source, { requestedAt: ago(31 * MINUTE) });
+    const added: DraftPdfJobData[] = [];
+    await sweep(w, added);
+    expect(added).toEqual([job(lost)]);
+    expect((await stateOf(w, fresh))?.state).toBe('requested');
+    expect(await stateOf(w, old)).toMatchObject({ state: 'failed', error_code: 'timeout' });
+  });
+
+  it('TC-R1-153-72 it removes the files of a replaced, a submitted and an old draft', async () => {
+    const w = world();
+    const { applicationId, candidateId } = await w.seed();
+    const source = await sourceOf(w, applicationId);
+    const made = { state: 'made', withPdf: true } as const;
+    const replaced = await request(w, 'cand-1', source, { ...made, requestedAt: ago(HOUR) });
+    const current = await request(w, 'cand-1', source, { ...made, requestedAt: ago(MINUTE) });
+    const submitted = await request(w, candidateId, source, { ...made, requestedAt: ago(MINUTE) });
+    const old = await request(w, 'cand-2', source, { ...made, requestedAt: ago(25 * HOUR) });
+    const failed = await request(w, 'cand-3', source, {
+      state: 'failed',
+      requestedAt: ago(25 * HOUR),
+    });
+    await sweep(w);
+    for (const id of [replaced, submitted, old, failed]) {
+      expect((await stateOf(w, id))?.removed, id).toBe(true);
+      expect(await w.objectAt(draftPdfKeyOf(DRIVE, id))).toBeUndefined();
+      expect(await w.objectAt(draftSourceKeyOf(DRIVE, id))).toBeUndefined();
+    }
+    expect((await stateOf(w, current))?.removed).toBe(false);
+    expect(await w.objectAt(draftPdfKeyOf(DRIVE, current))).toBeDefined();
+    expect(await w.objectAt(draftSourceKeyOf(DRIVE, current))).toBeDefined();
+  });
+
+  it('TC-R1-153-72 the store removes only a draft document', async () => {
+    const w = world();
+    const key = `documents/${DRIVE}/${newUploadId()}`;
+    await w.root.put(key, new Uint8Array([1]), 'application/pdf');
+    for (const other of [
+      key,
+      'draft-documents/',
+      `draft-documents/${DRIVE}/../${newUploadId()}.pdf`,
+      `x/draft-documents/${DRIVE}/${newUploadId()}.pdf`,
+    ]) {
+      await expect(w.store.removeDraftDocument(other), other).rejects.toThrow('file_storage_error');
+    }
+    expect(await w.objectAt(key)).toBeDefined();
+  });
+});
