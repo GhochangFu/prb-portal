@@ -2,7 +2,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   CAPITAL_TEXT,
-  PAGE_FITS,
   WIDEST_LETTER,
   legacyPagesFitOf,
   legacyPagesWorstText,

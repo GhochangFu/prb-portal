@@ -30,6 +30,8 @@ export default tseslint.config(
       '**/coverage/**',
       '**/reports/**',
       '**/next-env.d.ts',
+      // The build copies pdf.js there (R1-153).
+      'apps/portal/public/**',
       'docs/**',
       '.claude/**',
     ],

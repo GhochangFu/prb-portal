@@ -213,7 +213,8 @@ describe('the draft PDF on the last step', () => {
   });
 
   it('TC-R1-153-73 no draft PDF in the view: the step is as before', async () => {
-    const { draftPdf: _off, ...view } = viewOf();
+    const view = viewOf();
+    delete view.draftPdf;
     show('en', view);
     expect(screen.queryByRole('button', { name: T.en.make })).toBeNull();
     fill();
@@ -295,7 +296,7 @@ describe('the draft PDF on the last step', () => {
     expect(document.querySelector('dialog[open]')).toBeNull();
     expect(tick(T.en.tick).disabled).toBe(true);
     const assign = vi.fn();
-    vi.stubGlobal('location', { ...window.location, assign });
+    vi.stubGlobal('location', { href: window.location.href, assign });
     fireEvent.click(button('Download'));
     await waitFor(() => {
       expect(assign).toHaveBeenCalledWith(LINK);

@@ -15,7 +15,7 @@ const SECTION_KEYS: Readonly<Record<PendingSection, MessageKey>> = {
 };
 
 function isPending(section: string): section is PendingSection {
-  return section === 'personal' || section === 'education';
+  return section === 'personal';
 }
 
 // The name of the section inside a sentence: English starts it with a small letter.
@@ -37,7 +37,7 @@ export function PendingNotices(props: {
     <>
       {sections.map((section) => (
         <Notice key={section} tone="warning">
-          {(section === 'personal' ? personalKeys : [TEXT_KEYS[section]]).map((key) => (
+          {personalKeys.map((key) => (
             <p key={key}>{t(lang, key)}</p>
           ))}
           <p>

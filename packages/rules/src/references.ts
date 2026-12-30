@@ -271,7 +271,7 @@ function sectionOf(record: FieldRecord): string | null {
  */
 function checkDetails(root: SnapObject, index: FieldIndex, state: SchemaState): void {
   const details = new Set<string>();
-  let section: string | null = null;
+  let section = null as string | null;
   listAt(root, 'documents', MAX_LIST)?.forEach((document, position) => {
     const path = childPath(indexPath('documents', position), 'details');
     listAt(document, 'details', MAX_LIST)?.forEach((id, at) => {

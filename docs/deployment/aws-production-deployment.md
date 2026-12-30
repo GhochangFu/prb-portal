@@ -343,6 +343,9 @@ become valid again. Alarm on memory at 60%, because a full Redis refuses writes.
 - Block all public access. Encrypt by default. Turn on versioning if the retention policy allows it.
 - CORS: `PUT` and `GET` from the portal and console origins only, with the headers `content-type` and
   `x-amz-checksum-sha256`.
+- Lifecycle rule for the prefix `draft-documents/` (the draft PDFs of R1-153): expire the current objects
+  after 2 days, and delete the old versions after 1 day. The worker deletes these files too; this rule is
+  the second guard.
 - Do not limit the bucket to the VPC. Browsers reach it directly with signed links.
 
 **Audit bucket**
@@ -357,12 +360,12 @@ become valid again. Alarm on memory at 60%, because a full Redis refuses writes.
 
 ### 5.6 IAM task roles
 
-| Service                                | Permissions                                                                                                                                                                                       |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `api-candidate`                        | `s3:GetObject`, `s3:PutObject` on the files bucket                                                                                                                                                |
-| `api-admin`                            | The same. `PutObject` is for the official PDF of an advertisement                                                                                                                                 |
-| `worker`                               | The same on the files bucket. On the audit bucket: `s3:PutObject`, `s3:PutObjectRetention`, `s3:GetObject`, `s3:GetObjectVersion`, `s3:ListBucketVersions`, `s3:GetBucketObjectLockConfiguration` |
-| `otp`, `portal`, `console`, `recorder` | None                                                                                                                                                                                              |
+| Service                                | Permissions                                                                                                                                                                                                                                                   |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `api-candidate`                        | `s3:GetObject`, `s3:PutObject` on the files bucket                                                                                                                                                                                                            |
+| `api-admin`                            | The same. `PutObject` is for the official PDF of an advertisement                                                                                                                                                                                             |
+| `worker`                               | The same on the files bucket, and `s3:DeleteObject` only on `draft-documents/*` (R1-153). On the audit bucket: `s3:PutObject`, `s3:PutObjectRetention`, `s3:GetObject`, `s3:GetObjectVersion`, `s3:ListBucketVersions`, `s3:GetBucketObjectLockConfiguration` |
+| `otp`, `portal`, `console`, `recorder` | None                                                                                                                                                                                                                                                          |
 
 Also give `s3:ListBucket` on the files bucket to the three services that use it. Without it, S3 answers
 `403` instead of `404` for a missing file, and the code treats that as a storage failure. Add KMS rights
@@ -402,26 +405,27 @@ Database URLs need full certificate checks once G2 is done, for example
 
 ### 6.2 Main settings
 
-| Setting                                            | Services                           | Production value                                |
-| -------------------------------------------------- | ---------------------------------- | ----------------------------------------------- |
-| `NODE_ENV`                                         | All                                | `production`                                    |
-| `API_GROUP`                                        | API                                | `candidate` or `admin`                          |
-| `TRUST_PROXY_HOPS`                                 | API, `otp`, `console`              | See [section 3.4](#34-client-address). Required |
-| `PORTAL_ORIGIN`                                    | Both API groups, `otp`             | `https://<portal hostname>`, no path            |
-| `CONSOLE_ORIGIN`                                   | `api-admin`                        | `https://<console hostname>`                    |
-| `CANDIDATE_API_URL`                                | `portal`                           | Internal address of `api-candidate`             |
-| `ADMIN_API_URL`                                    | `console`                          | Internal address of `api-admin`                 |
-| `FILES_S3_BUCKET`, `FILES_S3_REGION`               | API, `worker`                      | Files bucket, `ap-south-1`                      |
-| `FILES_S3_ENDPOINT`                                | API, `worker`                      | Not set                                         |
-| `FILES_S3_PUBLIC_ENDPOINT`                         | API, `worker`, `portal`, `console` | `https://s3.ap-south-1.amazonaws.com`           |
-| `AUDIT_S3_BUCKET`, `AUDIT_RETENTION_DAYS`          | `worker`                           | See the warning in [section 5.5](#55-s3)        |
-| `SMS_ADAPTER`, `SMS_RELAY_URL`                     | `worker`                           | `relay`, and the relay URL                      |
-| `EMAIL_ADAPTER`, `ZEPTOMAIL_API_URL`, `EMAIL_FROM` | `worker`                           | `zeptomail`, the API URL, the verified sender   |
-| `NOTIFY_ALLOW_FAKE_SENDERS`                        | `worker`                           | `false`                                         |
-| `BOT_CHECK_ADAPTER`                                | `api-candidate`, `otp`             | `pow`                                           |
-| `AADHAAR_ENC_ACTIVE_KEY_ID`                        | Both API groups                    | ID of the current key                           |
-| `RECORDER_RESERVED_DRIVE_CODES`                    | `recorder`                         | Must be present, even if empty                  |
-| `OTEL_EXPORTER_OTLP_ENDPOINT`                      | API, `otp`, `worker`, `recorder`   | Private collector address                       |
+| Setting                                            | Services                           | Production value                                                             |
+| -------------------------------------------------- | ---------------------------------- | ---------------------------------------------------------------------------- |
+| `NODE_ENV`                                         | All                                | `production`                                                                 |
+| `API_GROUP`                                        | API                                | `candidate` or `admin`                                                       |
+| `TRUST_PROXY_HOPS`                                 | API, `otp`, `console`              | See [section 3.4](#34-client-address). Required                              |
+| `PORTAL_ORIGIN`                                    | Both API groups, `otp`             | `https://<portal hostname>`, no path                                         |
+| `CONSOLE_ORIGIN`                                   | `api-admin`                        | `https://<console hostname>`                                                 |
+| `CANDIDATE_API_URL`                                | `portal`                           | Internal address of `api-candidate`                                          |
+| `ADMIN_API_URL`                                    | `console`                          | Internal address of `api-admin`                                              |
+| `FILES_S3_BUCKET`, `FILES_S3_REGION`               | API, `worker`                      | Files bucket, `ap-south-1`                                                   |
+| `FILES_S3_ENDPOINT`                                | API, `worker`                      | Not set                                                                      |
+| `FILES_S3_PUBLIC_ENDPOINT`                         | API, `worker`, `portal`, `console` | `https://s3.ap-south-1.amazonaws.com`                                        |
+| `DRAFT_PDF`                                        | `api-candidate`                    | `fallback`. `off` during the release of R1-153 (README, deployment entry 31) |
+| `AUDIT_S3_BUCKET`, `AUDIT_RETENTION_DAYS`          | `worker`                           | See the warning in [section 5.5](#55-s3)                                     |
+| `SMS_ADAPTER`, `SMS_RELAY_URL`                     | `worker`                           | `relay`, and the relay URL                                                   |
+| `EMAIL_ADAPTER`, `ZEPTOMAIL_API_URL`, `EMAIL_FROM` | `worker`                           | `zeptomail`, the API URL, the verified sender                                |
+| `NOTIFY_ALLOW_FAKE_SENDERS`                        | `worker`                           | `false`                                                                      |
+| `BOT_CHECK_ADAPTER`                                | `api-candidate`, `otp`             | `pow`                                                                        |
+| `AADHAAR_ENC_ACTIVE_KEY_ID`                        | Both API groups                    | ID of the current key                                                        |
+| `RECORDER_RESERVED_DRIVE_CODES`                    | `recorder`                         | Must be present, even if empty                                               |
+| `OTEL_EXPORTER_OTLP_ENDPOINT`                      | API, `otp`, `worker`, `recorder`   | Private collector address                                                    |
 
 If you change an OTP, session or login time limit, change it in the API, `otp` **and** `portal`. The help
 pages show these numbers.
@@ -848,7 +852,7 @@ Another super admin resets it in the console. If none can, use the break-glass c
 | ------------------------------------ | ------------------------------------------------------------ | ----------------------------------------- |
 | PostgreSQL                           | RDS automated backups with point-in-time recovery            | 35 days (the RDS maximum)                 |
 | PostgreSQL, long term                | Labelled snapshot or export after each drive closes          | 10 years after the recruitment, by policy |
-| Files bucket                         | Versioning, and a copy in a second Indian region if approved | By policy                                 |
+| Files bucket                         | Versioning, and a copy in a second Indian region if approved | By policy; `draft-documents/` 2 days      |
 | Audit bucket                         | Object Lock                                                  | Set for each object                       |
 | `STAFF_TOTP_KEY`, `AADHAAR_ENC_KEYS` | Protected copy outside the main account                      | As long as the data                       |
 | Redis                                | Not a master copy. Snapshots optional                        | -                                         |

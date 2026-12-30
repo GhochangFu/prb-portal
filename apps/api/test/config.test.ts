@@ -320,7 +320,8 @@ describe('loadApiConfig, candidate accounts', () => {
   });
 
   it('TC-R1-153-71 DRAFT_PDF: fallback, required or off, default fallback', () => {
-    const { DRAFT_PDF: _off, ...unset } = s1();
+    const unset: Record<string, string | undefined> = { ...s1() };
+    delete unset.DRAFT_PDF;
     expect(loadApiConfig(unset).candidate?.draftPdf).toBe('fallback');
     for (const value of ['fallback', 'required', 'off']) {
       expect(loadApiConfig({ ...s1(), DRAFT_PDF: value }).candidate?.draftPdf).toBe(value);

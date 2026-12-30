@@ -30,6 +30,12 @@ export function documentsDriveEdit(limits = { number: 30, authority: 60 }) {
       documents: Record<string, unknown>[];
     };
     const { form } = rules;
+    // A new drive file says "Unreserved (UR)".
+    const category = form.fields.find((field) => field.id === 'category') as
+      { options: { code: string; label: object }[] } | undefined;
+    for (const option of category?.options ?? []) {
+      if (option.code === 'G') option.label = TWO_LANGUAGES('Unreserved (UR)');
+    }
     form.sections.push({ id: 'certificates', title: TWO_LANGUAGES('Certificate details') });
     form.fields.push({
       id: 'all_certificates',
