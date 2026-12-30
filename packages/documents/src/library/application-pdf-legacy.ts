@@ -467,10 +467,11 @@ export const LEGACY_LINES_APPLICATION_PDF_V9: DocumentTemplate = Object.freeze({
 
 // Version 10 (R1-153, owner decision of 2026-12-30): version 9 with the table of the uploaded
 // documents. The space for it: the 2 addresses are side by side, and the lines of the drive file are
-// in 2 columns. The table is on page 1 below the addresses, on page 2 below the lines, or on both.
+// in 2 columns. The education table is on page 1, below the addresses. The table of the documents is
+// 1 area on page 2, directly before the declaration, and never on 2 pages.
 // The widths and the heights here are the ones of the measure `legacy-pages.ts` of @prb/drives.
 const DOCUMENTS_HEADS = DOCUMENT_HEADS.map((head) => `<th>${head}</th>`).join('');
-const documentsBlock = (page: 1 | 2) => `  {{#each documents_page_${String(page)}}}
+const DOCUMENTS_BLOCK = `  {{#each documents_table}}
   <p class="dt">{{title}}</p>
   <table class="docs">
     <tr>${DOCUMENTS_HEADS}</tr>
@@ -482,14 +483,22 @@ const documentsBlock = (page: 1 | 2) => `  {{#each documents_page_${String(page)
 `;
 const LINES_V9 =
   '  {{#each pdf_lines}}\n  <p class="ln">{{label}} : <b>{{value}}</b></p>\n  {{/each}}\n';
+const EDUCATION_FROM = '  <p class="row">Educational Qualification';
+const EDUCATION_BLOCK = HTML_V9.slice(
+  HTML_V9.indexOf(EDUCATION_FROM),
+  HTML_V9.indexOf('</table>\n', HTML_V9.indexOf(EDUCATION_FROM)) + '</table>\n'.length,
+);
+const DECLARATION_HEAD = '  <p class="dh">Declaration :</p>\n';
 const HTML_V10 = [
-  // The first address list ends just before the foot of page 1.
+  [EDUCATION_BLOCK, ''],
   ['  {{#each addresses}}\n', '  <div class="addrs">\n  {{#each addresses}}\n'],
+  // The list of the addresses ends just before the foot of page 1.
   [
     '  {{/each}}\n  <footer class="foot">',
-    `  {{/each}}\n  </div>\n${documentsBlock(1)}  <footer class="foot">`,
+    `  {{/each}}\n  </div>\n${EDUCATION_BLOCK}  <footer class="foot">`,
   ],
-  [LINES_V9, `  <div class="lns">\n${LINES_V9}  </div>\n${documentsBlock(2)}`],
+  [LINES_V9, `  <div class="lns">\n${LINES_V9}  </div>\n`],
+  [DECLARATION_HEAD, DOCUMENTS_BLOCK + DECLARATION_HEAD],
 ].reduce((html, [block = '', next = '']) => withBlockReplaced(html, block, next), HTML_V9);
 
 // No kerning: with it, some pairs of letters are wider than their 2 widths, and the measure of the

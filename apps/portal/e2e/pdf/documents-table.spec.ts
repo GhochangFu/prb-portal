@@ -154,7 +154,8 @@ test.describe('TC-R1-153-108 the application with the table', () => {
         }
       }
       const folder = process.env.PDF_PICTURES;
-      if (folder) writeFileSync(`${folder}/${name.replaceAll(' ', '-')}.pdf`, pdf);
+      const fileName = `${name.replaceAll(" ", "-")}.pdf`;
+      if (folder) writeFileSync(join(folder, fileName), pdf);
     });
   }
 });

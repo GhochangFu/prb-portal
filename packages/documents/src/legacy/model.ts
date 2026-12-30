@@ -177,9 +177,8 @@ export type LegacyLinesApplicationDocumentModel = Omit<
   community_rows: { text: string }[];
   /** The lines of the drive file, in its order. */
   pdf_lines: { label: string; value: string }[];
-  /** R1-153: the part of the table of the documents on each page (1 item, or absent). */
-  documents_page_1?: { title: string; rows: DocumentTableRow[] }[];
-  documents_page_2?: { title: string; rows: DocumentTableRow[] }[];
+  /** R1-153: the table of the uploaded documents (1 item, or absent). */
+  documents_table?: { title: string; rows: DocumentTableRow[] }[];
 };
 
 export interface LegacyLinesModelOptions extends LegacyModelOptions {
@@ -809,15 +808,12 @@ export function legacyPagesTextOf(model: LegacyLinesApplicationDocumentModel): L
     languages: model.languages_text,
     fee: model.fee_block !== undefined,
     declarations: model.legacy_declarations,
-    documents: [...(model.documents_page_1 ?? []), ...(model.documents_page_2 ?? [])].flatMap(
-      (item) => item.rows,
-    ),
+    documents: (model.documents_table ?? []).flatMap((item) => item.rows),
   };
 }
 
 /**
- * The model with the table of the documents (R1-153): the letter size of each page and the page of
- * each row. The drive check has proved that each application that the form permits fits; else
+ * The model with the table of the documents (R1-153): the letter size of each page. The drive check has proved that each application that the form permits fits; else
  * LegacyFormError legacy_layout_overflow (field documents).
  */
 function withDocuments(
@@ -826,16 +822,13 @@ function withDocuments(
 ): LegacyLinesApplicationDocumentModel {
   const fit = legacyPagesFitOf({ ...legacyPagesTextOf(model), documents: rows });
   if (fit === null) throw new LegacyFormError('legacy_layout_overflow', 'documents');
-  const first = rows.slice(0, fit.documentsOnPage1);
-  const second = rows.slice(fit.documentsOnPage1);
-  const title = t('en', 'pdf.documents.title');
-  const next = first.length === 0 ? title : t('en', 'pdf.documents.continued');
   return {
     ...model,
     fit_page_1: fit.page1,
     fit_page_2: fit.page2,
-    ...(first.length === 0 ? {} : { documents_page_1: [{ title, rows: first }] }),
-    ...(second.length === 0 ? {} : { documents_page_2: [{ title: next, rows: second }] }),
+    ...(rows.length === 0
+      ? {}
+      : { documents_table: [{ title: t('en', 'pdf.documents.title'), rows }] }),
   };
 }
 

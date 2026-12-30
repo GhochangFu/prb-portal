@@ -977,7 +977,6 @@
   "upload.details.warning.text": "The number, issue date and issuing authority that you enter must be the same as in the file that you upload. If they do not match, or if any information is false, your candidature may be cancelled.",
   "upload.details.numberHint": "Enter the number exactly as it is in the uploaded document.",
   "pdf.documents.title": "Documents submitted",
-  "pdf.documents.continued": "Documents submitted (continued)",
   "pdf.documents.serial": "Sl.",
   "pdf.documents.name": "Name of the document",
   "pdf.documents.number": "Number",

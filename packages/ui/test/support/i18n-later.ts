@@ -804,7 +804,6 @@ export const R1_153_KEYS: readonly string[] = [
   'upload.details.warning.text',
   'upload.details.numberHint',
   'pdf.documents.title',
-  'pdf.documents.continued',
   'pdf.documents.serial',
   'pdf.documents.name',
   'pdf.documents.number',

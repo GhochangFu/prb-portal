@@ -136,10 +136,9 @@ const APPLICATION_PDF_FIELDS: Readonly<Record<string, FieldSpec>> = Object.freez
     total: OPTIONAL_TEXT,
   }),
   pdf_lines: list({ label: TEXT, value: OPTIONAL_TEXT }),
-  // R1-153: the table of the uploaded documents (version 10 of application_pdf_legacy: a part on
-  // each page; version 3 of application_pdf_standard: 1 table with its heads).
-  documents_page_1: optionalList({ title: TEXT, rows: list(DOCUMENT_ROW) }),
-  documents_page_2: optionalList({ title: TEXT, rows: list(DOCUMENT_ROW) }),
+  // R1-153: the table of the uploaded documents: `documents_table` of version 10 of
+  // application_pdf_legacy; `documents`, with its heads, of version 3 of application_pdf_standard.
+  documents_table: optionalList({ title: TEXT, rows: list(DOCUMENT_ROW) }),
   documents: optionalList({
     title: TEXT,
     head_number: TEXT,

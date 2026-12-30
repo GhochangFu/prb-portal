@@ -68,8 +68,6 @@ export interface LegacyPagesText {
 export interface LegacyPagesFit {
   page1: PageFit;
   page2: PageFit;
-  /** The count of the documents on page 1; the other ones are in the table on page 2. */
-  documentsOnPage1: number;
 }
 
 // The advance widths of Public Sans in 0.001 em, from the space (U+0020) to `~` (U+007E), measured
@@ -246,13 +244,9 @@ function documentsHeight(
 }
 
 /** The height of page 1 at the class, in millimetres. */
-export function page1HeightOf(
-  text: LegacyPagesText,
-  fit: PageFit,
-  documents: readonly DocumentTableRow[],
-): number {
+export function page1HeightOf(text: LegacyPagesText, fit: PageFit): number {
   const measure = measureOf(fit);
-  const { em, row, pair } = measure;
+  const { em, row, pair, table } = measure;
   const title = rowsOfRuns([{ text: text.form_title, bold: true }], PAGE_WIDTH, 10.5);
   const head = (15 + title * 10.5) * MM_PER_POINT * LINE_HEIGHT + 1;
   const marks = 1.5 + CHECKSUM + BARCODE + row;
@@ -285,26 +279,6 @@ export function page1HeightOf(
       pair('STATE', item.state, inside) +
       pair('NEAREST RAILWAY STATION', item.railway_station, inside),
   );
-  return (
-    head +
-    marks +
-    letter +
-    pairs +
-    0.6 * em +
-    Math.max(0, ...addresses) +
-    documentsHeight(measure, documents)
-  );
-}
-
-/** The height of page 2 at the class, in millimetres. */
-export function page2PageHeightOf(
-  text: LegacyPagesText,
-  fit: PageFit,
-  documents: readonly DocumentTableRow[],
-): number {
-  const measure = measureOf(fit);
-  const { em, row, pair, table } = measure;
-  const head = Math.max(BARCODE, row) + Math.max(CHECKSUM, pair('Name', text.name, 94)) + 2;
   const education = table(
     EDUCATION_COLUMNS,
     [
@@ -315,6 +289,23 @@ export function page2PageHeightOf(
     ],
     (column, line) => line > 0 && column > 0,
   );
+  return (
+    head +
+    marks +
+    letter +
+    pairs +
+    0.6 * em +
+    Math.max(0, ...addresses) +
+    (row + 0.9 * em) +
+    (0.9 * em + education)
+  );
+}
+
+/** The height of page 2 at the class, in millimetres. */
+export function page2PageHeightOf(text: LegacyPagesText, fit: PageFit): number {
+  const measure = measureOf(fit);
+  const { em, row, pair } = measure;
+  const head = Math.max(BARCODE, row) + Math.max(CHECKSUM, pair('Name', text.name, 94)) + 2;
   let lines = 0;
   for (let index = 0; index < text.lines.length; index += 2) {
     const heights = text.lines.slice(index, index + 2).map((line) => pair(line.label, line.value));
@@ -335,8 +326,6 @@ export function page2PageHeightOf(
     0.45 * em;
   return (
     head +
-    (row + 0.9 * em) +
-    (0.9 * em + education) +
     (lines === 0 ? 0 : 0.6 * em + lines) +
     pair('Able to Speak, Read & Write', text.languages, PAGE_WIDTH) +
     pair('Religion', text.religion) +
@@ -344,36 +333,15 @@ export function page2PageHeightOf(
     (text.fee ? 2 * row + 0.9 * em : 0) +
     declarations +
     signature +
-    documentsHeight(measure, documents)
+    documentsHeight(measure, text.documents)
   );
 }
 
 const LIMIT = PAGE_HEIGHT - RESERVE;
 
-/**
- * The letter size of each page and the place of the table. The largest letters that fit win; with
- * the same size, the whole table on page 1 comes first, then the whole table on page 2, then a
- * table that starts on page 1 and goes on on page 2. null: the texts do not fit 2 pages.
- */
+/** The largest letters that fit, for each page. null: the texts do not fit 2 pages. */
 export function legacyPagesFitOf(text: LegacyPagesText): LegacyPagesFit | null {
-  const { documents } = text;
-  const count = documents.length;
-  for (const [index, smallest] of PAGE_FITS.entries()) {
-    const fits = PAGE_FITS.slice(0, index + 1);
-    const page1Of = (rows: number) =>
-      fits.find((fit) => page1HeightOf(text, fit, documents.slice(0, rows)) <= LIMIT);
-    const page2Of = (rows: number) =>
-      fits.find((fit) => page2PageHeightOf(text, fit, documents.slice(rows)) <= LIMIT);
-    // As many rows as page 1 holds with the smallest letters of this step.
-    let most = count;
-    while (most > 0 && page1HeightOf(text, smallest, documents.slice(0, most)) > LIMIT) most -= 1;
-    for (const rows of new Set([count, 0, most])) {
-      const page1 = page1Of(rows);
-      const page2 = page2Of(rows);
-      if (page1 !== undefined && page2 !== undefined) {
-        return { page1, page2, documentsOnPage1: rows };
-      }
-    }
-  }
-  return null;
+  const page1 = PAGE_FITS.find((fit) => page1HeightOf(text, fit) <= LIMIT);
+  const page2 = PAGE_FITS.find((fit) => page2PageHeightOf(text, fit) <= LIMIT);
+  return page1 === undefined || page2 === undefined ? null : { page1, page2 };
 }
