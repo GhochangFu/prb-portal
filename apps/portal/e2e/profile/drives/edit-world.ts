@@ -23,7 +23,7 @@ import { test as base } from '../applications/applications-world';
 import { readState } from '../state';
 import {
   ADDR1,
-  EDU1,
+  EDU3,
   LANG1,
   ORIGIN,
   PERS1,
@@ -336,7 +336,7 @@ export const test = base.extend<{ edit: Edit }>({
             },
           ],
           ['address', addressBody(ADDR1)],
-          ['education', { items: EDU1 }],
+          ['education', { items: EDU3 }],
           ['languages', { items: LANG1 }],
         ];
         const api = world.api(page);

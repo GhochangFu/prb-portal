@@ -283,7 +283,7 @@ test.describe('accessibility of the application screens in layout A', () => {
       expect(stops).toEqual([
         'link:Advertisements',
         ...steps,
-        '#class_x_year',
+        'link:Edit profile',
         '#hs_passed',
         'button:Save and continue',
         'link:Information to applicants',

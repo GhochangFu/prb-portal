@@ -49,7 +49,7 @@ export const T_DOCS = '2022-03-10T06:30:00.000Z';
 export const SECTIONS: readonly [string, Record<string, unknown>][] = [
   ['personal', {}],
   ['service', { service_group: 'N', nco: false, msp: false }],
-  ['education', { class_x_year: 2011, hs_passed: true, hs_year: 2013, graduation_year: 2016 }],
+  ['education', { hs_passed: true }],
 ];
 
 // The documents of DOCS (as apps/api/test/files-world.ts).

@@ -180,10 +180,7 @@ test.describe('the form of a section', () => {
     await expect(region).toHaveAttribute('data-test-mark', 'kept');
 
     // The save of the last section: the page goes to the upload step (R1-15).
-    await textbox(page, 'Class X: year of pass').fill('2011');
     await group(page, 'Higher Secondary passed').getByRole('radio', { name: 'Yes' }).check();
-    await textbox(page, 'Higher Secondary: year of pass').fill('2013');
-    await main(page).locator('[id="graduation_year"]').fill('2016');
     await main(page).getByRole('button', { name: 'Save and continue' }).click();
     await expect(steps(page).locator('.rb-hstep-state').nth(2)).toHaveText('Completed');
     await expect(heading(page, 'Photo, signature and documents')).toBeFocused();

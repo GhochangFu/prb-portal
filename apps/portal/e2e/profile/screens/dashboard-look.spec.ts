@@ -17,7 +17,7 @@ import {
   AA2,
   ADDR1,
   ADDR2,
-  EDU1,
+  EDU3,
   LANG1,
   ORIGIN,
   PERS1,
@@ -124,7 +124,7 @@ test('TC-R1-97-57 no personal value on the dashboard', async ({
         [
           ['personal', { ...PERS1, fatherName: father, motherName: mother, category: 'UR' }],
           ['address', addressBody(address)],
-          ['education', { items: EDU1 }],
+          ['education', { items: EDU3 }],
           ['languages', { items: LANG1 }],
           ['aadhaar', { aadhaar }],
         ] as const
