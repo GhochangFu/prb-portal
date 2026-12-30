@@ -92,7 +92,7 @@ for (const [name, size] of [
     upload,
   }) => {
     test.setTimeout(90_000);
-  page.setDefaultTimeout(10_000);
+    page.setDefaultTimeout(10_000);
     await page.setViewportSize(size);
     await manyDraft(page, drives, apply, upload, [PDF_3, JPEG]);
     const traffic = trafficOf(page);
