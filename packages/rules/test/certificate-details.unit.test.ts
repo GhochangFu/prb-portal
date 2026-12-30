@@ -132,7 +132,7 @@ describe('R1-153 the new keys of the rule file', () => {
       errorsOf((root) =>
         Object.assign(documentsOf(root)[0] ?? {}, { caption: label('x'.repeat(2001)) }),
       ).map((error) => error.path),
-    ).toEqual(['documents[0].caption.en', 'documents[0].caption.bn']);
+    ).toEqual(['documents[0].caption.bn', 'documents[0].caption.en']);
   });
 });
 

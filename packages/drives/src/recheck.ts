@@ -115,8 +115,18 @@ export function recheckApplications(
       continue;
     }
     checked += 1;
-    const before = evaluateCandidate(oldConfig.rules, applicationId, application.values, application.day);
-    const after = evaluateCandidate(newConfig.rules, applicationId, application.values, application.day);
+    const before = evaluateCandidate(
+      oldConfig.rules,
+      applicationId,
+      application.values,
+      application.day,
+    );
+    const after = evaluateCandidate(
+      newConfig.rules,
+      applicationId,
+      application.values,
+      application.day,
+    );
     if (notEligibleNow(before, after)) {
       notEligible.push({
         applicationId,
