@@ -33,6 +33,7 @@ import {
   readImage,
   render,
   storeCall,
+  templateOptionsOf,
   viewOf,
   type PdfJobDeps,
 } from './pdf-job.js';
@@ -240,10 +241,20 @@ async function makePdf(
     'application_pdf',
     version.facts.templates?.applicationPdf ?? DEFAULT_APPLICATION_PDF_TEMPLATE,
     deps.library ?? LIBRARY,
-    { lines: version.facts.pdf !== undefined },
+    templateOptionsOf(version),
   );
   if (template === undefined) throw new DocumentJobError('template_not_found');
-  const model = modelOf({}, template, view, source.language, version.facts, undefined, true);
+  const model = modelOf(
+    {},
+    {
+      template,
+      view,
+      language: source.language,
+      facts: version.facts,
+      uploaded: source.files.map((file) => file.slot),
+      draft: true,
+    },
+  );
 
   const rows = await readApplicationImages(db, row.candidateId);
   const imageOf = async (slot: 'photo' | 'signature'): Promise<Uint8Array> => {

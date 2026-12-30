@@ -13,12 +13,17 @@ import {
   LINES_ROW,
   PAGE_2_LINES_LIMITS,
   legacyItemNumber,
+  legacyPagesFitOf,
   page2HeightOf,
+  type DocumentTableRow,
   type LegacyFit,
+  type LegacyPagesText,
+  type PageFit,
   type PdfFacts,
 } from '@prb/drives';
 import { obcCommunityName } from '@prb/profile/rules';
 import { t, type MessageKey } from '@prb/ui/text';
+import { documentRowsOf } from '../document-table.js';
 import { labelsOf } from '../labels.js';
 import { declarationText, DRAFT_TEXT } from '../model.js';
 import { code39Bars } from './code39.js';
@@ -120,8 +125,9 @@ export interface LegacyApplicationDocumentModel {
   /** R1-151: the 4 fee lines, 1 item; absent for the payment state `not_required`. */
   fee_block?: { application: string; bank: string; processing: string; total: string }[];
   submitted_at: string;
-  fit_page_1: LegacyFit;
-  fit_page_2: LegacyFit;
+  /** The classes `f3` and `f4` are only for a drive version with the table of the documents. */
+  fit_page_1: PageFit;
+  fit_page_2: PageFit;
   /** WATERMARK_TILES items, each with the watermark text. */
   watermark_tiles: { text: string }[];
   barcode_page_1: { cls: string }[];
@@ -171,11 +177,16 @@ export type LegacyLinesApplicationDocumentModel = Omit<
   community_rows: { text: string }[];
   /** The lines of the drive file, in its order. */
   pdf_lines: { label: string; value: string }[];
+  /** R1-153: the part of the table of the documents on each page (1 item, or absent). */
+  documents_page_1?: { title: string; rows: DocumentTableRow[] }[];
+  documents_page_2?: { title: string; rows: DocumentTableRow[] }[];
 };
 
 export interface LegacyLinesModelOptions extends LegacyModelOptions {
   /** `facts.pdf` of the drive version. */
   pdf: PdfFacts;
+  /** R1-153: the slots of the checked files; absent for a template with no table. */
+  uploaded?: readonly string[] | undefined;
 }
 
 type LegacyAddressItem = LegacyApplicationDocumentModel['addresses'][number];
@@ -787,6 +798,47 @@ function linesFitOf(
   throw new LegacyFormError('legacy_layout_overflow', 'page2');
 }
 
+/** The texts of the model that change the height of the 2 pages (the measure of @prb/drives). */
+export function legacyPagesTextOf(model: LegacyLinesApplicationDocumentModel): LegacyPagesText {
+  return {
+    ...model,
+    community: model.community_rows[0]?.text ?? '',
+    addresses: model.addresses,
+    education: model.education_rows,
+    lines: model.pdf_lines,
+    languages: model.languages_text,
+    fee: model.fee_block !== undefined,
+    declarations: model.legacy_declarations,
+    documents: [...(model.documents_page_1 ?? []), ...(model.documents_page_2 ?? [])].flatMap(
+      (item) => item.rows,
+    ),
+  };
+}
+
+/**
+ * The model with the table of the documents (R1-153): the letter size of each page and the page of
+ * each row. The drive check has proved that each application that the form permits fits; else
+ * LegacyFormError legacy_layout_overflow (field documents).
+ */
+function withDocuments(
+  model: LegacyLinesApplicationDocumentModel,
+  rows: DocumentTableRow[],
+): LegacyLinesApplicationDocumentModel {
+  const fit = legacyPagesFitOf({ ...legacyPagesTextOf(model), documents: rows });
+  if (fit === null) throw new LegacyFormError('legacy_layout_overflow', 'documents');
+  const first = rows.slice(0, fit.documentsOnPage1);
+  const second = rows.slice(fit.documentsOnPage1);
+  const title = t('en', 'pdf.documents.title');
+  const next = first.length === 0 ? title : t('en', 'pdf.documents.continued');
+  return {
+    ...model,
+    fit_page_1: fit.page1,
+    fit_page_2: fit.page2,
+    ...(first.length === 0 ? {} : { documents_page_1: [{ title, rows: first }] }),
+    ...(second.length === 0 ? {} : { documents_page_2: [{ title: next, rows: second }] }),
+  };
+}
+
 /**
  * The model of the legacy form of a drive with a `pdf` block (R1-88 P12): the fixed parts of
  * R1-76, the education rows of `pdf.examinations` and the lines of `pdf.lines`, without the 15
@@ -801,15 +853,9 @@ export function legacyLinesDocumentModelOf(
   const parts = fixedPartsOf(view, options, options.pdf.examinations);
   const { read } = parts;
   const pdfLines = pdfLinesOf(view, options.pdf);
-  const fitPage2 = linesFitOf({
-    education_rows: parts.educationRows,
-    pdf_lines: pdfLines,
-    legacy_declarations: parts.declarations,
-    name: parts.name,
-  });
   const times = timesOf(view, options);
 
-  return {
+  const model: LegacyLinesApplicationDocumentModel = {
     label: { title: labelsOf('en').title ?? '' },
     application_no: numberOf(view, options),
     name: parts.name,
@@ -833,7 +879,7 @@ export function legacyLinesDocumentModelOf(
     ...feesOf(view),
     submitted_at: times.submitted_at,
     fit_page_1: parts.page1Fit,
-    fit_page_2: fitPage2,
+    fit_page_2: 'f0',
     watermark_tiles: parts.watermarkTiles,
     barcode_page_1: parts.barcodePage1,
     barcode_page_2: parts.barcodePage2,
@@ -844,4 +890,6 @@ export function legacyLinesDocumentModelOf(
     pdf_lines: pdfLines,
     ...(times.edited === undefined ? {} : { edited: times.edited }),
   };
+  if (options.uploaded === undefined) return { ...model, fit_page_2: linesFitOf(model) };
+  return withDocuments(model, documentRowsOf(view, options.uploaded, 'en'));
 }

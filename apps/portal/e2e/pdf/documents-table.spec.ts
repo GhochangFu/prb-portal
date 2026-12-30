@@ -71,6 +71,8 @@ function htmlOf(candidate: LegacyCandidate, draft = false): string {
 /** The real heights of the content of the 2 pages, in mm, and the texts that a box cuts. */
 async function realHeights(page: Page, html: string) {
   await page.setContent(html);
+  // The letter widths of the print: the screen rounds them to whole pixels.
+  await page.addStyleTag({ content: 'body { text-rendering: geometricPrecision; }' });
   await page.evaluate(() => document.fonts.ready);
   return page.evaluate(() => {
     const mm = 96 / 25.4;
@@ -121,15 +123,23 @@ test.describe('TC-R1-153-108 the application with the table', () => {
           `${line}: real ${item.height.toFixed(1)} mm, measured ${String(measured[index]?.toFixed(1))} mm`,
         );
         expect(item.height, line).toBeLessThanOrEqual(268);
-        expect(item.height, line).toBeLessThanOrEqual((measured[index] ?? 0) + 1);
+        expect(item.height, line).toBeLessThanOrEqual(measured[index] ?? 0);
         expect(item.wide, line).toBe(0);
       });
 
       const pdf = await renderer.render(htmlOf(candidate));
       const pages = pdfPageItems(pdf);
       expect(pages).toHaveLength(2);
-      const all = pages
-        .flatMap((item) => textLinesOf(item.texts, isWatermark).map((entry) => entry.text))
+      const lines = pages.map((item) => textLinesOf(item.texts, isWatermark));
+      // Only the footer is in the last 16 mm of a page of the PDF.
+      lines.forEach((items, index) => {
+        const low = items.filter((item) => item.y < (16 * 72) / 25.4).map((item) => item.text);
+        expect(low).toHaveLength(1);
+        expect(low[0]).toContain(`Page ${String(index + 1)} of 2`);
+      });
+      const all = lines
+        .flat()
+        .map((item) => item.text)
         .join('\n');
       expect(all.split('Documents submitted').length - 1).toBeGreaterThanOrEqual(1);
       if (candidate === D1) {

@@ -106,6 +106,7 @@ function spyStore(inner: FileStore): StoreSpy {
       spy.puts.push(key);
       return inner.put(key, body, contentType);
     },
+    removeDraftDocument: (key) => inner.removeDraftDocument(key),
     close: () => undefined,
   };
   return spy;
@@ -550,8 +551,8 @@ describe('TC-R1-153-106 the table of the documents', () => {
     await runApplicationPdf(deps, job(applicationId), run());
     await w.sql(DATABASE, (client) =>
       client.query(
-        `update application set extra_fields = jsonb_set(extra_fields, '{st_no}', '"TEST/ST/0043"'), edit_count = 1 where id = $1::bigint`,
-        [applicationId],
+        "update application set extra_fields = jsonb_set(extra_fields, '{st_no}', to_jsonb($2::text)), edit_count = 1 where id = $1::bigint",
+        [applicationId, 'TEST/ST/0043'],
       ),
     );
     await w.sql(DATABASE, (client) =>

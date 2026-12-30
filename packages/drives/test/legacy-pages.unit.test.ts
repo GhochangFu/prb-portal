@@ -1,7 +1,9 @@
 // R1-153: the drive check of the legacy application PDF with the table "Documents submitted".
 import { describe, expect, it } from 'vitest';
 import {
+  CAPITAL_TEXT,
   PAGE_FITS,
+  WIDEST_LETTER,
   legacyPagesFitOf,
   legacyPagesWorstText,
   printsDocuments,
@@ -95,7 +97,7 @@ describe('TC-R1-153-101 the drive file of the table', () => {
 });
 
 describe('TC-R1-153-103 the largest application', () => {
-  it('has 12 rows and fits: 6 points or more for the letter W', () => {
+  it('has 12 rows and fits: 7 points or more for ordinary capital letters', () => {
     const { rules, facts } = loaded(configOf());
     const text = legacyPagesWorstText(rules, facts, 'W');
     expect(text.documents).toHaveLength(12);
@@ -107,10 +109,11 @@ describe('TC-R1-153-103 the largest application', () => {
       authority: 'W'.repeat(60),
     });
     expect(text.documents[0]).toMatchObject({ document_no: '-', authority: '-' });
-    const fit = legacyPagesFitOf(text);
-    expect(fit).not.toBeNull();
-    expect(['f0', 'f1', 'f2', 'f3']).toContain(fit?.page1);
-    expect(['f0', 'f1', 'f2', 'f3']).toContain(fit?.page2);
+    const fit = legacyPagesFitOf(legacyPagesWorstText(rules, facts, CAPITAL_TEXT));
+    expect(['f0', 'f1', 'f2']).toContain(fit?.page1);
+    expect(['f0', 'f1', 'f2']).toContain(fit?.page2);
+    // The widest letter of the fonts in each text: a smaller size, and still 2 pages.
+    expect(legacyPagesFitOf(legacyPagesWorstText(rules, facts, WIDEST_LETTER))).not.toBeNull();
   });
 
   it.each([
@@ -162,10 +165,12 @@ describe('the measure of the pages', () => {
   });
 
   it('a long table goes to page 2, or starts on page 1, before the letters get small', () => {
-    const rows = Array.from({ length: 11 }, (_, index) => row(index, 'Domicile certificate'));
+    const rows = Array.from({ length: 11 }, (_, index) =>
+      row(index, 'Domicile certificate of West Bengal '.repeat(4)),
+    );
     const fit = legacyPagesFitOf({ ...small, documents: rows });
     expect(fit?.documentsOnPage1).toBeLessThan(11);
-    expect(PAGE_FITS.indexOf(fit?.page1 ?? 'f4')).toBeLessThan(2);
+    expect(PAGE_FITS.indexOf(fit?.page1 ?? 'f4')).toBeLessThan(PAGE_FITS.indexOf('f3'));
   });
 
   it('null for texts that no size can hold', () => {

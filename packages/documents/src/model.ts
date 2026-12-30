@@ -14,6 +14,7 @@ import {
   type Lang,
   type MessageKey,
 } from '@prb/ui/text';
+import { documentTableOf, type DocumentTable } from './document-table.js';
 import { labelsOf } from './labels.js';
 import type {
   LegacyApplicationDocumentModel,
@@ -37,6 +38,8 @@ export interface ApplicationDocumentModel {
    * made after an edit; absent in the PDF of the submit, so its model and digest do not change.
    */
   edited?: { text: string }[];
+  /** R1-153: the table of the uploaded documents, for a drive version with details. */
+  documents?: DocumentTable[];
 }
 
 /** R1-153: the text of the draft PDF for the number and the time of the submit. */
@@ -134,7 +137,12 @@ export function declarationText(
 export function documentModelOf(
   view: DraftView,
   language: Lang,
-  options: { editedAt?: Date | undefined; draft?: boolean | undefined } = {},
+  options: {
+    editedAt?: Date | undefined;
+    draft?: boolean | undefined;
+    /** R1-153: the slots of the checked files; absent for a template with no table. */
+    uploaded?: readonly string[] | undefined;
+  } = {},
 ): ApplicationDocumentModel {
   if (
     view.state !== 'submitted' ||
@@ -146,7 +154,7 @@ export function documentModelOf(
   }
   const visible = new Set(view.visibleFields);
   const notGiven = t(language, 'profile.notGiven');
-  // R1-153: the certificate details are for the check of the documents, not for the PDF.
+  // R1-153: only the table of the documents prints the certificate details.
   const details = detailsSectionOf(view);
   const shown = view.form.sections.filter((section) => section.id !== details);
   const sections = shown.map((section) => ({
@@ -173,6 +181,9 @@ export function documentModelOf(
     sections,
     declarations,
     label: { ...labelsOf(language) },
+    ...(options.uploaded === undefined
+      ? {}
+      : { documents: documentTableOf(view, options.uploaded, language) }),
     ...(options.editedAt === undefined
       ? {}
       : {

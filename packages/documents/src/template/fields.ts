@@ -27,6 +27,14 @@ function group(keys: readonly string[]): FieldSpec {
   return Object.freeze({ type: 'group', required: true, fields: Object.freeze(fields) });
 }
 
+const DOCUMENT_ROW = {
+  number: TEXT,
+  name: TEXT,
+  document_no: TEXT,
+  issue_date: TEXT,
+  authority: TEXT,
+};
+
 const APPLICATION_PDF_FIELDS: Readonly<Record<string, FieldSpec>> = Object.freeze({
   application_no: TEXT,
   drive_name: TEXT,
@@ -128,6 +136,19 @@ const APPLICATION_PDF_FIELDS: Readonly<Record<string, FieldSpec>> = Object.freez
     total: OPTIONAL_TEXT,
   }),
   pdf_lines: list({ label: TEXT, value: OPTIONAL_TEXT }),
+  // R1-153: the table of the uploaded documents (version 10 of application_pdf_legacy: a part on
+  // each page; version 3 of application_pdf_standard: 1 table with its heads).
+  documents_page_1: optionalList({ title: TEXT, rows: list(DOCUMENT_ROW) }),
+  documents_page_2: optionalList({ title: TEXT, rows: list(DOCUMENT_ROW) }),
+  documents: optionalList({
+    title: TEXT,
+    head_number: TEXT,
+    head_name: TEXT,
+    head_document_no: TEXT,
+    head_issue_date: TEXT,
+    head_authority: TEXT,
+    rows: list(DOCUMENT_ROW),
+  }),
 });
 
 export const DOCUMENT_FIELDS: Readonly<Record<TemplateKind, Readonly<Record<string, FieldSpec>>>> =

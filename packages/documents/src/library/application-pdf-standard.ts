@@ -6,6 +6,7 @@
 // (the PDF of the submit) its HTML is the HTML of version 1.
 import type { DocumentTemplate, TemplateText } from '../template/types.js';
 import { withEditedBlock } from './edited-block.js';
+import { withLinesBlock } from './lines-block.js';
 
 const HTML = `<header class="head">
   <h1>{{label.title}}</h1>
@@ -121,5 +122,53 @@ export const STANDARD_APPLICATION_PDF_V2: DocumentTemplate = Object.freeze({
   texts: Object.freeze({
     en: text("'Public Sans', 'Noto Sans Bengali', sans-serif", HTML_V2),
     bn: text("'Noto Sans Bengali', 'Public Sans', sans-serif", HTML_V2),
+  }),
+});
+
+// Version 3 (R1-153): version 2 with the table of the uploaded documents after the answers.
+const DOCUMENTS_BLOCK = `{{#each documents}}
+<section class="answers">
+  <h2>{{title}}</h2>
+  <table class="kv docs">
+    <tr>
+      <th scope="col">{{head_number}}</th>
+      <th scope="col">{{head_name}}</th>
+      <th scope="col">{{head_document_no}}</th>
+      <th scope="col">{{head_issue_date}}</th>
+      <th scope="col">{{head_authority}}</th>
+    </tr>
+    {{#each rows}}
+    <tr>
+      <td>{{number}}</td>
+      <td>{{name}}</td>
+      <td>{{document_no}}</td>
+      <td>{{issue_date}}</td>
+      <td>{{authority}}</td>
+    </tr>
+    {{/each}}
+  </table>
+</section>
+{{/each}}
+`;
+const HTML_V3 = withLinesBlock(HTML_V2, '<section class="declaration">', DOCUMENTS_BLOCK);
+const DOCUMENTS_CSS = `.docs { table-layout: fixed; }
+table.docs th { width: auto; }
+table.docs th:nth-child(1) { width: 8%; }
+table.docs th:nth-child(4) { width: 15%; }
+table.docs td { overflow-wrap: anywhere; }
+`;
+
+function documentsText(version2: TemplateText): TemplateText {
+  return Object.freeze({ html: HTML_V3, css: version2.css + DOCUMENTS_CSS });
+}
+
+/** Version 3 (R1-153): each new PDF of a drive version with details of its documents gets it. */
+export const STANDARD_APPLICATION_PDF_V3: DocumentTemplate = Object.freeze({
+  ...STANDARD_APPLICATION_PDF_V2,
+  version: 3,
+  documents: true,
+  texts: Object.freeze({
+    en: documentsText(STANDARD_APPLICATION_PDF_V2.texts.en),
+    bn: documentsText(STANDARD_APPLICATION_PDF_V2.texts.bn),
   }),
 });

@@ -73,7 +73,8 @@ describe('the template application_pdf_legacy', () => {
     // R1-94 model).
     // R1-141: version 6 (the lines, without the row of the profile community).
     // R1-151: versions 8 and 9 (the fee lines only for an application that has a fee).
-    expect(LIBRARY).toHaveLength(11);
+    // R1-153: 2 more, only for a drive version with details of its documents.
+    expect(LIBRARY).toHaveLength(13);
     for (const template of LIBRARY) {
       expect(template.kind).toBe('application_pdf');
       for (const language of ['en', 'bn'] as const) {

@@ -12,10 +12,12 @@ import {
   LEGACY_LINES_APPLICATION_PDF_V6,
   LEGACY_LINES_APPLICATION_PDF_V7,
   LEGACY_LINES_APPLICATION_PDF_V9,
+  LEGACY_LINES_APPLICATION_PDF_V10,
 } from './application-pdf-legacy.js';
 import {
   STANDARD_APPLICATION_PDF,
   STANDARD_APPLICATION_PDF_V2,
+  STANDARD_APPLICATION_PDF_V3,
 } from './application-pdf-standard.js';
 
 const CODE = /^[a-z][a-z0-9_]{0,63}$/;
@@ -67,27 +69,33 @@ export const LIBRARY: readonly DocumentTemplate[] = Object.freeze([
   // R1-151: versions 4 and 7 with the fee lines only for an application that has a fee.
   LEGACY_APPLICATION_PDF_V8,
   LEGACY_LINES_APPLICATION_PDF_V9,
+  // R1-153: the table of the documents, only for a drive version with details.
+  STANDARD_APPLICATION_PDF_V3,
+  LEGACY_LINES_APPLICATION_PDF_V10,
 ]);
 
 validateLibrary(LIBRARY);
 
 /**
  * The template of the code with the highest version, or undefined. A template with the model
- * 'legacy_lines' (R1-88) is found only with `lines: true`; then no other template is found.
+ * 'legacy_lines' (R1-88) is found only with `lines: true`; then no other template is found. The
+ * same rule for a template with the table of the documents (R1-153) and `documents: true`.
  */
 export function findTemplate(
   kind: TemplateKind,
   code: string,
   library: readonly DocumentTemplate[] = LIBRARY,
-  options: { lines?: boolean } = {},
+  options: { lines?: boolean; documents?: boolean } = {},
 ): DocumentTemplate | undefined {
   let found: DocumentTemplate | undefined;
   // The kind is a union of 1 type now; a later item adds kinds.
   const wanted: string = kind;
   const lines = options.lines === true;
+  const documents = options.documents === true;
   for (const template of library) {
     if (template.kind !== wanted || template.code !== code) continue;
     if ((template.model === 'legacy_lines') !== lines) continue;
+    if ((template.documents === true) !== documents) continue;
     if (found === undefined || template.version > found.version) found = template;
   }
   return found;

@@ -119,3 +119,14 @@ export async function readApplicationImages(
     printSha256: row.print_sha256,
   }));
 }
+
+/** The slots of the checked document files of a candidate (R1-153: the table of the PDF). */
+export async function readDocumentSlots(
+  db: Kysely<unknown>,
+  candidateId: string,
+): Promise<string[]> {
+  const result = await sql<{ slot: string }>`select slot from application_file
+    where candidate_id = ${candidateId} and state = 'checked'
+      and slot not in ('photo', 'signature') order by slot`.execute(db);
+  return result.rows.map((row) => row.slot);
+}

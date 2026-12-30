@@ -45,9 +45,23 @@ async function stateOf(w: DocumentsWorld, id: string): Promise<State | undefined
   return row;
 }
 
+interface ApplicationRow {
+  dob: string | null;
+  gender: string | null;
+  caste: string | null;
+  domicile_state: string | null;
+  post: string | null;
+  post_preferences: string[] | null;
+  extra_fields: DraftPdfSource['columns']['extraFields'];
+  profile_snapshot: Record<string, unknown>;
+  place: string;
+  declarations: DraftPdfSource['declarations'];
+  payment_state: string;
+}
+
 /** The record that the request of the candidate of a seeded application stores. */
 async function sourceOf(w: DocumentsWorld, applicationId: string): Promise<DraftPdfSource> {
-  const [row] = await w.sql<Record<string, never>>(DATABASE, (client) =>
+  const [row] = await w.sql<ApplicationRow>(DATABASE, (client) =>
     client.query(
       'select dob::text as dob, gender, caste, domicile_state, post, post_preferences, extra_fields, profile_snapshot, place, declarations, payment_state from application where id = $1::bigint',
       [applicationId],
@@ -60,7 +74,8 @@ async function sourceOf(w: DocumentsWorld, applicationId: string): Promise<Draft
       [applicationId],
     ),
   );
-  const { profileVersion: _version, ...profile } = row.profile_snapshot as Record<string, unknown>;
+  const profile = { ...row.profile_snapshot };
+  delete profile.profileVersion;
   return {
     format: 1,
     configVersion: 1,

@@ -194,7 +194,7 @@ export function checkPdf(root: JsonObject, errors: ErrorList): PdfFacts | null |
 /**
  * The meaning of each line against the form fields of the rules (R1-88). For each line, the first
  * rule that applies: not a form field (`unknown_field`); a field of the fixed part of the layout,
- * which also goes into the security marks (`fixed_field`); the field of an earlier valid line
+ * which also goes into the security marks, or a detail of a document (`fixed_field`); the field of an earlier valid line
  * (`duplicate`); a `text` field with a `maxLength` of more than `pdfTextLineLength` code points
  * (`text_too_long` with `{ max }`).
  */
@@ -211,6 +211,8 @@ export function checkPdfFields(
   if (rules.age !== undefined) {
     fixed.add(rules.age.birthDateField);
   }
+  // R1-153: the table of the documents prints the details.
+  for (const id of rules.documents.flatMap((document) => document.details ?? [])) fixed.add(id);
   const listed = new Set<string>();
   pdf.lines.forEach((line, index) => {
     const at = `pdf.lines[${String(index)}].field`;

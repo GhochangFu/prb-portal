@@ -20,6 +20,8 @@ export interface DocumentTemplate {
    * 'legacy_lines' is the legacy layout with the lines of the drive file (`pdf_lines`).
    */
   model?: 'standard' | 'legacy' | 'legacy_lines';
+  /** R1-153: the template prints the table of the documents of a drive version with details. */
+  documents?: true;
   texts: Readonly<Record<TemplateLanguage, TemplateText>>;
 }
 

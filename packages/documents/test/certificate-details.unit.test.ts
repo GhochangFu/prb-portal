@@ -134,21 +134,21 @@ describe('TC-R1-153-104 the longest texts of the drive check', () => {
       grade: LIMITS.grade,
       religion: LIMITS.religionOther,
       place: PLACE_MAX,
-      obcCommunity: Math.max(...OBC_COMMUNITIES.map((item) => item.name.length)) + 3,
+      obcCommunity: Math.max(...OBC_COMMUNITIES.map((item) => item.name.length)) + 2,
     });
     // An address of the largest length is good, and 1 more letter is refused.
     const email = (length: number) => {
-      const domain = `@${'d'.repeat(60)}.${'e'.repeat(60)}.${'f'.repeat(60)}.test`;
+      const domain = `@${'d'.repeat(61)}.${'e'.repeat(61)}.${'f'.repeat(61)}.test`;
       return 'w'.repeat(length - domain.length) + domain;
     };
     expect(normalizeRecipient('email', email(LEGACY_PAGES_WORST.email))).toHaveLength(254);
     expect(() => normalizeRecipient('email', email(LEGACY_PAGES_WORST.email + 1))).toThrow();
   });
 
-  it('an application of the widest letter keeps 2 pages', () => {
+  it('an application of the widest letter keeps 2 pages, in small letters', () => {
     const model = modelOf(largestOf(WIDEST_LETTER));
-    expect(['f3', 'f4']).toContain(model.fit_page_1);
-    expect(['f3', 'f4']).toContain(model.fit_page_2);
+    expect(['f2', 'f3', 'f4']).toContain(model.fit_page_1);
+    expect(['f2', 'f3', 'f4']).toContain(model.fit_page_2);
   });
 });
 

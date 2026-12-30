@@ -23,6 +23,7 @@ export {
   PAGE_2_LINES_LIMITS,
   legacyDocumentModelOf,
   legacyLinesDocumentModelOf,
+  legacyPagesTextOf,
 } from './legacy/model.js';
 export type {
   LegacyApplicationDocumentModel,

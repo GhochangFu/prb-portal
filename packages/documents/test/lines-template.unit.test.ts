@@ -59,8 +59,9 @@ function isSubsequence(part: readonly string[], whole: readonly string[]): boole
 
 describe('R1-88 the template of the lines of the drive file', () => {
   it('TC-R1-88-31 the library has version 3 of the legacy template for the lines; findTemplate gives it only with lines', () => {
-    // R1-151: 11 templates; without `lines`, findTemplate gives version 8; with `lines`, version 9.
-    expect(LIBRARY).toHaveLength(11);
+    // R1-151: without `lines`, findTemplate gives version 8; with `lines`, version 9.
+    // R1-153: 2 more, only for a drive version with details of its documents.
+    expect(LIBRARY).toHaveLength(13);
     expect(() => {
       validateLibrary(LIBRARY);
     }).not.toThrow();
