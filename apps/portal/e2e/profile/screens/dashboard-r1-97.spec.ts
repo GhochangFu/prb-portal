@@ -133,7 +133,7 @@ test.describe('the dashboard with its data', () => {
     // The row of an old profile: each section is saved, but the later fields have no value.
     await oldA1(page, world);
     await open(page);
-    await expect(tiles(page).nth(1)).toHaveText('Profile 3 of 5 sections complete');
+    await expect(tiles(page).nth(1)).toHaveText('Profile 4 of 5 sections complete');
     await expect(tiles(page).nth(1).locator('[data-done]')).toHaveCount(0);
     await expect(band(page).getByRole('link')).toHaveAttribute(
       'href',

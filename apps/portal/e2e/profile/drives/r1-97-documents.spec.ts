@@ -144,7 +144,7 @@ test.describe('the condensed documents step', () => {
     ]);
     await expect(cells(CASTE).nth(0)).toHaveText('Category is OBC, SC or ST');
     await expect(status(page, CASTE)).toContainText('Caste certificate.pdf, 200 KB');
-    await expect(row(page, CASTE).locator('button')).toHaveText('Download Caste certificate');
+    await expect(row(page, CASTE).locator('button.rb-btn')).toHaveText('Download Caste certificate');
     await expect(row(page, CASTE).locator('label.rb-btn')).toHaveText('Replace Caste certificate');
     await expect(cells(MSP)).toHaveText([
       'Military service is Yes',

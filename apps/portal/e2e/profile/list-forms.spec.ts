@@ -90,7 +90,7 @@ test.describe('the edit forms of the education and the languages', () => {
 
     // Remove: the errors go, and no error moves to another row.
     await save.click();
-    await expect(summary.getByRole('heading')).toHaveText('There are 5 problems');
+    await expect(summary.getByRole('heading')).toHaveText('There are 4 problems');
     await page
       .getByRole('group', { name: 'Qualification 1' })
       .getByRole('button', { name: 'Remove Qualification 1' })

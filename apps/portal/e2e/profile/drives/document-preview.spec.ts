@@ -29,7 +29,20 @@ const pictures = (page: Page): Locator =>
   main(page).locator('.rb-docthumb :is(img, canvas)[data-ready]');
 
 async function scrollToAll(page: Page): Promise<void> {
-  for (const slot of SLOTS) await rowOf(page, slot).scrollIntoViewIfNeeded();
+  for (const slot of SLOTS) {
+    await rowOf(page, slot).scrollIntoViewIfNeeded();
+    // A row loads when the browser draws it on the screen: a scroll by hand takes more than 1 frame.
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) => {
+          requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+              resolve();
+            });
+          });
+        }),
+    );
+  }
 }
 
 /** The colour of the middle of a canvas. */

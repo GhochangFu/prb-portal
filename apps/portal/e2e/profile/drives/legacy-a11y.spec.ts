@@ -388,7 +388,11 @@ test.describe('R1-60 accessibility of the upload step', () => {
         let what: string;
         if (element.matches('input[type="checkbox"]')) what = `checkbox:#${element.id}`;
         else if (element.matches('input[type="file"]')) what = `file:${text}`;
-        else what = `${element.tagName.toLowerCase()}:${text}`;
+        else {
+          // The small picture of a document has no text, only a label (R1-153).
+          const name = text === '' ? (element.getAttribute('aria-label') ?? '') : text;
+          what = `${element.tagName.toLowerCase()}:${name}`;
+        }
         return { what, outline: style.outlineWidth };
       });
       if (stop === null) break;
@@ -404,6 +408,7 @@ test.describe('R1-60 accessibility of the upload step', () => {
       'file:Replace signature',
       'button:See the rules and samples',
       'summary:Signature rules',
+      'button:Show a larger view of Madhyamik admit card',
       'button:Download Madhyamik admit card',
       'file:Replace Madhyamik admit card',
       'button:Save and continue',

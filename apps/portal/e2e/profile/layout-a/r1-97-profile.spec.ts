@@ -147,8 +147,9 @@ test('TC-R1-97-60 a profile with fewer complete sections', async ({ page, world 
     const complete = await page
       .locator('main .rb-profile-meter progress')
       .evaluate((element: HTMLProgressElement) => element.value);
-    expect(complete).toBe(3);
-    await expectHead(page, lang, ['contact', 'address', 'languages']);
+    expect(complete).toBe(4);
+    // R1-153: the marks are optional, so the old education is complete.
+    await expectHead(page, lang, ['contact', 'address', 'education', 'languages']);
     await expect(page.locator('main .rb-inner-head .rb-badge svg')).toHaveCount(0);
   }
 });
