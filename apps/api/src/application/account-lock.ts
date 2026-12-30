@@ -6,11 +6,9 @@
 import { sql } from 'kysely';
 import type { DriveTrx } from './drive-connections.provider.js';
 
-const ACCOUNT_LOCK = 7273;
-
 /** Call it in a transaction with the isolation level read committed. */
 export async function lockAccountInDrive(trx: DriveTrx, accountId: string): Promise<void> {
-  await sql`select pg_catalog.pg_advisory_xact_lock(${sql.lit(ACCOUNT_LOCK)},
+  await sql`select pg_catalog.pg_advisory_xact_lock(7273,
     pg_catalog.hashtext(${accountId}))`.execute(trx);
 }
 

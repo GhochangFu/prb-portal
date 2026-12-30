@@ -69,6 +69,7 @@ import {
   type SectionDiff,
 } from '@prb/profile';
 import {
+  ACCOUNT_OBJECT_TYPE,
   findAccountById,
   updateIdentity,
   type CandidateAccount,
@@ -102,7 +103,6 @@ const ACTIONS: Record<FormChange['section'], string> = {
 
 // R1-152: a save of the personal details that changes the name or the date of birth.
 const IDENTITY_ACTION = 'account.identity_change';
-const IDENTITY_OBJECT_TYPE = 'candidate_account';
 
 const OBJECT_TYPE = 'candidate_profile';
 
@@ -500,7 +500,7 @@ export class ProfileService {
       const change = plan.change(account.id, row);
       const context = auditContextOf(req, {
         action: identity.diff === null ? plan.action : IDENTITY_ACTION,
-        objectType: identity.diff === null ? OBJECT_TYPE : IDENTITY_OBJECT_TYPE,
+        objectType: identity.diff === null ? OBJECT_TYPE : ACCOUNT_OBJECT_TYPE,
         objectId: account.id,
         oldValue: diff.oldValue,
         newValue: diff.newValue,
