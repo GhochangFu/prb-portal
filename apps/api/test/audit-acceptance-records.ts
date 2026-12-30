@@ -23,6 +23,7 @@ function record(
 
 export const RECORDS: Record<string, EventRecord> = {
   'account.contact_change': record('candidate_account', ['id', 'old', 'new']),
+  'account.identity_change': record('candidate_account', ['id', 'old', 'new']),
   'account.login_locked': record('candidate_account', ['id', 'new']),
   'account.login_unlock': record('candidate_account', ['id', 'new']),
   'account.password_change': record('candidate_account', ['id']),

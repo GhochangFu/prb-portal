@@ -2367,6 +2367,7 @@ database user.
 
 | Action                     | Actor                    | `old_value` and `new_value`                                                                  |
 | -------------------------- | ------------------------ | -------------------------------------------------------------------------------------------- |
+| `account.identity_change`  | `candidate`, the account | R1-152: the changed keys of a save that changes `name` or `dateOfBirth`.                     |
 | `profile.personal_update`  | `candidate`, the account | The changed keys of `fatherName`, `motherName`, `gender`, `category`.                        |
 | `profile.address_update`   | `candidate`, the account | The changed keys of `permanent`, `communicationSameAsPermanent`, `communication`.            |
 | `profile.education_update` | `candidate`, the account | `{ "education": [...] }`.                                                                    |

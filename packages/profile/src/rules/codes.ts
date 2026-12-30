@@ -5,6 +5,7 @@ export type FieldCode =
   | 'too_long'
   | 'name_invalid'
   | 'name_mixed_script'
+  | 'date_of_birth_invalid' // R1-152: the date of birth of the account
   | 'value_not_allowed'
   | 'invalid_character'
   | 'pin_invalid'

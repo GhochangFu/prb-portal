@@ -15,8 +15,10 @@
 // checklist_not_ticked), the declaration (422 declaration_not_ticked), the place (422
 // place_required, place_too_long, place_invalid).
 //
-// 1 transaction (withAudit, read committed): the lock of the draft row (select ... for update)
-// comes before each check that reads the draft, so 2 submits, or a save and a submit, cannot both
+// 1 transaction (withAudit, read committed): the key of the account in the drive (R1-152:
+// lockAccountInDrive) comes first, then the read of the account and the profile, so a change of the
+// name or the date of birth and a submit run one after the other. The lock of the draft row (select
+// ... for update) comes before each check that reads the draft, so 2 submits, or a save and a submit, cannot both
 // write. Then the number of the sequence of the drive, the insert of the application row (the
 // R1-04 trigger writes the summary_outbox row), the mark of the draft, and 1 audit event
 // application.submitted with the id of the new row. The form, the rules, the checklist and the
@@ -56,6 +58,7 @@ import {
   type DraftView,
   type SubmitBody,
 } from '@prb/application';
+import type { CandidateAccount } from '@prb/accounts';
 import { withAudit } from '@prb/audit';
 import { DRIVE_CODE_PATTERN } from '@prb/drives';
 import { windowOf } from '@prb/eligibility';
@@ -73,6 +76,7 @@ import { sessionAccountOf } from '../account/request.js';
 import { ACCOUNT_RUNTIME } from '../account/tokens.js';
 import { auditContextOf } from '../audit/request-audit.js';
 import { educationLevelOf, profileOf } from '../drives/profile-input.js';
+import { lockAccountInDrive } from './account-lock.js';
 import {
   ApplicationDraftService,
   draftProfileOf,
@@ -100,11 +104,10 @@ class AlreadySubmitted extends Error {
   }
 }
 
-// 1 read of the profile: the eligibility input and the snapshot.
-type Profile = Awaited<ReturnType<typeof profileOf>>;
-
 // The result of the transaction.
 interface Submitted {
+  /** The account as read after the lock. */
+  account: CandidateAccount;
   applicationId: string;
   draftVersion: number;
   configVersion: number;
@@ -144,7 +147,6 @@ export class ApplicationSubmitService {
           log('application_submit_repeated');
           return await this.drafts.submittedView(req, current, db, account, seen.version);
         }
-        const profile = await profileOf(this.runtime.db, account);
         const audit = auditContextOf(req, {
           action: 'application.submitted',
           objectType: 'application',
@@ -155,7 +157,7 @@ export class ApplicationSubmitService {
           done = await withAudit(
             db,
             audit,
-            (trx) => this.write(trx, { req, current, parsed, accountId: account.id, profile }),
+            (trx) => this.write(trx, { req, current, parsed, accountId: account.id }),
             {
               isolationLevel: 'read committed',
               objectId: (result) => result.applicationId,
@@ -180,7 +182,7 @@ export class ApplicationSubmitService {
             'application held',
           );
         }
-        return await this.drafts.submittedView(req, current, db, account, done.draftVersion);
+        return await this.drafts.submittedView(req, current, db, done.account, done.draftVersion);
       } catch (error) {
         if (error instanceof CodedHttpException) {
           this.logger.info(
@@ -207,10 +209,15 @@ export class ApplicationSubmitService {
       current: Drive;
       parsed: SubmitBody;
       accountId: string;
-      profile: Profile;
     },
   ): Promise<Submitted> {
-    const { req, parsed, accountId, profile } = input;
+    const { req, parsed, accountId } = input;
+    // R1-152: the key of the account is first, then the read of the account and the profile. A change
+    // of the name or the date of birth that is in work ends before the read, and a later one waits
+    // for this transaction and finds the application.
+    await lockAccountInDrive(trx, accountId);
+    const { account } = await sessionAccountOf(this.runtime, req);
+    const profile = await profileOf(this.runtime.db, account);
     const row = await lockDraft(trx, accountId);
     if (row === undefined) throw new CodedHttpException(404, 'draft_not_found');
     if (row.submittedAt !== null) throw new AlreadySubmitted(row.version);
@@ -316,6 +323,7 @@ export class ApplicationSubmitService {
         })
       : NO_HOLD_CHANGE;
     return {
+      account,
       hold,
       applicationId,
       draftVersion: row.version,
