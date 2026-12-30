@@ -115,7 +115,8 @@ The readers of the 2 values:
   "change, wait for the decision, change it back" stays possible with the names of the parents.
   Question Q9.
 - A change back after staff opened the pair page and before they decide is not found: the pair is
-  still open when the check runs. The page has the values of the time when it was read.
+  still open when the check runs. The page has the values of the time when it was read. An old page
+  can also close a pair that opened again in the meantime, because the form sends no version.
 - The present password can have the new name in it.
 - A drive connection that breaks in the milliseconds of the central commit frees the account key.
 - A drive whose checklist has no name box gives no `409 profile_changed` for a new name: the submit

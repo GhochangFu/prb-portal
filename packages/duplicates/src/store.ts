@@ -41,6 +41,7 @@ export interface DuplicateEntry {
   decidedAt: Date | null;
   decidedBy: string | null;
   decisionReason: string | null;
+  reopened: boolean; // the check opened the pair again after a decision (R1-152)
 }
 
 export interface UnlinkResult {
@@ -82,6 +83,7 @@ interface EntryRow {
   decided_at: Date | null;
   decided_by: string | null;
   decision_reason: string | null;
+  reopened: boolean;
 }
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -90,7 +92,7 @@ const ENTRY_COLUMNS = sql`id::text as id, account_a::text as account_a,
   account_b::text as account_b, score, match_fields, status, detected_at,
   pg_catalog.to_char(detected_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')
     as detected_at_text,
-  decided_at, decided_by::text as decided_by, decision_reason`;
+  decided_at, decided_by::text as decided_by, decision_reason, reopened`;
 
 function toEntry(row: EntryRow): DuplicateEntry {
   return {
@@ -110,6 +112,7 @@ function toEntry(row: EntryRow): DuplicateEntry {
     decidedAt: row.decided_at,
     decidedBy: row.decided_by,
     decisionReason: row.decision_reason,
+    reopened: row.reopened,
   };
 }
 
@@ -176,33 +179,36 @@ export function pairOf(x: string, y: string): { accountA: string; accountB: stri
   return a < b ? { accountA: a, accountB: b } : { accountA: b, accountB: a };
 }
 
-// Call it inside withAudit. status open, detected_at now. A new pair gets a row. A pair with the
-// decision not_duplicate opens again when the name or the date of birth of 1 of the 2 accounts
-// changed after the decision (R1-152, owner answer Q4): the work item of that change is not
-// processed yet, or it was processed later than the decision. So a change of the names of the
-// parents alone does not open it (R1-08 Q5). The old decision stays in the audit log. Each other
-// pair that has a row stays as it is. Returns the number of the rows that are new or open again.
+// The result of the check for 1 pair.
+export interface NewEntry {
+  id: string;
+  accountA: string;
+  accountB: string;
+  score: number;
+  fields: MatchFields;
+}
+
+function fieldsText(fields: MatchFields): string {
+  return JSON.stringify({
+    name: fields.name,
+    dateOfBirth: fields.dateOfBirth,
+    fatherName: fields.fatherName,
+    motherName: fields.motherName,
+  });
+}
+
+// Call it inside withAudit. status open, detected_at now. A pair that has a row is not written
+// again. Returns the number of new rows.
 export async function insertEntries(
   trx: Transaction<unknown>,
   input: {
-    rows: readonly {
-      id: string;
-      accountA: string;
-      accountB: string;
-      score: number;
-      fields: MatchFields;
-    }[];
+    rows: readonly NewEntry[];
     now: Date;
   },
 ): Promise<number> {
   let count = 0;
   for (const row of input.rows) {
-    const fields = JSON.stringify({
-      name: row.fields.name,
-      dateOfBirth: row.fields.dateOfBirth,
-      fatherName: row.fields.fatherName,
-      motherName: row.fields.motherName,
-    });
+    const fields = fieldsText(row.fields);
     const result = await write(() =>
       sql<{ id: string }>`insert into public.duplicate_entry (id, account_a, account_b, score,
         match_fields, status, detected_at)
@@ -212,11 +218,26 @@ export async function insertEntries(
       returning id::text as id`.execute(trx),
     );
     count += result.rows.length;
-    if (result.rows.length > 0) continue;
-    const reopened = await write(() =>
+  }
+  return count;
+}
+
+// Call it inside withAudit. A pair with the decision not_duplicate opens again when the name or the
+// date of birth of 1 of the 2 accounts changed after the decision (R1-152, owner answer Q4): the
+// work item of that change is not processed yet, or it was processed later than the decision. So a
+// change of the names of the parents alone does not open it (R1-08 Q5). The old decision stays in
+// the audit log. Each other pair stays as it is. Returns the IDs of the entries that are open again.
+export async function reopenEntries(
+  trx: Transaction<unknown>,
+  input: { rows: readonly NewEntry[]; now: Date },
+): Promise<string[]> {
+  const ids: string[] = [];
+  for (const row of input.rows) {
+    const result = await write(() =>
       sql<{ id: string }>`update public.duplicate_entry e
-        set status = 'open', score = ${row.score}, match_fields = ${fields}::jsonb,
-          detected_at = ${input.now}, decided_at = null, decided_by = null, decision_reason = null
+        set status = 'open', score = ${row.score}, match_fields = ${fieldsText(row.fields)}::jsonb,
+          detected_at = ${input.now}, reopened = true, decided_at = null, decided_by = null,
+          decision_reason = null
       where e.account_a = ${row.accountA}::uuid and e.account_b = ${row.accountB}::uuid
         and e.status = 'not_duplicate'
         and exists (select 1 from public.duplicate_check_work w
@@ -224,9 +245,9 @@ export async function insertEntries(
             and (w.processed_at is null or w.processed_at > e.decided_at))
       returning e.id::text as id`.execute(trx),
     );
-    count += reopened.rows.length;
+    ids.push(...result.rows.map((found) => found.id));
   }
-  return count;
+  return ids;
 }
 
 export async function findEntry(db: Db, id: string): Promise<DuplicateEntry | undefined> {

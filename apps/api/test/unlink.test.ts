@@ -319,6 +319,7 @@ describe('the unlink of a confirmed duplicate', () => {
       'detectedAt',
       'fields',
       'id',
+      'reopened',
       'score',
       'status',
       'unlink',

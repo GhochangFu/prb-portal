@@ -4079,7 +4079,9 @@ A pair that is in the table already is not written again. **A pair with the stat
 opens again** (R1-152, owner answer of 2026-12-30) when it matches and the name or the date of birth
 of 1 of the 2 accounts changed after the decision. So a candidate cannot change the identity, wait
 for the decision, and change it back. The entry keeps its ID; it gets the score, the matched fields
-and the time of the new check, and it has no decision. The old decision is in the audit log. This
+and the time of the new check, and it has no decision. The
+column `reopened` is true, and the pair page says that staff decided before and shows the last unlink.
+The old decision is in the audit log (the event `duplicate.reopen` has the entry). This
 also applies to a pair that was unlinked: a new confirm makes a second link row. A change of only a
 name of a parent does not open a decided pair (R1-08), and an open pair and a pair with an active
 link stay as they are.
@@ -4109,11 +4111,11 @@ The entry ID comes only from the path: not a UUID gives `400`. The 2 accounts an
 from the server, never from the body. The console pages of the queue are `/duplicates` and
 `/duplicates/<id>` (see [The pages of the console](#the-pages-of-the-console)).
 
-| Route                                    | Body or query                                                                                                                  | Answer                                                                                                                                                                                    |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /admin/v1/duplicates`               | `status` (`open` by default, `duplicate`, `not_duplicate`), `limit` (1 to 100, default 50), `cursor`, `drive`, `olderThanDays` | `{ items: [{ id, status, detectedAt, score, accounts: [{ registrationNo, name, fatherName, motherName }] }], nextCursor, total, drives }`                                                 |
-| `GET /admin/v1/duplicates/:id`           | —                                                                                                                              | The entry with `fields` (`name`, `dateOfBirth`, `fatherName`, `motherName`), the 2 accounts (name, date of birth, `fatherName`, `motherName`, registration time), `decision` and `unlink` |
-| `POST /admin/v1/duplicates/:id/decision` | `{ "decision": "duplicate" \| "not_duplicate", "reason": "..." }` (1 to 1000 code points, not only spaces)                     | `200` `{ id, status, decidedAt }`. `duplicate` also writes 1 `candidate_link` row in the same transaction.                                                                                |
+| Route                                    | Body or query                                                                                                                  | Answer                                                                                                                                                                                                |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /admin/v1/duplicates`               | `status` (`open` by default, `duplicate`, `not_duplicate`), `limit` (1 to 100, default 50), `cursor`, `drive`, `olderThanDays` | `{ items: [{ id, status, detectedAt, score, accounts: [{ registrationNo, name, fatherName, motherName }] }], nextCursor, total, drives }`                                                             |
+| `GET /admin/v1/duplicates/:id`           | —                                                                                                                              | The entry with `fields` (`name`, `dateOfBirth`, `fatherName`, `motherName`), the 2 accounts (name, date of birth, `fatherName`, `motherName`, registration time), `reopened`, `decision` and `unlink` |
+| `POST /admin/v1/duplicates/:id/decision` | `{ "decision": "duplicate" \| "not_duplicate", "reason": "..." }` (1 to 1000 code points, not only spaces)                     | `200` `{ id, status, decidedAt }`. `duplicate` also writes 1 `candidate_link` row in the same transaction.                                                                                            |
 
 A decided entry takes no second decision. Only the check opens a pair again (see
 [What starts a check](#what-starts-a-check)).
@@ -4139,8 +4141,9 @@ The pair:
 - `decision`: `{ decision, reason, decidedAt, decidedBy: { name } }`, or `null` for an open pair.
   For an unlinked pair, `decision` is the confirm that made the link (`reason` is `null` for a link
   made before the migration `0019_candidate_link_reason`).
-- `unlink`: `{ reasonCode, reason, unlinkedAt, unlinkedBy: { name } }` for an unlinked pair, else
-  `null`.
+- `unlink`: `{ reasonCode, reason, unlinkedAt, unlinkedBy: { name } }` for an unlinked pair, also
+  when it is open again, else `null`.
+- `reopened`: `true` when the check opened the pair again after a decision (R1-152).
 - The migration `0019_candidate_link_reason` adds the column `candidate_link.link_reason` (1 to
   1000 code points, or null): the reason of the confirm, set only at the insert of the link. No
   backfill: a link made before it has `null`.
@@ -4199,13 +4202,14 @@ Runbook:
 
 ### Audit actions and log events of the duplicate check
 
-| Action                | When                                                                                                               |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `duplicate.check`     | The worker step of 1 work item (actor `duplicate-check`), `new_value` `{ "entries": n }`                           |
-| `duplicate.decide`    | A decision, with the reason; `old_value` `{ "status": "open" }`                                                    |
-| `duplicate.unlink`    | An unlink, with the reason; `old_value` `{ "status": "duplicate", "linked": true }`, `new_value` with `reasonCode` |
-| `duplicate.list_read` | A read of the queue list (no data change)                                                                          |
-| `duplicate.read`      | A read of 1 entry (no data change)                                                                                 |
+| Action                | When                                                                                                                                 |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `duplicate.check`     | The worker step of 1 work item (actor `duplicate-check`), `new_value` `{ "entries": n }`                                             |
+| `duplicate.reopen`    | The check opened a decided pair again (actor `duplicate-check`): 1 event for each entry, `old_value` `{ "status": "not_duplicate" }` |
+| `duplicate.decide`    | A decision, with the reason; `old_value` `{ "status": "open" }`                                                                      |
+| `duplicate.unlink`    | An unlink, with the reason; `old_value` `{ "status": "duplicate", "linked": true }`, `new_value` with `reasonCode`                   |
+| `duplicate.list_read` | A read of the queue list (no data change)                                                                                            |
+| `duplicate.read`      | A read of 1 entry (no data change)                                                                                                   |
 
 | Event                    | Level | Where  | Meaning                                                                                |
 | ------------------------ | ----- | ------ | -------------------------------------------------------------------------------------- |

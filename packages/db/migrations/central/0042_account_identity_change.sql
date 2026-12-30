@@ -28,9 +28,10 @@ create trigger duplicate_check_enqueue_identity after update of name, date_of_bi
 
 -- Owner answer Q4 of R1-152: a pair with the decision not_duplicate opens again when it matches
 -- after such a change. The entry row stays; the check writes the new detection (the old decision is
--- in the audit log). A pair that was unlinked can then get a new link, so only the active link of a
+-- in the audit log, and `reopened` tells the staff that there was one). A pair that was unlinked can then get a new link, so only the active link of a
 -- pair and of an entry is unique. The rows of the old links stay for the history.
-grant update (score, match_fields, detected_at) on duplicate_entry to prb_app;
+alter table duplicate_entry add column reopened boolean not null default false;
+grant update (score, match_fields, detected_at, reopened) on duplicate_entry to prb_app;
 alter table candidate_link
   drop constraint candidate_link_pair_key,
   drop constraint candidate_link_entry_id_key;

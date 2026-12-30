@@ -626,6 +626,8 @@ export const DUPLICATE_TEXT = {
   unlinkedAt: 'Unlinked at',
   reasonCode: 'Reason code',
   noDecision: 'No decision yet.',
+  reopened:
+    'Staff decided before that these are 2 different persons. The pair is open again because a candidate changed the name or the date of birth. The audit log has the earlier decision.',
   // The form fields.
   reasonConfirm: 'Reason for the confirm',
   reasonRefuse: 'Reason for the refusal',

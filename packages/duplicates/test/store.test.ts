@@ -192,6 +192,7 @@ describe('the duplicate store', () => {
       decidedAt: null,
       decidedBy: null,
       decisionReason: null,
+      reopened: false,
     });
     expect(await findEntry(world.db, randomUUID())).toBeUndefined();
     expect(await findEntry(world.db, 'abc')).toBeUndefined();

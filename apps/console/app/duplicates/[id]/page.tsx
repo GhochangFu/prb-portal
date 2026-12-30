@@ -13,6 +13,7 @@ import { cache, type ReactElement, type ReactNode } from 'react';
 import { DuplicateNotice } from '../../../components/duplicates/DuplicateNotice';
 import { PairActionForm } from '../../../components/duplicates/PairActionForm';
 import { PairTable } from '../../../components/duplicates/PairTable';
+import { ReopenedNote } from '../../../components/duplicates/ReopenedNote';
 import { getDuplicate } from '../../../lib/admin-api.server';
 import { formatIst } from '../../../lib/audit-view';
 import { loadedValue, metadataNotFound, pageCall } from '../../../lib/drive-page.server';
@@ -268,6 +269,7 @@ export default async function DuplicatePairPage({
         <h2 id="accounts-heading">{DUPLICATE_TEXT.accountsHeading}</h2>
         <PairTable rows={pairRows(pair)} />
       </section>
+      <ReopenedNote pair={pair} />
       <Decision pair={pair} />
       {pair.unlink === null ? null : <Unlink unlink={pair.unlink} />}
       <Forms

@@ -72,6 +72,8 @@ export interface DuplicatePairAnswer {
     QueueAccountView & { dateOfBirth: string },
     QueueAccountView & { dateOfBirth: string },
   ];
+  /** The check opened the pair again after a decision (R1-152). */
+  reopened: boolean;
   decision: {
     decision: string;
     reason: string | null;
