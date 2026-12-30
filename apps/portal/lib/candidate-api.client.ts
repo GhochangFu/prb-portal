@@ -212,7 +212,7 @@ export type DraftSaveResult =
   | { status: 'unavailable' } // 503 drive_unavailable (R1-14 review nit 1)
   | { status: 'failed' };
 
-const PARAM_KEYS = ['min', 'max', 'decimals', 'ruleId'];
+const PARAM_KEYS = ['min', 'max', 'decimals', 'ruleId', 'day'];
 
 function isIssue(item: unknown): item is FieldIssue {
   if (!isObject(item) || !isObject(item.params)) return false;
@@ -657,7 +657,14 @@ export async function probePdf(
  * editOutcomeOf, and the field issues of a 422 draft_invalid (else []).
  */
 export type EditCall<T> =
-  { ok: true; value: T } | { ok: false; answer: EditAnswer; issues: FieldIssue[] };
+  | { ok: true; value: T }
+  | {
+      ok: false;
+      answer: EditAnswer;
+      issues: FieldIssue[];
+      /** The IDs of the rules of a refusal not_eligible (R1-153). */
+      rules?: string[];
+    };
 
 export interface EditOtpSent {
   expiresInSeconds: number;
@@ -693,7 +700,14 @@ async function editCall<T>(
     ok: false,
     answer: { status: res.status === success ? 500 : res.status, code },
     issues: code === 'draft_invalid' ? (issuesOf(answer) ?? []) : [],
+    ...(code === 'not_eligible' ? { rules: ruleIdsOf(answer) } : {}),
   };
+}
+
+function ruleIdsOf(body: unknown): string[] {
+  if (!isObject(body) || !Array.isArray(body.rules)) return [];
+  const rules: unknown[] = body.rules;
+  return rules.filter((id) => typeof id === 'string');
 }
 
 /** POST /candidate/v1/drives/<code>/application/edit/otp with the body {} (R1-22). */

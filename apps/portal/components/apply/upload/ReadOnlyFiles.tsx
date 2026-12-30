@@ -17,9 +17,12 @@ const KINDS: readonly PictureKind[] = ['photo', 'signature'];
 export function ReadOnlyFiles({
   lang,
   view,
+  omit = [],
 }: {
   lang: Lang;
   view: DraftView;
+  /** The details that do not show here (R1-153: the inputs of the edit). */
+  omit?: readonly string[];
 }): ReactElement | null {
   const pictures = KINDS.flatMap((kind) => {
     const file = view.files.find((item) => item.slot === kind && item.state === 'checked');
@@ -71,7 +74,15 @@ export function ReadOnlyFiles({
             <RulesButton key={kind} lang={lang} kind={kind} applicantName={view.applicantName} />
           ))}
         </div>
-        <DocumentTable lang={lang} view={view} editable={false} />
+        <DocumentTable
+          lang={lang}
+          view={
+            omit.length === 0
+              ? view
+              : { ...view, visibleFields: view.visibleFields.filter((id) => !omit.includes(id)) }
+          }
+          editable={false}
+        />
       </div>
     </section>
   );

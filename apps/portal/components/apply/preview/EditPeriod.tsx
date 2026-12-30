@@ -26,8 +26,9 @@ export function EditPeriod({
   const text = t(lang, edit.maxEdits === 1 ? keys.one : keys.many);
   // No replacement of a date here: it is an element.
   const counted = text.replace('{count}', formatNumber(edit.maxEdits, lang));
+  // R1-153: `edit.fields` also has the details that do not show now.
   const fields = view.form.fields
-    .filter((field) => edit.fields.includes(field.id))
+    .filter(({ id }) => edit.fields.includes(id) && view.visibleFields.includes(id))
     .map((field) => field.label[lang]);
   return (
     <>

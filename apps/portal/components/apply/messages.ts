@@ -2,7 +2,7 @@
 // decision L10): the API gives the codes, the params and the labels; the portal makes the texts
 // from apply.* of @prb/ui in the language of the page.
 import type { DraftRuleItem, FieldIssue, FormModel } from '@prb/application/form';
-import { t, toBengaliDigits, type Lang, type MessageKey } from '@prb/ui';
+import { formatDate, t, toBengaliDigits, type Lang, type MessageKey } from '@prb/ui';
 import type { FieldConfig } from './display';
 
 type CrossRule = FormModel['crossFieldRules'][number];
@@ -131,6 +131,11 @@ export function fieldErrorText(lang: Lang, issue: FieldIssue, form: FormModel): 
       return t(lang, formatKey(field), { label });
     case 'invalid_date':
       return t(lang, 'apply.error.invalid_date', { label });
+    case 'future_date':
+      return t(lang, 'apply.error.future_date', {
+        label,
+        day: formatDate(String(issue.params.day), lang),
+      });
     case 'from_profile':
       return t(lang, 'apply.error.from_profile', { label });
     case 'cross_field': {

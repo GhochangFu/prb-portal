@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import bn from '../i18n/bn.json' with { type: 'json' };
 import en from '../i18n/en.json' with { type: 'json' };
-import { R1_152_KEYS } from './support/i18n-later.js';
+import { R1_152_KEYS, R1_153_KEYS } from './support/i18n-later.js';
 
 describe('the texts of R1-152', () => {
   it('TC-R1-152-62 the new keys are in en and bn, at the end of the files, in the right letters', () => {
     for (const messages of [en, bn] as Record<string, string>[]) {
-      expect(Object.keys(messages).slice(-R1_152_KEYS.length)).toEqual(R1_152_KEYS);
+      const keys = Object.keys(messages).filter((key) => !R1_153_KEYS.includes(key));
+      expect(keys.slice(-R1_152_KEYS.length)).toEqual(R1_152_KEYS);
       for (const key of R1_152_KEYS) {
         expect(messages[key], key).toMatch(/\S/);
         expect(messages[key], key).not.toMatch(/General|সাধারণ/);

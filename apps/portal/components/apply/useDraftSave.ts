@@ -21,8 +21,10 @@ import { saveDraftSection } from '../../lib/candidate-api.client';
 import { requestSettle } from './ApplyLive';
 import { UPLOADS_STEP, applyLogInHref, sectionHref } from '../../lib/drive-paths';
 import { isProfileField } from './display';
+import { browserDayOf } from '../../lib/browser-day';
 import { readSectionValues } from './formValues';
 import { fieldErrorText } from './messages';
+import { formStepsOf } from './steps';
 
 export interface ShownError {
   /** The id of the control that the error summary links to. */
@@ -136,7 +138,7 @@ export function useDraftSave(options: {
 
   /** The section after this one; after the last section the upload step (R1-15). */
   const nextSection = (): string => {
-    const ids = view.form.sections.map((section) => section.id);
+    const ids = formStepsOf(view).map((section) => section.id);
     return ids[ids.indexOf(sectionId) + 1] ?? UPLOADS_STEP;
   };
 
@@ -150,7 +152,14 @@ export function useDraftSave(options: {
       setErrors([]);
     });
     const values = readSectionValues(new FormData(form), answerFields(view, sectionId));
-    const checked = checkSection(rules, sectionId, values, view.values, profileOf(view));
+    const checked = checkSection(
+      rules,
+      sectionId,
+      values,
+      view.values,
+      profileOf(view),
+      browserDayOf(view),
+    );
     if (checked.issues.length > 0) {
       show(checked.issues);
       return false;

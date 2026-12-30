@@ -34,7 +34,7 @@ const { EditForm } = await import('../components/apply/edit/EditForm.js');
 const { currentSectionOf, previewOpenOf, stateOf, stepperStepsOf, stepPositionOf } =
   await import('../components/apply/steps.js');
 const { submitNoticeOf } = await import('../components/apply/preview/notice.js');
-const { browserDayOf } = await import('../components/apply/day.js');
+const { browserDayOf } = await import('../lib/browser-day.js');
 const { fieldErrorText } = await import('../components/apply/messages.js');
 type EditView = import('../lib/edit-view.js').EditView;
 
@@ -92,6 +92,7 @@ const heads = (container: HTMLElement) =>
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-30T06:00:00.000Z') });
+  vi.mocked(client.loadFileLink).mockResolvedValue(undefined);
   saveDraftSection.mockImplementation((_code, _section, body) =>
     Promise.resolve({
       status: 'saved',
@@ -231,7 +232,7 @@ describe('TC-R1-153-27 a missing or a wrong detail', () => {
     typeDate(container, 'ews_date', '2026-12-31');
     press(container, 'Save and continue');
     const summary = await waitFor(() => {
-      const found = container.querySelector('.rb-error-summary');
+      const found = container.querySelector('.rb-errsum');
       if (found === null) throw new Error('no summary');
       return found;
     });
@@ -329,6 +330,15 @@ describe('TC-R1-153-20 the edit window', () => {
       fields: view.editWindow?.fields ?? [],
       categoryChanges: [{ from: 'G', to: ['O'] }],
       uploads: [],
+      ruleTexts: [
+        {
+          ruleId: 'obc_renewed_date',
+          text: {
+            en: 'Issue date of the Renewed OBC certificate is on or after 1 January 2026',
+            bn: 'x',
+          },
+        },
+      ],
       view,
     };
   }
@@ -411,7 +421,8 @@ describe('TC-R1-153-20 the edit window', () => {
 
 describe('TC-R1-153-11 the day of the browser', () => {
   const view = (latestDay?: string): DraftView => {
-    const { latestDay: _none, ...rest } = certificateView('UR');
+    const rest = certificateView('UR');
+    delete rest.latestDay;
     return { ...rest, ...(latestDay === undefined ? {} : { latestDay }) };
   };
   it('the later of the day of the view and the day of the phone, never after the last date', () => {

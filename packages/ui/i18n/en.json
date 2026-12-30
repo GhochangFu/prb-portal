@@ -946,5 +946,8 @@
   "apply.examYear.missing": "Not in your profile",
   "apply.examYear.add": "Add the level \"{level}\" (or an equal examination of another board) in the education section of your profile.",
   "apply.examYear.link": "Open the education section",
-  "apply.examYear.required": "{label} is not in your profile. Add it in the education section."
+  "apply.examYear.required": "{label} is not in your profile. Add it in the education section.",
+  "apply.error.future_date": "\"{label}\" must not be after {day}.",
+  "submit.error.details": "Missing: {details}.",
+  "submit.error.rules": "You do not meet: {rules}."
 }

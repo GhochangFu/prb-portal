@@ -17,6 +17,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
+import { captionIdOf } from './DetailsRow';
 import { DownloadButton } from './DownloadButton';
 import { shownFileName } from './file-name';
 import { fileRulesText } from './file-rules';
@@ -269,7 +270,12 @@ function UploadRow(props: DocumentRowProps): ReactElement {
         name={document.slot}
         disabled={locked}
         aria-invalid={error === undefined ? undefined : 'true'}
-        aria-describedby={[headId, rulesId, ...(error === undefined ? [] : [errorId])].join(' ')}
+        aria-describedby={[
+          headId,
+          rulesId,
+          ...(document.caption === undefined ? [] : [captionIdOf(document.slot)]),
+          ...(error === undefined ? [] : [errorId]),
+        ].join(' ')}
         onChange={onChange}
       />
     </label>

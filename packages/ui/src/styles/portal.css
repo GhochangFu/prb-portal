@@ -4978,3 +4978,56 @@ html[lang='bn'] .rb-portal .rb-ad-note {
     break-inside: avoid;
   }
 }
+
+/* R1-153: the caption and the details of a document, in the row under the document. */
+.rb-portal .rb-doctable tr.rb-doc-more > td {
+  padding-top: 0;
+  padding-bottom: 0.75rem;
+}
+.rb-portal .rb-doctable tr:has(+ .rb-doc-more) > :is(th, td) {
+  border-bottom: 0;
+}
+.rb-portal .rb-doc-more .rb-hint {
+  margin: 0 0 0.5rem;
+}
+.rb-portal .rb-doc-details {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 0.375rem 1rem;
+  margin: 0.25rem 0 0;
+}
+.rb-portal .rb-doc-details dt {
+  font-size: var(--density-label);
+  color: var(--ink-muted);
+}
+.rb-portal .rb-doc-details dd {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.rb-portal .rb-doc-group {
+  margin-top: 1rem;
+}
+.rb-portal .rb-doc-group > h3 {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+  line-height: 1.5rem;
+}
+@media (width < 768px) {
+  /* The details stay in the card of their document. */
+  .rb-portal .rb-doctable tbody tr:has(+ .rb-doc-more) {
+    margin-bottom: 0;
+    border-bottom: 0;
+    border-end-start-radius: 0;
+    border-end-end-radius: 0;
+  }
+  .rb-portal .rb-doctable tbody tr.rb-doc-more {
+    border-top: 0;
+    border-start-start-radius: 0;
+    border-start-end-radius: 0;
+  }
+  .rb-portal .rb-doctable tbody tr.rb-doc-more > td {
+    display: block;
+    padding: 0;
+  }
+}

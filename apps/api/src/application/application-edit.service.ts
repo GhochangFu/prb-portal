@@ -41,6 +41,7 @@ import {
   type DraftView,
   type EditBody,
   type EditPlan,
+  detailsSectionOf,
 } from '@prb/application';
 import { addAuditEvent, withAuditContext } from '@prb/audit';
 import {
@@ -52,6 +53,7 @@ import {
   type EditWindowFacts,
   type EditWindowState,
 } from '@prb/drives';
+import { RuleTextError, ruleText } from '@prb/eligibility';
 import {
   NO_HOLD_CHANGE,
   holdCheckOfAccount,
@@ -59,7 +61,7 @@ import {
   type HoldRuleResult,
 } from '@prb/holds';
 import { CodedHttpException, LOGGER, clientIpOf, requestIdOf } from '@prb/http';
-import type { RuleConfig } from '@prb/rules';
+import type { LocalText, RuleConfig } from '@prb/rules';
 import type { Request } from 'express';
 import type { Logger } from 'pino';
 import type { AccountRuntime } from '../account/account.runtime.js';
@@ -100,8 +102,16 @@ export interface EditView {
   /** The checked files of documents that the submitted application does not need (R1-85): the
    *  candidate uploaded them in the edit window, and no save uses them yet. No key, no link. */
   uploads: EditUpload[];
+  /** R1-153: the texts of the rules that do not apply to the current values. A refused change can
+   *  name one of them. Only for a drive with document details. */
+  ruleTexts?: RuleText[];
   /** The view of the submitted application (the current values). */
   view: DraftView;
+}
+
+export interface RuleText {
+  ruleId: string;
+  text: LocalText;
 }
 
 export interface EditUpload {
@@ -510,9 +520,27 @@ export class ApplicationEditService {
           : editsLeftOf(editWindow.maxEdits, row.editCount),
       ...facts,
       uploads: uploadsOf(await readCheckedFiles(db, account.id), view),
+      ...(detailsSectionOf(drive.rules) === null
+        ? {}
+        : { ruleTexts: otherRuleTextsOf(drive.rules, view) }),
       view,
     };
   }
+}
+
+// The texts of the rules that the view does not have: their `when` is false for the current values.
+function otherRuleTextsOf(rules: RuleConfig, view: DraftView): RuleText[] {
+  const shown = new Set(view.eligibility.rules.map((rule) => rule.ruleId));
+  return rules.eligibility.rules.flatMap(({ id }) => {
+    if (shown.has(id)) return [];
+    try {
+      return [{ ruleId: id, text: ruleText(rules, id) }];
+    } catch (error) {
+      // A rule with no text (for example an area rule): the page shows the general text.
+      if (error instanceof RuleTextError) return [];
+      throw error;
+    }
+  });
 }
 
 // The checked files of the documents that the current values do not need.

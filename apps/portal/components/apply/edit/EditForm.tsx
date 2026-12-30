@@ -9,6 +9,7 @@
 // R1-85: while the changes make a document necessary that the submitted application does not need,
 // the form shows its upload row. The rules of the drive (requiredIf) decide it, as the API does.
 import {
+  detailFieldsOf,
   effectiveValues,
   editFormRulesOf,
   type DraftDocument,
@@ -37,12 +38,18 @@ import {
 import { confirmEditUpload, requestEditUploadLink } from '../../../lib/candidate-api.client';
 import type { EditView } from '../../../lib/edit-view';
 import { helpdeskContact } from '../../../lib/helpdesk-contact';
+import { browserDayOf } from '../../../lib/browser-day';
 import type { FieldConfig } from '../display';
 import { FieldControl } from '../FieldControl';
 import { readSectionValues } from '../formValues';
+import { ruleRowText } from '../messages';
+import { withRules } from '../preview/notice';
 import { ReadOnlyAnswers } from '../ReadOnlyAnswers';
 import { spanOf } from '../span';
+import { DetailFields } from '../upload/DetailFields';
+import { shownDetailsOf } from '../upload/details';
 import { DocumentTable } from '../upload/DocumentTable';
+import { ReadOnlyFiles } from '../upload/ReadOnlyFiles';
 import { fieldIdOf } from '../upload/slot';
 import type { UploadCalls } from '../upload/useUpload';
 import { profileOf, type ShownError } from '../useDraftSave';
@@ -83,6 +90,16 @@ export function editViewOf(edit: EditView): DraftView {
   };
 }
 
+/** The latest day of a date in the browser: a slow clock never gives a day before the window. */
+function dayOfEdit(edit: EditView): string {
+  const { opensAt } = edit;
+  return browserDayOf(
+    opensAt === undefined
+      ? edit.view
+      : { closesAt: edit.view.closesAt, latestDay: browserDayOf(edit.view, new Date(opensAt)) },
+  );
+}
+
 /**
  * The view of the table of the upload rows: only the documents that the change makes necessary,
  * with their checked files. A document of the submitted application has no row.
@@ -98,6 +115,17 @@ function uploadViewOf(edit: EditView, documents: readonly DraftDocument[]): Draf
         : [{ ...file, label, limits, required: true, state: 'checked' as const }];
     }),
   };
+}
+
+/** The text of each rule: from the current values, or from the other rules of the drive. */
+function ruleTextsOf(lang: Lang, edit: EditView, ruleIds: readonly string[]): string[] {
+  const { rules } = edit.view.eligibility;
+  return ruleIds.flatMap((id) => {
+    const rule = rules.find((item) => item.ruleId === id);
+    if (rule !== undefined) return [ruleRowText(lang, rule)];
+    const other = edit.ruleTexts?.find((item) => item.ruleId === id);
+    return other === undefined ? [] : [other.text[lang]];
+  });
 }
 
 export function EditForm({ lang, edit }: { lang: Lang; edit: EditView }): ReactElement {
@@ -136,7 +164,13 @@ export function EditForm({ lang, edit }: { lang: Lang; edit: EditView }): ReactE
             // The box takes the focus, and a screen reader reads it then (as the submit notice).
             <div id={NOTICE_ID} className="rb-notice-wrap" tabIndex={-1} ref={noticeRef}>
               <Notice tone={notice.tone}>
-                <p>{t(lang, notice.key, { contact: helpdeskContact() })}</p>
+                <p>
+                  {withRules(
+                    lang,
+                    t(lang, notice.key, { contact: helpdeskContact() }),
+                    ruleTextsOf(lang, edit, notice.rules),
+                  )}
+                </p>
               </Notice>
             </div>
           )}
@@ -151,6 +185,7 @@ export function EditForm({ lang, edit }: { lang: Lang; edit: EditView }): ReactE
         sections={edit.view.form.sections.map((section) => section.id)}
         omit={editableIds}
       />
+      <ReadOnlyFiles lang={lang} view={edit.view} omit={editableIds} />
     </>
   );
 }
@@ -186,6 +221,14 @@ function EditFields({
   }, []);
   const form = useRef<HTMLFormElement>(null);
   const documents = view.documents.filter((document) => needed.includes(document.slot));
+  // R1-153: a detail shows with its document: under the upload row of a document that the change
+  // makes necessary, else in the group of the document.
+  const detailIds = useMemo(() => detailFieldsOf(view), [view]);
+  const shownIds = shown.map((field) => field.id);
+  const detailGroups = view.documents
+    .filter((document) => !needed.includes(document.slot))
+    .map((document) => ({ document, fields: shownDetailsOf(view, document, shownIds) }))
+    .filter(({ fields }) => fields.length > 0);
   const hasFile = (slot: string): boolean =>
     uploaded.includes(slot) || edit.uploads.some((upload) => upload.slot === slot);
   // The documents that stop the save: no file, or an upload that runs. A save during the upload of
@@ -217,7 +260,7 @@ function EditFields({
       Object.entries(view.values).filter(([id]) => !editable.some((field) => field.id === id)),
     );
     Object.assign(values, answers);
-    return effectiveValues(rules, values, profileOf(view)).result;
+    return effectiveValues(rules, values, profileOf(view), dayOfEdit(edit)).result;
   };
 
   // A changed answer can show or hide a field (showIf) and can make a document necessary
@@ -288,12 +331,31 @@ function EditFields({
         errors={errors.map((error) => ({ field: error.field, message: error.message }))}
       />
       <FieldGrid>
-        {shown.map((field) => (
-          <FieldGridItem key={field.id} span={spanOf(field, view)}>
-            <FieldControl lang={lang} field={field} view={view} error={control.errorOf(field.id)} />
-          </FieldGridItem>
-        ))}
+        {shown
+          .filter((field) => !detailIds.has(field.id))
+          .map((field) => (
+            <FieldGridItem key={field.id} span={spanOf(field, view)}>
+              <FieldControl
+                lang={lang}
+                field={field}
+                view={view}
+                error={control.errorOf(field.id)}
+              />
+            </FieldGridItem>
+          ))}
       </FieldGrid>
+      {detailGroups.map(({ document, fields }) => (
+        <div key={document.slot} className="rb-doc-group" data-details={document.slot}>
+          <h3>{document.label[lang]}</h3>
+          <DetailFields
+            lang={lang}
+            view={view}
+            document={document}
+            fields={fields}
+            errorOf={control.errorOf}
+          />
+        </div>
+      ))}
       {documents.length === 0 ? null : (
         <>
           <p>{t(lang, 'edit.error.document')}</p>
@@ -301,6 +363,7 @@ function EditFields({
             lang={lang}
             view={uploadViewOf(edit, documents)}
             editable
+            details={{ visible: shownIds, errors: control.errors, epoch: 0 }}
             download={false}
             calls={calls}
             locked={control.saving}

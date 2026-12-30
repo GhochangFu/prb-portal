@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import type { ApiApp } from './account-world.js';
 import { CERT, DOCUMENT, certDraft, certDrive, detailsOf } from './certificates-world.js';
 import { P8 } from './draft-world.js';
+import { ev } from './edit-world.js';
 import type { ProfileWorld } from './profile-world.js';
 import {
   P1,
@@ -171,5 +172,20 @@ describe('R1-153 the details of the certificates', () => {
       expect(c.logs.text).not.toContain(value);
     }
     expect(c.logs.text).not.toContain('TESTNO');
+  });
+
+  it('TC-R1-153-28 the edit view has the texts of the rules that do not apply now', async () => {
+    const { w, c } = await setup();
+    const made = await certDraft(w, c, P7, detailsOf('obc', '2024-03-10'), [
+      'madhyamik',
+      'obc_certificate',
+    ]);
+    const res = await send(c, made);
+    expect(res.status, res.text).toBe(200);
+    const view = await ev(c, made.cookie, CERT);
+    expect(view.status, view.text).toBe(200);
+    const { ruleTexts } = view.body as { ruleTexts: { ruleId: string; text: { en: string } }[] };
+    const text = ruleTexts.find((item) => item.ruleId === 'obc_renewed_date')?.text.en;
+    expect(text).toContain('Issue date of the Renewed OBC certificate is on or after');
   });
 });

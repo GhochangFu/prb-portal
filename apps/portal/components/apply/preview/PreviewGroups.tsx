@@ -11,6 +11,8 @@ import type { MouseEvent, ReactElement, ReactNode } from 'react';
 import { UPLOADS_STEP, sectionHref } from '../../../lib/drive-paths';
 import { requestSettle } from '../ApplyLive';
 import { profileLineText, readFieldsOf } from '../display';
+import { formStepsOf } from '../steps';
+import { DetailsList } from '../upload/DetailsList';
 import { FilePreview } from '../upload/FilePreview';
 import { ProfileGroup } from './ProfileGroup';
 import { kindOf } from '../upload/slot';
@@ -103,7 +105,7 @@ export function PreviewGroups({
   const fileTitle = t(lang, 'upload.stepTitle');
   return (
     <>
-      {view.form.sections.map((section, index) => {
+      {formStepsOf(view).map((section, index) => {
         // R1-93: no EWS line for a profile category EWS; its category says EWS.
         const rows: Row[] = readFieldsOf(view)
           .filter((field) => field.section === section.id && visible.has(field.id))
@@ -155,7 +157,20 @@ export function PreviewGroups({
               size: formatFileSize(file.sizeBytes ?? 0, lang),
             });
           }
-          return { key: file.slot, label: title, value };
+          const document = view.documents.find((item) => item.slot === file.slot);
+          return {
+            key: file.slot,
+            label: title,
+            value:
+              document?.details === undefined ? (
+                value
+              ) : (
+                <div data-details={file.slot}>
+                  {value}
+                  <DetailsList lang={lang} view={view} document={document} />
+                </div>
+              ),
+          };
         })}
       />
       <ProfileGroup profile={view.profile} lang={lang} />

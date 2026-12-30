@@ -14,14 +14,23 @@
 import type { DeclarationId, DraftFile, DraftView } from '@prb/application/form';
 import { ErrorSummary, Notice, StepCard, t, type Lang } from '@prb/ui';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useState, type ReactElement, type SyntheticEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactElement,
+  type SyntheticEvent,
+} from 'react';
 import { flushSync } from 'react-dom';
 import { useDocumentTitle } from '../../account/useDocumentTitle';
 import { PREVIEW_STEP, sectionHref, UPLOADS_STEP } from '../../../lib/drive-paths';
 import { requestSettle, useSettleOnMount } from '../ApplyLive';
 import { stepPositionOf } from '../steps';
+import type { ShownError } from '../useDraftSave';
 import { useSavedShown } from '../useSavedShown';
 import { tickedOf } from './declarations';
+import { shownDetailsOf } from './details';
 import { DocumentTable } from './DocumentTable';
 import {
   cardIdsOf,
@@ -33,6 +42,7 @@ import {
 import { RulesWindow, type RulesTab } from './RulesWindow';
 import { fieldIdOf } from './slot';
 import { useDeclaration } from './useDeclaration';
+import { useDetails } from './useDetails';
 import { useUploadQueue } from './useUpload';
 
 const KINDS: readonly PictureKind[] = ['photo', 'signature'];
@@ -42,6 +52,16 @@ interface StepError {
   /** The slot of a file: the link follows the error that its field shows now (W6). */
   slot: string | undefined;
   message: string;
+}
+
+/** The error of a detail in the summary: with the name of its document. */
+function detailStepError(lang: Lang, view: DraftView, error: ShownError): StepError {
+  const document = view.documents.find((item) => item.details?.includes(error.fieldId));
+  return {
+    field: error.field,
+    slot: undefined,
+    message: document === undefined ? error.message : `${document.label[lang]}: ${error.message}`,
+  };
 }
 
 export function UploadStep({
@@ -56,12 +76,32 @@ export function UploadStep({
   step?: number | undefined;
   total?: number | undefined;
 }): ReactElement {
-  const { queue, versionOf, setVersion } = useUploadQueue(view.version);
+  const { queue: pageQueue, versionOf, setVersion } = useUploadQueue(view.version);
+  const [errors, setErrors] = useState<readonly StepError[]>([]);
+  const formRef = useRef<HTMLFormElement>(null);
+  // The errors of the details (R1-153): each field shows its error, the summary names the document.
+  const [detailErrors, setDetailErrors] = useState<readonly ShownError[]>([]);
+  const onInvalid = useCallback(
+    (found: ShownError[]) => {
+      setDetailErrors(found);
+      setErrors(found.map((error) => detailStepError(lang, view, error)));
+    },
+    [lang, view],
+  );
+  const details = useDetails({
+    lang,
+    view,
+    form: formRef,
+    queue: pageQueue,
+    versionOf,
+    setVersion,
+    onInvalid,
+  });
+  const queue = details.queue;
   const router = useRouter();
   const position = stepPositionOf(view, UPLOADS_STEP);
   // The slots that this page checked (the view of the server can come later).
   const [checked, setChecked] = useState<readonly string[]>([]);
-  const [errors, setErrors] = useState<readonly StepError[]>([]);
   // The error that each field shows now (W6): the link of the field in the summary has it.
   const [current, setCurrent] = useState<ReadonlyMap<string, string>>(() => new Map());
   const [complete, setComplete] = useState(false);
@@ -117,7 +157,7 @@ export function UploadStep({
       ? undefined
       : errors.find((error) => error.field === fieldIdOf(slot))?.message;
 
-  const problems = (): StepError[] => {
+  const problems = (wrong: readonly ShownError[]): StepError[] => {
     const found: StepError[] = [];
     for (const kind of KINDS) {
       const file = pictureOf(kind);
@@ -151,15 +191,19 @@ export function UploadStep({
         );
       }
     }
-    for (const document of view.documents) {
-      if (!document.needed) continue;
+    for (const document of details.documents) {
       const file = view.files.find((item) => item.slot === document.slot);
-      if (file?.state === 'checked' || checked.includes(document.slot)) continue;
-      found.push({
-        field: fieldIdOf(document.slot),
-        slot: document.slot,
-        message: t(lang, 'upload.missing', { title: document.label[lang] }),
-      });
+      if (document.needed && file?.state !== 'checked' && !checked.includes(document.slot)) {
+        found.push({
+          field: fieldIdOf(document.slot),
+          slot: document.slot,
+          message: t(lang, 'upload.missing', { title: document.label[lang] }),
+        });
+      }
+      const ids = shownDetailsOf(view, document, details.visible).map((field) => field.id);
+      for (const error of wrong.filter(({ fieldId }) => ids.includes(fieldId))) {
+        found.push(detailStepError(lang, view, error));
+      }
     }
     return found;
   };
@@ -170,12 +214,18 @@ export function UploadStep({
     flushSync(() => {
       setErrors([]);
     });
-    const found = problems();
-    if (found.length > 0) {
-      setErrors(found);
+    const wrong = details.check();
+    setDetailErrors(wrong);
+    const found = problems(wrong);
+    if (found.length > 0) setErrors(found);
+    if (!details.active) {
+      if (found.length === 0) setComplete(true);
       return;
     }
-    setComplete(true);
+    // The good values of the details are saved, also when something is missing.
+    void details.save().then((saved) => {
+      if (saved && found.length === 0) setComplete(true);
+    });
   };
 
   const tickError = declarations.photo.error ?? declarations.signature.error;
@@ -193,7 +243,15 @@ export function UploadStep({
     if (tickError !== undefined) setComplete(false);
   }, [tickError]);
   return (
-    <form id="rb-apply-form" tabIndex={-1} method="post" noValidate onSubmit={onSubmit}>
+    <form
+      id="rb-apply-form"
+      ref={formRef}
+      tabIndex={-1}
+      method="post"
+      noValidate
+      onChange={details.active ? details.onChange : undefined}
+      onSubmit={onSubmit}
+    >
       <StepCard
         lang={lang}
         id="rb-apply-section"
@@ -201,9 +259,26 @@ export function UploadStep({
         step={step ?? position.step}
         total={total ?? position.total}
         draftSavedAt={savedShown}
+        busy={details.saving}
+        onSaveDraft={
+          details.active
+            ? () => {
+                void details.save();
+              }
+            : undefined
+        }
       >
         {/* Not announced: the warning is not news. */}
         <Notice tone="danger">{t(lang, 'upload.warning.recentPhoto')}</Notice>
+        {details.notice === undefined ? null : (
+          <Notice
+            key={details.notice}
+            tone={details.notice === 'apply.changed' ? 'warning' : 'danger'}
+            announce={details.notice !== 'apply.changed'}
+          >
+            {t(lang, details.notice)}
+          </Notice>
+        )}
         {tickError === undefined ? null : (
           <Notice key={tickError} tone="danger" announce>
             {tickError}
@@ -251,8 +326,13 @@ export function UploadStep({
           })}
           <DocumentTable
             lang={lang}
-            view={view}
+            view={details.active ? { ...view, documents: details.documents } : view}
             editable
+            details={
+              details.active
+                ? { visible: details.visible, errors: detailErrors, epoch: details.epoch }
+                : undefined
+            }
             missingOf={missingOf}
             queue={queue}
             versionOf={versionOf}

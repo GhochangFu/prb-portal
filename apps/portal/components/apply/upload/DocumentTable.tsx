@@ -5,7 +5,8 @@
 // "Download" shows 1 notice above the table. The photo and the signature are not rows.
 import type { DraftView } from '@prb/application/form';
 import { Notice, t, type Lang } from '@prb/ui';
-import { useCallback, useState, type ReactElement } from 'react';
+import { Fragment, useCallback, useState, type ReactElement } from 'react';
+import { DetailsRow, type DetailInputs } from './DetailsRow';
 import { DocumentRow } from './DocumentRow';
 import { useUploadQueue, type UploadCalls, type UploadQueue } from './useUpload';
 
@@ -27,6 +28,8 @@ export interface DocumentTableProps {
   locked?: boolean | undefined;
   /** false: no Download for an uploaded file (the edit page before the save, R1-85). */
   download?: boolean | undefined;
+  /** The details as inputs (R1-153). undefined: as text. */
+  details?: DetailInputs | undefined;
   /** The API calls of the edit window (R1-85). */
   calls?: UploadCalls | undefined;
 }
@@ -76,28 +79,36 @@ export function DocumentTable(props: DocumentTableProps): ReactElement | null {
           </thead>
           <tbody>
             {view.documents.map((document) => (
-              <DocumentRow
-                key={document.slot}
-                lang={lang}
-                driveCode={view.driveCode}
-                closesAt={view.closesAt}
-                editLater={view.editWindow !== null}
-                form={view.form}
-                document={document}
-                file={view.files.find((file) => file.slot === document.slot)}
-                editable={editable}
-                missing={missingOf?.(document.slot)}
-                queue={queue}
-                versionOf={versionOf}
-                setVersion={setVersion}
-                onChecked={onChecked ?? NO_CHECK}
-                onError={onError}
-                onBusy={props.onBusy}
-                locked={props.locked}
-                onDownloadFailed={onDownloadFailed}
-                download={props.download}
-                calls={props.calls}
-              />
+              <Fragment key={document.slot}>
+                <DocumentRow
+                  lang={lang}
+                  driveCode={view.driveCode}
+                  closesAt={view.closesAt}
+                  editLater={view.editWindow !== null}
+                  form={view.form}
+                  document={document}
+                  file={view.files.find((file) => file.slot === document.slot)}
+                  editable={editable}
+                  missing={missingOf?.(document.slot)}
+                  queue={queue}
+                  versionOf={versionOf}
+                  setVersion={setVersion}
+                  onChecked={onChecked ?? NO_CHECK}
+                  onError={onError}
+                  onBusy={props.onBusy}
+                  locked={props.locked}
+                  onDownloadFailed={onDownloadFailed}
+                  download={props.download}
+                  calls={props.calls}
+                />
+                <DetailsRow
+                  lang={lang}
+                  view={view}
+                  document={document}
+                  editable={editable}
+                  inputs={props.details}
+                />
+              </Fragment>
             ))}
           </tbody>
         </table>

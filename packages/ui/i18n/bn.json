@@ -946,5 +946,8 @@
   "apply.examYear.missing": "আপনার প্রোফাইলে নেই",
   "apply.examYear.add": "আপনার প্রোফাইলের শিক্ষাগত যোগ্যতা বিভাগে \"{level}\" স্তরটি (বা অন্য বোর্ডের সমতুল্য পরীক্ষা) যোগ করুন।",
   "apply.examYear.link": "শিক্ষাগত যোগ্যতা বিভাগ খুলুন",
-  "apply.examYear.required": "{label} আপনার প্রোফাইলে নেই। শিক্ষাগত যোগ্যতা বিভাগে এটি যোগ করুন।"
+  "apply.examYear.required": "{label} আপনার প্রোফাইলে নেই। শিক্ষাগত যোগ্যতা বিভাগে এটি যোগ করুন।",
+  "apply.error.future_date": "\"{label}\" {day}-এর পরে হতে পারবে না।",
+  "submit.error.details": "বাকি আছে: {details}।",
+  "submit.error.rules": "যে শর্ত পূরণ হয়নি: {rules}।"
 }
