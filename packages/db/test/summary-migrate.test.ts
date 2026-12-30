@@ -124,6 +124,7 @@ describe('migration 0003 on the databases of R1-03', () => {
       '0039_summary_edit_count',
       '0040_drive_official_pdf',
       '0041_profile_obc_community',
+      '0042_account_identity_change',
     ]);
     const drives = await migrateAllDrives({ url: world.migratorUrl });
     // The drive also gets the file 0004 (R1-04 Q6 answer (2026-12-07): no DELETE for prb_app).
@@ -221,7 +222,9 @@ describe('migration 0003 on the databases of R1-03', () => {
           r.name !== '0039_summary_edit_count' &&
           r.name !== '0040_drive_official_pdf' &&
           // R1-142: the column obc_community, not a summary column.
-          r.name !== '0041_profile_obc_community',
+          r.name !== '0041_profile_obc_community' &&
+          // R1-152: a grant and a trigger of candidate_account.
+          r.name !== '0042_account_identity_change',
       ),
     ).toEqual(historyBefore.central);
     expect(

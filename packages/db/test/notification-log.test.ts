@@ -271,6 +271,7 @@ describe('the central table notification_log', () => {
         '0039_summary_edit_count',
         '0040_drive_official_pdf',
         '0041_profile_obc_community',
+        '0042_account_identity_change',
       ],
     });
     await withClient(async (client) => {

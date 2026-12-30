@@ -169,6 +169,7 @@ describe('R1-06 the central table candidate_account', () => {
         '0039_summary_edit_count',
         '0040_drive_official_pdf',
         '0041_profile_obc_community',
+        '0042_account_identity_change',
       ],
     });
 
@@ -336,10 +337,11 @@ describe('R1-06 the central table candidate_account', () => {
       texts.push(truncate.text);
       expect(await accountIds(), '(b)').toEqual([account.id]);
 
-      // (b2) UPDATE of a column that the store never changes (name) as prb_app.
+      // (b2) UPDATE of a column that the store never changes (registration_no; until R1-152 this was
+      // the name) as prb_app.
       const rename = await failure(
         inCandidateActor(app, (trx) =>
-          sql`update candidate_account set name = ${'RENAMED'} where id = ${account.id}`.execute(
+          sql`update candidate_account set registration_no = ${'WBPRB26R0000099'} where id = ${account.id}`.execute(
             trx,
           ),
         ),

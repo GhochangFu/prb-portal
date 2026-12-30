@@ -119,6 +119,7 @@ describe('the support of the test world', () => {
       '0039_summary_edit_count',
       '0040_drive_official_pdf',
       '0041_profile_obc_community',
+      '0042_account_identity_change',
     ]);
     expect(await history(DRIVE)).toEqual([
       '0001_standard_schema',
