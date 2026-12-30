@@ -165,6 +165,15 @@
         }
       }
     },
+    "profile-preview": {
+      "title": "Profile: check your details",
+      "lead": "The page shows your full profile. Read each detail. To correct a detail, select \"Change\" in its section.",
+      "fields": {
+        "confirm": {
+          "action": "Select this button when each detail is correct. Then you can apply."
+        }
+      }
+    },
     "advertisement": {
       "title": "Open the recruitment",
       "lead": "Open the advertisement of this recruitment and read it. The advertisement is the correct text for all rules and dates.",
