@@ -55,6 +55,7 @@ interface EntryRow {
   decided_at: Date | null;
   decided_by: string | null;
   decision_reason: string | null;
+  reopened: boolean;
 }
 
 function entries(): Promise<EntryRow[]> {
@@ -187,6 +188,23 @@ describe('the duplicate check after a change of the identity', () => {
         decided_at: null,
         decided_by: null,
         decision_reason: null,
+        reopened: true,
+      },
+    ]);
+    expect(decided[0]?.reopened).toBe(false);
+    // 1 event of the entry says that the check took the decision away (no name, no date).
+    const events = await adminRows(world, (admin) =>
+      admin.query<Record<string, unknown>>(
+        "select actor_id, object_type, object_id, old_value, new_value from audit_event where action = 'duplicate.reopen'",
+      ),
+    );
+    expect(events).toEqual([
+      {
+        actor_id: 'duplicate-check',
+        object_type: 'duplicate_entry',
+        object_id: entry.id,
+        old_value: { status: 'not_duplicate' },
+        new_value: { status: 'open' },
       },
     ]);
     // The score is the score of the values of now (before: 100).

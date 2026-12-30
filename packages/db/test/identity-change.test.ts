@@ -128,6 +128,7 @@ describe('the change of the name and the date of birth in the database', () => {
         'decision_reason',
         'detected_at',
         'match_fields',
+        'reopened',
         'score',
         'status',
       ]);

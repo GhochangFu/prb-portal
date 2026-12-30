@@ -90,6 +90,8 @@ export interface DuplicateE2e {
     body?: { reasonCode: string; reason: string },
     atMs?: number,
   ): Promise<void>;
+  // The state of the entry after the check opened it again (R1-152).
+  reopen(entryId: string): Promise<void>;
   revokeDuplicateCheck(name: SeedName): Promise<void>;
   fq(): Promise<{ q: Record<QueueName, string>; a: SeedCandidate[] }>;
   pg(): Promise<string[]>;
@@ -203,7 +205,7 @@ async function clearTotpSteps(): Promise<void> {
 }
 
 // Takes away (on false) or gives back (on true) a right of prb_app that a test can take away. The
-// grants are the grants of the migrations 0001 and 0010.
+// grants are the grants of the migrations 0001, 0010 and 0042.
 async function setRight(c: pg.Client, right: Right, on: boolean): Promise<void> {
   if (right === 'audit-insert') {
     await (on
@@ -213,7 +215,7 @@ async function setRight(c: pg.Client, right: Right, on: boolean): Promise<void> 
   }
   await (on
     ? c.query(
-        'grant update (status, decided_at, decided_by, decision_reason) on public.duplicate_entry to prb_app',
+        'grant update (status, decided_at, decided_by, decision_reason, score, match_fields, detected_at, reopened) on public.duplicate_entry to prb_app',
       )
     : c.query('revoke update on public.duplicate_entry from prb_app'));
 }
@@ -367,6 +369,14 @@ export function duplicateWorld(world: World, playwright: { request: APIRequest }
     },
     unlink(by, entryId, body = UL1, atMs = T26 - HOUR_MS / 2) {
       return postAs(by, atMs, `${DUPLICATES}/${entryId}/unlink`, { ...body });
+    },
+    async reopen(entryId) {
+      await guardOff((c) =>
+        c.query(
+          "update public.duplicate_entry set status = 'open', reopened = true, decided_at = null, decided_by = null, decision_reason = null where id = $1",
+          [entryId],
+        ),
+      );
     },
     async revokeDuplicateCheck(name) {
       const staffId = world.seeded(name).id;

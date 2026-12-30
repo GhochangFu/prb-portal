@@ -8,6 +8,7 @@ import { PairActionForm } from '../components/duplicates/PairActionForm.js';
 import { PairTable } from '../components/duplicates/PairTable.js';
 import { QueueFilterForm } from '../components/duplicates/QueueFilterForm.js';
 import { QueueTable } from '../components/duplicates/QueueTable.js';
+import { ReopenedNote } from '../components/duplicates/ReopenedNote.js';
 import {
   DUPLICATE_NOTICES,
   pairFormErrors,
@@ -180,6 +181,7 @@ const PAIR: DuplicatePairAnswer = {
       motherName: 'MITA MONDAL',
     },
   ],
+  reopened: false,
   decision: null,
   unlink: null,
 };
@@ -196,6 +198,16 @@ function fieldHtml(html: string, id: string): string {
 }
 
 describe('the components of the pair page', () => {
+  it('TC-R1-152-68 only an open pair that opened again has the note', () => {
+    const note = (pair: DuplicatePairAnswer): string =>
+      renderToStaticMarkup(<ReopenedNote pair={pair} />);
+    expect(note(PAIR)).toBe('');
+    expect(note({ ...PAIR, reopened: true, status: 'not_duplicate' })).toBe('');
+    const html = note({ ...PAIR, reopened: true });
+    expect(html).toContain('Staff decided before that these are 2 different persons.');
+    expect(html).toContain('changed the name or the date of birth');
+  });
+
   it('TC-R1-26-60 (table) the pair table has a caption, column heads and a row head for each field', () => {
     const html = renderToStaticMarkup(<PairTable rows={pairRows(PAIR)} />);
     expect(texts(html, /<caption[^>]*>(.*?)<\/caption>/g)).toEqual(['The 2 candidate accounts']);

@@ -54,6 +54,7 @@ const ENTRY_UPDATABLE = [
   'decided_at',
   'decided_by',
   'decision_reason',
+  'reopened',
 ];
 
 // column, type, null allowed (in the order of the table)
@@ -69,6 +70,8 @@ const COLUMNS: Record<string, [string, string, boolean][]> = {
     ['decided_at', 'timestamp with time zone', true],
     ['decided_by', 'uuid', true],
     ['decision_reason', 'text', true],
+    // R1-152 (0042): the check opened the pair again.
+    ['reopened', 'boolean', false],
   ],
   candidate_link: [
     ['id', 'uuid', false],

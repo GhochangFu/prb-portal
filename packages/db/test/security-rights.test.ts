@@ -96,7 +96,7 @@ const APP_CENTRAL = [
   // The jobs of the worker.
   ...insert('notification_log', 'duplicate_check_work', 'duplicate_entry'),
   // R1-152: the check opens a decided pair again.
-  ...update('duplicate_entry', 'score', 'match_fields', 'detected_at'),
+  ...update('duplicate_entry', 'score', 'match_fields', 'detected_at', 'reopened'),
   ...update('duplicate_check_work', 'processed_at'),
   ...update('hold_check_work', 'processed_at', 'attempts', 'next_attempt_at', 'failed_at'),
   ...insert('candidate_summary', 'drive_statistic', 'drive_statistic_run'),

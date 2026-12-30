@@ -36,12 +36,19 @@ describe('a decided pair after a change of the identity', () => {
     expect((await ub(m, e12, UL1, { cookie })).status).toBe(200);
     expect(await read()).toMatchObject({
       status: 'not_duplicate',
+      reopened: false,
       decision: { decision: 'duplicate' },
       unlink: { reason: UL1.reason },
     });
 
     await rename(800, 'ANANYA MONDOL');
-    expect(await read()).toMatchObject({ status: 'open', decision: null, unlink: null });
+    expect(await read()).toMatchObject({
+      status: 'open',
+      reopened: true,
+      decision: null,
+      // The staff member sees the earlier unlink before the new decision.
+      unlink: { reasonCode: UL1.reasonCode, reason: UL1.reason, unlinkedBy: { name: 'ARUP SEN' } },
+    });
     expect((await entryRow(w, e12))?.decided_at).toBeNull();
 
     // The new decision is on the page, not the old link.
