@@ -147,8 +147,7 @@ export const EDU1 = [
 // R1-152: the application form takes the 3 exam years of a drive from the profile, so the candidate of
 // a drive test has the 3 levels.
 export const EDU3 = [
-  { ...EDU1[0], year: 2011 },
-  { ...EDU1[1], year: 2013 },
+  ...EDU1.map((item) => ({ ...item, year: item.level === 'madhyamik' ? 2011 : 2013 })),
   {
     level: 'graduation',
     board: 'Example University',

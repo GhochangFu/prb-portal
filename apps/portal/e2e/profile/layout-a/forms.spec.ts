@@ -128,30 +128,23 @@ test.describe('the edit forms of the profile in layout A', () => {
     expect(await styleOf(h3, 'text-transform')).toBe('uppercase');
 
     const ro = page.locator('#personal form .rb-rofield');
-    // R1-93: the 3rd read-only value is the locked state of permanent residence.
-    await expect(ro).toHaveCount(3);
-    await expect(ro.nth(2).locator('.rb-label')).toHaveText('State of permanent residence');
-    await expect(ro.nth(2).locator('.rb-rofield-value')).toHaveText('West Bengal');
-    const name = ro.nth(0);
-    await expect(name.locator('.rb-label')).toHaveText("Candidate's name");
-    await expect(name.locator('.rb-rofield-value')).toHaveText('ANANYA MONDAL');
-    await expect(name.locator('.rb-hint')).toHaveText('As in your Madhyamik admit card');
-    const label = await boxOf(name.locator('.rb-label'));
-    const hint = await boxOf(name.locator('.rb-hint'));
-    const value = await boxOf(name.locator('.rb-rofield-value'));
-    // R1-141: the label, the box, then the hint; the boxes of the name and the date of birth agree.
-    expect(value.top).toBeGreaterThanOrEqual(label.bottom - 0.5);
-    expect(hint.top).toBeGreaterThanOrEqual(value.bottom - 0.5);
-    const birth = await boxOf(ro.nth(1).locator('.rb-rofield-value'));
-    near(birth.top, value.top, 'date of birth box top');
-    near(birth.bottom, value.bottom, 'date of birth box bottom');
-    await expect(ro.nth(1).locator('.rb-label')).toHaveText('Date of birth');
-    await expect(ro.nth(1).locator('.rb-rofield-value')).toHaveText('14 August 2003');
-    for (const index of [0, 1]) {
-      expect(await styleOf(ro.nth(index).locator('.rb-rofield-value'), 'border-top-style')).toBe(
-        'dashed',
-      );
-      await expect(ro.nth(index).locator('input')).toHaveCount(0);
+    // R1-93: the locked state of permanent residence is the only read-only value.
+    await expect(ro).toHaveCount(1);
+    await expect(ro.locator('.rb-label')).toHaveText('State of permanent residence');
+    await expect(ro.locator('.rb-rofield-value')).toHaveText('West Bengal');
+    // R1-152: the name and the date of birth are inputs before the first submitted application. The
+    // boxes of the 2 fields are level.
+    const name = page.locator('#name');
+    await expect(name).toHaveValue('ANANYA MONDAL');
+    await expect(name).toHaveAccessibleDescription(/As in your Madhyamik admit card/);
+    await expect(page.locator('#dateOfBirth-day')).toHaveValue('14');
+    await expect(page.locator('#dateOfBirth-month')).toHaveValue('08');
+    await expect(page.locator('#dateOfBirth-year')).toHaveValue('2003');
+    const value = await boxOf(name);
+    for (const part of ['day', 'month', 'year']) {
+      const birth = await boxOf(page.locator(`#dateOfBirth-${part}`));
+      near(birth.top, value.top, `date of birth ${part} box top`);
+      near(birth.bottom, value.bottom, `date of birth ${part} box bottom`);
     }
 
     expect(await columnsOf(grid(page, 'fatherName'))).toBe(3);
@@ -168,7 +161,10 @@ test.describe('the edit forms of the profile in layout A', () => {
     for (const id of ones) near((await cellBox(page, id)).width, c, `${id} width`);
 
     const order = ['fatherName', 'motherName', ...ones];
-    expect(await controlIds(page)).toStrictEqual(order);
+    expect(await controlIds(page)).toStrictEqual([
+      ...['name', 'dateOfBirth-day', 'dateOfBirth-month', 'dateOfBirth-year'],
+      ...order,
+    ]);
     for (let i = 1; i < order.length; i += 1) {
       const a = await cellBox(page, order[i - 1] ?? '');
       const b = await cellBox(page, order[i] ?? '');
@@ -515,6 +511,8 @@ test.describe('the edit forms of the profile in layout A', () => {
             );
             for (const item of sizes) {
               expect(item.height, `${at} ${item.id} height`).toBeGreaterThanOrEqual(44 - 0.5);
+              // R1-152: the 3 boxes of the date of birth share 1 row.
+              if (item.id.startsWith('dateOfBirth-')) continue;
               near(item.width, item.grid ?? -100, `${at} ${item.id} width`);
             }
             expect(
@@ -615,8 +613,9 @@ test.describe('the edit forms of the profile in layout A', () => {
     await page.goto('/profile?edit=personal#personal');
     await atTop(page, '#personal');
     const parts: Locator[] = [
-      page.locator('#personal .rb-rofield').nth(0),
-      page.locator('#personal .rb-rofield').nth(1),
+      page.locator('#name'),
+      page.locator('#dateOfBirth-day'),
+      page.locator('#personal .rb-rofield'),
       ...['fatherName', 'motherName', 'gender', 'category', 'maritalStatus', 'religion'].map((id) =>
         page.locator(`#${id}`),
       ),

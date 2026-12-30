@@ -24,7 +24,7 @@ import {
 } from '../drives/submit-world';
 import { DOCS, FILES_ORIGIN, P1, P7, T1, T_DOCS, type Upload } from '../drives/upload-world';
 import { emptyA2 } from '../layout-a/world-a';
-import { A2, AA1, ADDR1, ADDR2, EDU1, ORIGIN, type AccountInput } from '../world';
+import { A2, AA1, ADDR1, ADDR2, EDU3, ORIGIN, type AccountInput } from '../world';
 import { langPath } from './screens-world';
 
 type Lang = 'en' | 'bn';
@@ -53,7 +53,7 @@ const STORED = [
   ADDR1.railwayStation,
   ADDR2.postOffice,
   ADDR2.railwayStation,
-  ...EDU1.flatMap(({ board, rollNumber }) => [board, rollNumber ?? '']),
+  ...EDU3.flatMap(({ board, rollNumber }) => [board, rollNumber ?? '']),
   'A+',
   'Sarna',
   // The signs of the 2 summaries, and the examples of a signature.

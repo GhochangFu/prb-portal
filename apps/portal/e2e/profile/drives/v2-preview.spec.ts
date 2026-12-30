@@ -262,6 +262,7 @@ test.describe('the v2 preview and submit', () => {
     const levels = [
       'profile.education.level.madhyamik',
       'profile.education.level.higher_secondary',
+      'profile.education.level.graduation',
     ] as const;
     for (const [index, item] of stored.education.entries()) {
       const text = group(levels[index] ?? levels[0]) ?? '';

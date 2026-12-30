@@ -296,6 +296,8 @@ test.describe('the accessibility of the profile in layout A', () => {
     test.setTimeout(120_000);
     await oldA1(page, world, { aadhaar: true });
     const expected = [
+      // R1-152: the link to the preview of the profile.
+      'See all your details on one page',
       'Personal details',
       'Contact details (Complete)',
       'Address (Complete)',
@@ -420,6 +422,11 @@ test.describe('the accessibility of the profile in layout A', () => {
         expect(expected.slice(-2), at).toEqual([primary, t('en', 'profile.cancel')]);
         if (form.query === '?edit=personal') {
           expect(expected, at).toEqual([
+            // R1-152: the name and the date of birth are inputs before the first submit.
+            'name',
+            'dateOfBirth-day',
+            'dateOfBirth-month',
+            'dateOfBirth-year',
             'fatherName',
             'motherName',
             'gender',
@@ -465,7 +472,10 @@ test.describe('the accessibility of the profile in layout A', () => {
           const right =
             Math.min(first.bottom, second.bottom) - Math.max(first.top, second.top) > 0.5 &&
             second.left > first.left;
-          if (name === '1280') expect.soft(under || right, pair).toBe(true);
+          // R1-152: the 3 boxes of the date of birth are in 1 row at each width.
+          const date =
+            same && [stops[index - 1], stops[index]].every((id) => id?.startsWith('dateOfBirth-'));
+          if (name === '1280' || date) expect.soft(under || right, pair).toBe(true);
           else expect.soft(under, pair).toBe(true);
         }
       }

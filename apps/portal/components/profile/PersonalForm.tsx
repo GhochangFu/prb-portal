@@ -180,7 +180,7 @@ export function PersonalForm({
       changeNotice={<ChangeNotice lang={lang} applications={applications} />}
     >
       <GroupHeading lang={lang} title={t(lang, 'profile.accountDetails')} />
-      <p className="rb-profile-note">
+      <p className="rb-profile-identity-note">
         {t(lang, identityLocked ? 'profile.identity.locked' : 'profile.identity.hint')}
       </p>
       {identityLocked ? (
