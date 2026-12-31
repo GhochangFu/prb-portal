@@ -45,6 +45,49 @@ test('TC-R1-161-16 the choice of the menu size stays on the next page and keeps 
   expect(await widthOfMenu(page)).toBe(64);
 });
 
+test('TC-R1-161-07 the choice of a person wins against the width of the screen', async ({
+  page,
+  world,
+}) => {
+  await world.seed('SA1');
+  await world.logIn(page, 'SA1');
+  for (const width of [768, 1024, 1199]) {
+    await page.context().clearCookies({ name: 'prb_console_menu' });
+    await page.setViewportSize({ width, height: 768 });
+    await page.goto('/drives');
+    await page.locator('.rb-console[data-ready]').waitFor({ state: 'attached' });
+    expect(await widthOfMenu(page), String(width)).toBe(64);
+    const saved = page.waitForResponse((res) => new URL(res.url()).pathname === '/menu-size');
+    await page.getByRole('button', { name: 'Show the full menu' }).click();
+    await saved;
+    await expect.poll(() => widthOfMenu(page), String(width)).toBe(240);
+    await page.reload();
+    expect(await widthOfMenu(page), `${String(width)} after a reload`).toBe(240);
+    await expect(page.getByRole('button', { name: 'Make the menu small' })).toBeVisible();
+    const over = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(over, `${String(width)} sideways scroll`).toBeLessThanOrEqual(0);
+  }
+});
+
+test('TC-R1-161-10 Escape hides the name of an icon of the small menu', async ({ page, world }) => {
+  await world.seed('SA1');
+  await world.logIn(page, 'SA1');
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.goto('/drives');
+  await page.locator('.rb-console[data-ready]').waitFor({ state: 'attached' });
+  const link = page
+    .getByRole('navigation', { name: 'Console' })
+    .getByRole('link', { name: 'Audit log' });
+  const shown = async (): Promise<boolean> =>
+    ((await link.locator('span').boundingBox())?.width ?? 0) > 20;
+  await link.hover();
+  await expect.poll(shown).toBe(true);
+  await page.keyboard.press('Escape');
+  await expect.poll(shown).toBe(false);
+});
+
 test('TC-R1-161-15 with no JavaScript the menu, its size and the display settings work', async ({
   browser,
   page,

@@ -162,6 +162,14 @@ test('TC-R1-38-71 the side menu is full, small or behind Menu by the width of th
   await expect(side).toBeHidden();
   await expect(menu).toBeVisible();
   await expect(menu).toHaveAttribute('aria-expanded', 'false');
+  // The drive switch has its own row with the full width.
+  const drive = await page.locator('.rb-console-drive').boundingBox();
+  const content = await page.locator('.rb-console-drive').evaluate((element) => {
+    const row = element.parentElement as HTMLElement;
+    const style = getComputedStyle(row);
+    return row.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+  });
+  expect(Math.abs((drive?.width ?? 0) - content)).toBeLessThanOrEqual(1);
 
   await menu.click();
   const links = nav.getByRole('link');

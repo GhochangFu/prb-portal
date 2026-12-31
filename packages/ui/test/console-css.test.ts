@@ -130,10 +130,21 @@ describe('console.css', () => {
       rulesWith(rules, selector).filter((rule) =>
         rule.declarations.some((d) => d.property === 'width'),
       );
-    const chosen = widthIn(".rb-console[data-menu='small'] .rb-console-side");
+    const chosen = widthIn(".rb-root.rb-console[data-menu='small'] .rb-console-side");
     expect(chosen.map((rule) => rule.media)).toEqual([['(width >= 48rem)']]);
-    const auto = widthIn('.rb-console:not([data-menu]) .rb-console-side');
+    const auto = widthIn('.rb-root.rb-console:not([data-menu]) .rb-console-side');
     expect(auto.map((rule) => rule.media)).toEqual([['(48rem <= width < 75rem)']]);
+  });
+
+  it('TC-R1-161-07 and -10 a rule on the state of the shell does not match the body', () => {
+    // The body also has the class rb-console, but never a data attribute of the shell.
+    const state = rules
+      .flatMap((rule) => rule.selectors)
+      .filter((selector) => /data-(menu|tips)/.test(selector));
+    expect(state.length).toBeGreaterThan(5);
+    for (const selector of state) {
+      expect(selector).toMatch(/\.rb-root\.rb-console(\[data-|:not\(\[data-)/);
+    }
   });
 
   it('TC-R1-38-05 hides the side menu of a phone only when it is closed', () => {
