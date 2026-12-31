@@ -7,21 +7,23 @@ the colours are in [reference.md](reference.md). The sample is [sample.html](sam
 browser, no network is necessary. The yellow bar at the top is only for the sample. It is not a part of the
 console.
 
-No code of stage 2 starts before the owner answers the questions in section 7.
+The owner answered the questions on 2026-12-31 (section 1). No code of stage 2 starts before the owner
+confirms the sample.
 
-## 1. The questions for the owner, in short
+## 1. The answers of the owner (2026-12-31)
 
-| No. | Question                                  | Recommendation                                             |
-| --- | ----------------------------------------- | ---------------------------------------------------------- |
-| Q1  | Which colour set?                         | Set 1, green with a graphite header                        |
-| Q2  | The coloured bar with links to the groups | No bar                                                     |
-| Q3  | The size of the menu at the first visit   | Full from 1200 px, small from 768 to 1199 px               |
-| Q4  | The height of fields and buttons          | 36 px on a desktop, 44 px on a phone                       |
-| Q5  | The 9 filters of the audit log            | All 9 visible, in 2 rows                                   |
-| Q6  | The long version page                     | 1 page with a list of its parts that stays visible         |
-| Q7  | Long tables                               | The table has its own scroll box, with a fixed heading     |
+| No. | Question                                  | Answer                                                              |
+| --- | ----------------------------------------- | ------------------------------------------------------------------- |
+| Q1  | Which colour set?                         | (a) Set 1, green with a graphite header                             |
+| Q2  | The coloured bar with links to the groups | (b) Show the bar. The recommendation was no bar                     |
+| Q3  | The size of the menu at the first visit   | (a) Full from 1200 px, small from 768 to 1199 px, a button on a phone |
+| Q4  | The height of fields and buttons          | (a) 36 px on a desktop, 44 px on a phone                            |
+| Q5  | The 9 filters of the audit log            | (a) All 9 visible, in 2 rows                                        |
+| Q6  | The long version page                     | (a) 1 page with a list of its parts that stays visible              |
+| Q7  | Long tables                               | (a) The table has its own scroll box, with a fixed heading          |
 
-The options are in section 7.
+The options are in section 7. To see the sample with these answers, select "1 Green" and "Colour bar" in the
+yellow bar.
 
 ## 2. What the sample changes from the reference
 
@@ -50,7 +52,7 @@ tests. Then the code.
 | `packages/ui/src/styles/fonts.css`, `assets/fonts/`, `scripts/copy-assets.mjs`, `src/testing/files.ts` | IBM Plex Sans and IBM Plex Mono with their licence (OFL). Bengali text keeps Noto Sans Bengali |
 | `packages/ui/src/primitives/Icon.tsx` | New icons for the menu and the actions. The present 25 icons stay the same |
 | `packages/ui/src/console/ConsoleShell.tsx`, `ConsoleSideNav.tsx`, `text.ts` | Header, menu with groups, footer. New texts: the group titles and the labels of the frame |
-| `packages/ui/src/console/` (new files) | `DisplayMenu` (text size and theme in 1 menu), `PageStrip` (breadcrumb, title, action), `navSize` (the cookie) |
+| `packages/ui/src/console/` (new files) | `GroupBar` (the coloured bar with links to the groups, answer Q2), `DisplayMenu` (text size and theme in 1 menu), `PageStrip` (breadcrumb, title, action), `navSize` (the cookie) |
 | `packages/ui/src/fixtures/console.tsx`, `apps/ui-gallery` | Examples of the new parts |
 | `apps/console/lib/navigation.ts` | The group of each item. The selected item is the longest link that starts the path. Thus 1 drive selects "Drive configuration", and `/contact-changes/requests` does not select "Contact changes" |
 | `apps/console/app/layout.tsx`, `lib/shell-context.ts` | Read the cookie and give the frame its first size |
@@ -80,6 +82,8 @@ have no page now, so the menu does not show them.
 - The contrast of each pair of the new tokens, in Light and Dark.
 - A group with no visible item shows no title. Each page below a function selects the correct item.
 - The cookie: `full`, `small`, no value, a wrong value, a very long value, 2 values.
+- The coloured bar: a group with no visible item has no link, the group of the page is selected, and the bar
+  has its own name for a screen reader.
 - The menu with a keyboard, small and full; the drawer on a phone; Escape; the return of the focus.
 - The same frame with no JavaScript.
 - Each selector of `console.css` starts with `.rb-console`.
@@ -162,11 +166,14 @@ API and no permission changes.
 | No JavaScript | The display menu is a `details` element with the present form. The menu button is a form. On a phone the menu opens in the page. The sample itself needs JavaScript, so this needs a test in stage 2 |
 | A row action has the same short text many times | The visible text is short. The full name stays for a screen reader, for example "View the pair" and the number |
 | Fixed parts cover the focus | `scroll-padding`, and a keyboard test on each long page |
+| The coloured bar takes about 40 px and repeats the menu | It is low, and the skip link goes past it. The test "the table starts on the first screen" includes the bar |
 | Large text ("A+") and small screens | The checks at 320 px and with "A+" are part of each pull request |
 | Many browser tests change at the same time | The helper files change first. Each test keeps its check. No test is deleted |
 | Between the pull requests the console has a mixed look | Each pull request works alone. The owner can go live after the third one |
 
-## 7. The questions for the owner
+## 7. The questions and their options
+
+The answers are in section 1.
 
 **Q1. Which colour set?** (Switch in the yellow bar.)
 
