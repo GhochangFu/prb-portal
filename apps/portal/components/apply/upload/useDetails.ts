@@ -20,7 +20,13 @@ import { applyLogInHref } from '../../../lib/drive-paths';
 import { requestSettle, useAnnounce } from '../ApplyLive';
 import { browserDayOf } from '../../../lib/browser-day';
 import { readSectionValues } from '../formValues';
-import { profileOf, shownErrorsOf, type ShownError } from '../useDraftSave';
+import {
+  brokenRulesOf,
+  profileOf,
+  shownErrorsOf,
+  type BrokenRule,
+  type ShownError,
+} from '../useDraftSave';
 import type { UploadQueue } from './useUpload';
 
 export interface DetailsControl {
@@ -40,6 +46,8 @@ export interface DetailsControl {
   check: () => ShownError[];
   /** Saves the typed values in the queue. true: they are saved, or they did not change. */
   save: () => Promise<boolean>;
+  /** R1-157: the rules that the saved answers break. */
+  broken: () => BrokenRule[];
   /** The queue of the page; each task first saves the typed values. */
   queue: UploadQueue;
 }
@@ -75,6 +83,8 @@ export function useDetails(options: {
   const [notice, setNotice] = useState<MessageKey | undefined>(undefined);
   /** The values of the last save, or of the view. */
   const saved = useRef<string>('');
+  /** The view with the eligibility of the last save. */
+  const judged = useRef<DraftView>(view);
   /** true: the next view of the server replaces the typed values. */
   const reload = useRef(false);
 
@@ -84,6 +94,7 @@ export function useDetails(options: {
   // The view of the server is the last state that is saved.
   useEffect(() => {
     saved.current = storedText;
+    judged.current = view;
     if (!reload.current) return;
     reload.current = false;
     setVisible(view.visibleFields);
@@ -154,6 +165,7 @@ export function useDetails(options: {
     switch (result.status) {
       case 'saved':
         saved.current = text;
+        judged.current = result.view;
         setVersion(result.view.version);
         router.refresh();
         return true;
@@ -230,6 +242,7 @@ export function useDetails(options: {
     onChange,
     check,
     save,
+    broken: () => brokenRulesOf(lang, judged.current),
     queue: active ? queueWithSave : queue,
   };
 }

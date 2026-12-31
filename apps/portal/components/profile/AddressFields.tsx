@@ -41,6 +41,7 @@ export function AddressFields({
         name={`${prefix}.${field}`}
         lang={lang}
         required
+        describedBy={`${prefix}-rules`}
         label={t(lang, `profile.field.${field}`)}
         defaultValue={stored?.[field] ?? ''}
         error={errorOf(`${prefix}-${field}`)}
@@ -51,6 +52,9 @@ export function AddressFields({
   return (
     <fieldset className="rb-fieldset rb-profile-block">
       <legend className="rb-legend">{legend}</legend>
+      <p className="rb-hint rb-field-rules" id={`${prefix}-rules`}>
+        {t(lang, 'profile.rules.address')}
+      </p>
       <FieldGrid>
         {text('line', 3, { icon: 'house' })}
         <MasterSelects

@@ -5,8 +5,17 @@
 // (div#rb-submit-notice: the Notice of @prb/ui cannot take the focus). After draft_changed and
 // profile_changed the preview mounts again: the same notice shows their message, with no focus
 // (the heading has it, and the live region reads the message).
-import type { DraftView } from '@prb/application/form';
-import { ErrorSummary, Icon, Notice, StepCard, TextField, t, type Lang } from '@prb/ui';
+import { PLACE_MAX, type DraftView } from '@prb/application/form';
+import {
+  ErrorSummary,
+  formatNumber,
+  Icon,
+  Notice,
+  StepCard,
+  TextField,
+  t,
+  type Lang,
+} from '@prb/ui';
 import { useEffect, useRef, useState, type ReactElement, type SyntheticEvent } from 'react';
 import { useDocumentTitle } from '../../account/useDocumentTitle';
 import { useSettleOnMount } from '../ApplyLive';
@@ -224,6 +233,7 @@ export function PreviewStep({
                 name="place"
                 lang={lang}
                 label={t(lang, 'preview.place')}
+                hint={t(lang, 'apply.hint.length', { max: formatNumber(PLACE_MAX, lang) })}
                 required
                 // No native maxLength: it counts UTF-16 units before NFC. useSubmit checks the place
                 // with parsePlace, as the server (50 code points after NFC).

@@ -15,6 +15,11 @@ export interface DraftRuleItem {
   value: LocalText | null;
   /** `{ years }` for min_service and min_age_after_service, else null. */
   params: Record<string, number> | null;
+  /**
+   * R1-157: only for `does_not_meet`: the last visible answer of the form that the rule reads. A rule
+   * that reads only profile values has none.
+   */
+  fieldId?: string;
 }
 
 /** The limits of a slot. `widthPx` and `heightPx` are null for a document. */

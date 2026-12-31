@@ -153,7 +153,8 @@ test.describe('R1-144 the guide of a drive', () => {
     expect(papers?.title.en).toBe('Height and pass');
     expect(papers?.fields.find(({ id }) => id === 'height_cm')).toMatchObject({
       label: { en: 'Height in cm' },
-      help: { en: 'Without shoes.' },
+      // R1-157: the page also shows the limits of a number.
+      help: { en: 'Without shoes. From 100 to 250.' },
     });
     // TC-R1-152-61: the year of the profile is a value of the page, not a field to fill.
     expect(guide.steps.flatMap(({ fields }) => fields).map(({ id }) => id)).not.toContain(

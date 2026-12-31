@@ -2,6 +2,7 @@ import { EDIT_PROFILE_FIELDS, editWindowStateOf, latestDayOf } from '@prb/drives
 import type { CandidateResult, DriveFacts, UploadFacts } from '@prb/drives';
 import { GENERIC_RULE_TEXT, ageRuleText, ageValueText, ruleText } from '@prb/eligibility';
 import type { AreaNames, DriveRuleItem } from '@prb/eligibility';
+import { conditionFields } from '@prb/rules';
 import type { LocalText, RuleConfig } from '@prb/rules';
 import { checklistOf } from './checklist.js';
 import { declarationOf } from './declaration.js';
@@ -118,6 +119,35 @@ function paramsOf(rule: EngineRule): Record<string, number> | null {
   const key = ownValue(SERVICE_LIMITS, rule.ruleId);
   const years = typeof key === 'string' && rule.limits !== null ? rule.limits[key] : undefined;
   return typeof years === 'number' ? { years } : null;
+}
+
+/** The fields that a rule reads: of the rule `age` and the service rules, those of the age bands. */
+function fieldsOfRule(rules: RuleConfig, ruleId: string): string[] {
+  if (ruleId === AGE_RULE || Object.hasOwn(SERVICE_LIMITS, ruleId)) {
+    return (rules.age?.bands ?? []).flatMap((band) => [
+      ...conditionFields(band.when),
+      ...(band.serviceFields === undefined
+        ? []
+        : [band.serviceFields.years, band.serviceFields.months, band.serviceFields.days]),
+    ]);
+  }
+  const rule = rules.eligibility.rules.find((item) => item.id === ruleId);
+  return rule === undefined ? [] : [...conditionFields(rule.when), ...conditionFields(rule.check)];
+}
+
+/** R1-157: `{ fieldId }` with the last visible answer that a rule with `does_not_meet` reads. */
+function answerOf(
+  rules: RuleConfig,
+  item: DriveRuleItem,
+  visibleFields: readonly string[],
+  fromProfile: readonly string[],
+): { fieldId?: string } {
+  if (item.outcome !== 'does_not_meet') return {};
+  const read = fieldsOfRule(rules, item.ruleId);
+  const answer = rules.form.fields.findLast(
+    ({ id }) => read.includes(id) && visibleFields.includes(id) && !fromProfile.includes(id),
+  );
+  return answer === undefined ? {} : { fieldId: answer.id };
 }
 
 function ruleItem(
@@ -291,9 +321,10 @@ export function buildDraftView(input: {
     sections: sectionStates(rules, draft.savedSections, draft.fieldValues, profile, result),
     eligibility: {
       overall: result.overall,
-      rules: result.rules.map((rule) =>
-        ruleItem(rules, rule, result, birthDate, onTextError, input.areaNames),
-      ),
+      rules: result.rules.map((rule) => {
+        const item = ruleItem(rules, rule, result, birthDate, onTextError, input.areaNames);
+        return { ...item, ...answerOf(rules, item, result.visibleFields, profile.fromProfile) };
+      }),
     },
     fee: 'rowId' in result.fee ? { onlinePaise: result.fee.online } : null,
     uploads: JSON.parse(JSON.stringify(facts.uploads)) as UploadFacts,

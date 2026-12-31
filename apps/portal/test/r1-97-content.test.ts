@@ -681,6 +681,18 @@ function withR1151(page: string, lang: Lang, name: string, list: readonly string
   return list.map((entry) => entry.replace(old, `text ${label('drives.lastDateNoFee')}`));
 }
 
+/** R1-157 (owner decision): the limits of an answer show before it. The recorded list has none of them. */
+function withoutLimits(lang: Lang, list: readonly string[]): string[] {
+  const rules = (
+    ['profile.rules.names', 'profile.rules.address', 'profile.rules.education'] as const
+  ).map((key) => `text ${t(lang, key)}`);
+  const limit =
+    lang === 'en'
+      ? /^text (From \d+ to \d+\.|\d+ characters or fewer\.)$/
+      : /^text ([০-৯]+ থেকে [০-৯]+-এর মধ্যে।|সর্বাধিক [০-৯]+টি অক্ষর।)$/;
+  return list.filter((entry) => !rules.includes(entry) && !limit.test(entry));
+}
+
 type Lists = Record<string, Record<string, string[]>>;
 
 async function listOf(state: PageState, lang: Lang): Promise<string[]> {
@@ -777,7 +789,10 @@ describe('the content of the inner pages', () => {
         for (const { name } of states) {
           const list = now[lang]?.[name] ?? [];
           expect(list.length, `${lang} ${name}`).toBeGreaterThan(0);
-          expect(comparable(withoutAdded(page, lang, list)), `${lang} ${name}`).toEqual(
+          expect(
+            comparable(withoutAdded(page, lang, withoutLimits(lang, list))),
+            `${lang} ${name}`,
+          ).toEqual(
             comparable(
               withR1153(
                 lang,

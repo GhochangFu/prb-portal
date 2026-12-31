@@ -691,7 +691,7 @@ export function beforeR1153Account(text: string): string {
     .replace('অ্যাডমিট কার্ডে বা শংসাপত্রে', 'অ্যাডমিট কার্ডে');
 }
 
-/** The messages before R1-85 (which came after R1-103) and before R1-131, R1-142, R1-144, R1-147, R1-150, R1-151, R1-152 and R1-153: with no new key, and with the old text. */
+/** The messages before R1-85 (which came after R1-103) and before R1-131, R1-142, R1-144, R1-147, R1-150, R1-151, R1-152, R1-153 and R1-157: with no new key, and with the old text. */
 function beforeR185(messages: Readonly<Record<string, string>>): Record<string, string> {
   const before: Record<string, string> = {};
   const lang = messages['footer.policyTerms'] === 'Terms of use' ? 'en' : 'bn';
@@ -707,6 +707,7 @@ function beforeR185(messages: Readonly<Record<string, string>>): Record<string, 
         ...R1_151_KEYS,
         ...R1_152_KEYS,
         ...R1_153_KEYS,
+        ...R1_157_KEYS,
       ].includes(key)
     )
       continue;
@@ -809,4 +810,15 @@ export const R1_153_KEYS: readonly string[] = [
   'pdf.documents.number',
   'pdf.documents.date',
   'pdf.documents.authority',
+];
+
+/** The new keys of R1-157, in the order of the files. */
+export const R1_157_KEYS: readonly string[] = [
+  'apply.hint.range',
+  'apply.hint.notFuture',
+  'apply.hint.length',
+  'apply.error.rule',
+  'profile.rules.names',
+  'profile.rules.address',
+  'profile.rules.education',
 ];

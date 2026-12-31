@@ -7,13 +7,21 @@ import {
   R1_151_KEYS,
   R1_152_KEYS,
   R1_153_KEYS,
+  R1_157_KEYS,
 } from './support/i18n-later.js';
 
 describe('the texts of R1-147', () => {
   it('TC-R1-147-30 each new key is in en and bn, at the end of the files (before R1-150 and R1-151)', () => {
     for (const messages of [en, bn] as Record<string, string>[]) {
       const keys = Object.keys(messages).filter(
-        (key) => ![...R1_150_KEYS, ...R1_151_KEYS, ...R1_152_KEYS, ...R1_153_KEYS].includes(key),
+        (key) =>
+          ![
+            ...R1_150_KEYS,
+            ...R1_151_KEYS,
+            ...R1_152_KEYS,
+            ...R1_153_KEYS,
+            ...R1_157_KEYS,
+          ].includes(key),
       );
       expect(keys.slice(-R1_147_KEYS.length)).toEqual(R1_147_KEYS);
       for (const key of R1_147_KEYS) expect(messages[key], key).toMatch(/\S/);
