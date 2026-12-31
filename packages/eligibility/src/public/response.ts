@@ -60,7 +60,12 @@ const publicAdvertisement = driveFacts.extend({
   rules: z.array(localText),
   moreRules: z.boolean(),
   documents: z.array(
-    z.object({ label: localText, when: localText.nullable(), file: documentRule }),
+    z.object({
+      label: localText,
+      when: localText.nullable(),
+      caption: localText.optional(),
+      file: documentRule,
+    }),
   ),
   posts: z.array(z.object({ names: localText, total: count })),
   // An API before R1-131 does not have the key.

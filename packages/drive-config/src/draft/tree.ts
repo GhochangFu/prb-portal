@@ -368,10 +368,15 @@ export function draftOtherParts(config: string): DraftOtherParts {
       type: textAt(field, 'type'),
       required: field.required === true,
       label: labelAt(field, 'label'),
+      ...(field.notFuture === true ? { notFuture: true as const } : {}),
     })),
     documents: listAt(rules, 'documents').map((document) => ({
       id: textAt(document, 'id'),
       label: labelAt(document, 'label'),
+      ...(document.caption === undefined ? {} : { caption: labelAt(document, 'caption') }),
+      ...(Array.isArray(document.details)
+        ? { details: document.details.filter((id) => typeof id === 'string') }
+        : {}),
     })),
     declarations: listAt(objectAt(tree, 'declaration'), 'items').map((item) => ({
       id: textAt(item, 'id'),

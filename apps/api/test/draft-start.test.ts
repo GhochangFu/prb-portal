@@ -74,6 +74,8 @@ const DRAFT_KEYS = [
   'declarations',
   'documents',
   'applicantName',
+  // R1-153: the latest date that a field "not in the future" accepts.
+  'latestDay',
 ].sort();
 
 // A new account CAND(1995-06-15, male, UR, IN-WB).

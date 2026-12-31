@@ -18,6 +18,7 @@ import {
   R1_97_KEYS,
   beforeR197,
   beforeR1103,
+  beforeR1153Account,
   beforeR1104,
 } from './support/i18n-later.js';
 
@@ -51,7 +52,11 @@ const FORBIDDEN = ['2027', '২০২৭', 'EFR', '49', '৪৯', 'Results', '�
 function readMessages(path: string): Messages {
   const messages = JSON.parse(readFileSync(join(repoDir, path), 'utf8')) as Messages;
   // R1-103 came later: it adds keys and removes 1 text of the home page.
-  return path.startsWith('packages/ui/') ? beforeR1103(messages) : messages;
+  if (path.startsWith('packages/ui/')) return beforeR1103(messages);
+  // R1-153 changes the words of the Madhyamik card in 1 text of the account.
+  return Object.fromEntries(
+    Object.entries(messages).map(([key, text]) => [key, beforeR1153Account(text)]),
+  );
 }
 
 function placeholdersOf(text: string): string[] {

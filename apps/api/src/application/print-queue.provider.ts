@@ -15,7 +15,7 @@ export const PRINT_COPY_JOB = 'print-copy';
 // BullMQ waits with no time limit for a Redis that is not ready: the add fails after 2 seconds.
 const ADD_TIMEOUT_MS = 2000;
 
-function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
+export function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
   let timer: NodeJS.Timeout | undefined;
   const timeout = new Promise<never>((_resolve, reject) => {
     timer = setTimeout(() => {
@@ -27,7 +27,7 @@ function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
   });
 }
 
-function ignore(): void {
+export function ignore(): void {
   // A failed add gives its error to the caller. The health check reports a lost Redis.
 }
 

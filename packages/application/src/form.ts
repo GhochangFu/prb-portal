@@ -13,6 +13,7 @@ export type { SaveBody } from './body.js';
 export { effectiveValues, mergeSection } from './merge.js';
 export { checkSection } from './check.js';
 export type { SectionCheck } from './check.js';
+export { detailColumnsOf, detailFieldsOf, detailsSectionOf } from './details.js';
 export { formRulesOf } from './form-rules.js';
 export { editFormRulesOf } from './edit-form-rules.js';
 // R1-93: the form hides an option that the value of the `limitBy` field does not allow.

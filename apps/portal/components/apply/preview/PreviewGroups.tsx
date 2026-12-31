@@ -11,6 +11,11 @@ import type { MouseEvent, ReactElement, ReactNode } from 'react';
 import { UPLOADS_STEP, sectionHref } from '../../../lib/drive-paths';
 import { requestSettle } from '../ApplyLive';
 import { profileLineText, readFieldsOf } from '../display';
+import { DocumentPreview } from '../files/DocumentPreview';
+import { formStepsOf } from '../steps';
+import { hasShownDetails } from '../upload/details';
+import { DetailsList } from '../upload/DetailsList';
+import { shownFileName } from '../upload/file-name';
 import { FilePreview } from '../upload/FilePreview';
 import { ProfileGroup } from './ProfileGroup';
 import { kindOf } from '../upload/slot';
@@ -36,6 +41,7 @@ function Group({
   rows: readonly Row[];
   /** The group of the pictures and the documents. */
   files?: boolean;
+  /** Below the rows; in the group of the files, above them (near the Edit link). */
   children?: ReactNode;
 }): ReactElement {
   const router = useRouter();
@@ -60,6 +66,7 @@ function Group({
           </a>
         )}
       </div>
+      {files ? children : null}
       <dl className={files ? 'rb-kv rb-preview-list rb-preview-files' : 'rb-kv rb-preview-list'}>
         {rows.map((row) => (
           <div key={row.key}>
@@ -68,7 +75,7 @@ function Group({
           </div>
         ))}
       </dl>
-      {children}
+      {files ? null : children}
     </div>
   );
 }
@@ -103,7 +110,7 @@ export function PreviewGroups({
   const fileTitle = t(lang, 'upload.stepTitle');
   return (
     <>
-      {view.form.sections.map((section, index) => {
+      {formStepsOf(view).map((section, index) => {
         // R1-93: no EWS line for a profile category EWS; its category says EWS.
         const rows: Row[] = readFieldsOf(view)
           .filter((field) => field.section === section.id && visible.has(field.id))
@@ -151,13 +158,45 @@ export function PreviewGroups({
               />
             );
           } else {
-            value = t(lang, 'preview.fileUploaded', {
-              size: formatFileSize(file.sizeBytes ?? 0, lang),
-            });
+            value = (
+              <>
+                {t(lang, 'preview.fileUploaded', {
+                  size: formatFileSize(file.sizeBytes ?? 0, lang),
+                })}
+                <DocumentPreview
+                  lang={lang}
+                  driveCode={view.driveCode}
+                  slot={file.slot}
+                  title={title}
+                  fileName={shownFileName(title, file.contentType)}
+                  checkedAt={file.checkedAt}
+                  maxBytes={file.limits.maxBytes}
+                />
+              </>
+            );
           }
-          return { key: file.slot, label: title, value };
+          const document = view.documents.find((item) => item.slot === file.slot);
+          return {
+            key: file.slot,
+            label: title,
+            value:
+              document?.details === undefined ? (
+                value
+              ) : (
+                <div data-details={file.slot}>
+                  {value}
+                  <DetailsList lang={lang} view={view} document={document} />
+                </div>
+              ),
+          };
         })}
-      />
+      >
+        {edit && hasShownDetails(view) ? (
+          <p className="rb-preview-note rb-preview-note-first">
+            {t(lang, 'upload.details.warning.text')}
+          </p>
+        ) : null}
+      </Group>
       <ProfileGroup profile={view.profile} lang={lang} />
     </>
   );

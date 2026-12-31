@@ -765,6 +765,33 @@ describe('the other parts of a draft', () => {
     expect(html).toContain('This configuration has no seat matrix.');
   });
 
+  it('TC-R1-153-24 (page) the caption and the details of a document, and the date with a limit', async () => {
+    const [field] = DRAFT.otherParts.fields;
+    if (field === undefined) throw new Error('no field');
+    show({
+      ...DRAFT,
+      otherParts: {
+        ...DRAFT.otherParts,
+        fields: [field, { ...field, id: 'ews_date', type: 'date', notFuture: true }],
+        documents: [
+          { id: 'madhyamik', label: { en: 'Admit card', bn: 'প্রবেশপত্র' } },
+          {
+            id: 'ews',
+            label: { en: 'EWS certificate', bn: 'শংসাপত্র' },
+            caption: { en: 'In the Annexure-C format.', bn: 'নির্দিষ্ট ফর্মে।' },
+            details: ['ews_no', 'ews_date'],
+          },
+        ],
+      },
+    });
+    const html = await otherHtml();
+    for (const text of ['Not in the future', 'Caption', 'Details', 'ews_no, ews_date']) {
+      expect(html).toContain(text);
+    }
+    expect(html).toContain('In the Annexure-C format.');
+    expect(html).toContain('<span lang="bn">নির্দিষ্ট ফর্মে।</span>');
+  });
+
   it('TC-R1-108-51 (matrix) a matrix that does not load is not shown as absent', async () => {
     show({
       ...DRAFT,

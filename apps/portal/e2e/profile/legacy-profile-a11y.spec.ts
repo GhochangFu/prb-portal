@@ -100,11 +100,10 @@ test.describe('the accessibility of the legacy fields', () => {
       await setDisplayCookies(context, { theme }, ORIGIN);
       for (const lang of ['en', 'bn'] as const) {
         const where = `${theme} ${lang}`;
-        // The profile page with the notices of rule D5.
+        // The profile page with the notice of rule D5.
         await page.goto(`${prefix(lang)}/profile`);
         await page.waitForLoadState('networkidle');
         await expect(page.getByText(text(lang, 'profile.pending.personal'))).toBeVisible();
-        await expect(page.getByText(text(lang, 'profile.pending.education'))).toBeVisible();
         expect.soft(await axeViolations(page), `${where} profile`).toEqual([]);
 
         await personalWithError(page, lang);

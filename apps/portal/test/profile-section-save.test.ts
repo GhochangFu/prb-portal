@@ -393,7 +393,7 @@ describe('server field errors of the legacy fields', () => {
 
     api.saveSection.mockResolvedValueOnce({
       status: 'invalid',
-      fields: [{ path: 'items.1.marks', code: 'required' }],
+      fields: [{ path: 'items.1.marks', code: 'marks_out_of_range' }],
     });
     const item = (level: 'madhyamik' | 'higher_secondary', year: number) => ({
       level,
@@ -413,7 +413,7 @@ describe('server field errors of the legacy fields', () => {
     await submit(education.container);
     expect(api.saveSection).toHaveBeenCalledTimes(2);
     expect(education.container.querySelector('#items-1-marks-error')?.textContent).toBe(
-      t('en', 'profile.error.marks.required'),
+      t('en', 'profile.error.marks.marks_out_of_range'),
     );
     expect(education.container.querySelector('#items-0-marks-error')).toBeNull();
     expect(summaryLinks(education.container)).toEqual(['#items-1-marks']);

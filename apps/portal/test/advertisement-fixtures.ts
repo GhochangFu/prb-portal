@@ -37,6 +37,8 @@ export const EFR_AD = advertisementOf('packages/drives/test/fixtures/efr_test/v1
   ),
 });
 
+export const CERT_AD = advertisementOf('packages/drives/test/fixtures/cert_test/v1.json');
+
 /** A changed copy of wbp_cons_2024. */
 export function testAd(changes: Partial<PublicAdvertisementFacts>): PublicAdvertisementFacts {
   return { ...adFacts('wbp_cons_2024'), driveCode: 't_ad', ...changes };

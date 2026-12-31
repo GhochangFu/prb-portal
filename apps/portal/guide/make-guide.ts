@@ -14,7 +14,7 @@ import { walk, type Person, type WalkOptions } from './walk.ts';
 
 export interface MakeGuideOptions extends Pick<
   WalkOptions,
-  'beforeCode' | 'codeFor' | 'afterSubmit' | 'log'
+  'beforeCode' | 'codeFor' | 'afterDraft' | 'afterSubmit' | 'log'
 > {
   browser: Browser;
   baseUrl: string;

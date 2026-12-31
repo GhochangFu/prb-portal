@@ -3,6 +3,7 @@
 import type { DraftView } from '@prb/application/form';
 import { ReviewList, t, type Lang } from '@prb/ui';
 import type { ReactElement } from 'react';
+import { formStepsOf } from './steps';
 import { profileLineText, readFieldsOf } from './display';
 
 export function ReadOnlyAnswers({
@@ -22,7 +23,8 @@ export function ReadOnlyAnswers({
   const notGiven = t(lang, 'profile.notGiven');
   return (
     <div className="rb-stack-panels">
-      {view.form.sections
+      {/* R1-153: the details of the documents show with the files. */}
+      {formStepsOf(view)
         .filter((section) => sections.includes(section.id))
         .map((section) => ({
           section,

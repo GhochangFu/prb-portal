@@ -243,9 +243,27 @@ export interface DocumentTodoTable {
   created_at: ColumnType<Date, never, never>;
 }
 
+// R1-153 (drive file 0043): the draft PDF before the final submit (state and digest only).
+export interface ApplicationDraftPdfTable {
+  id: GeneratedAlways<string>;
+  public_id: ColumnType<string, string, never>;
+  candidate_id: ColumnType<string, string, never>;
+  source_digest: ColumnType<string, string, never>;
+  config_version: ColumnType<number, number, never>;
+  state: 'requested' | 'made' | 'failed';
+  error_code: string | null;
+  requested_at: ColumnType<Date, Date, never>;
+  made_at: Date | null;
+  opened_at: Date | null;
+  confirmed_at: Date | null;
+  confirmed_kind: 'pdf' | 'preview' | null;
+  removed_at: Date | null;
+}
+
 export interface DriveDatabase {
   application: ApplicationTable;
   application_draft: ApplicationDraftTable;
+  application_draft_pdf: ApplicationDraftPdfTable;
   application_edit: ApplicationEditTable;
   application_file: ApplicationFileTable;
   application_document: ApplicationDocumentTable;

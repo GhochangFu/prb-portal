@@ -87,18 +87,26 @@ const MORE_FIELDS = [
   },
   {
     id: 'certificate_date',
-    section: 'papers',
+    section: 'certificate',
     type: 'date',
     required: true,
     label: { en: 'Date of the test certificate', bn: 'পরীক্ষামূলক শংসাপত্রের তারিখ' },
   },
   {
     id: 'certificate_no',
-    section: 'papers',
+    section: 'certificate',
     type: 'text',
-    required: false,
-    label: { en: 'Number of the test certificate', bn: 'পরীক্ষামূলক শংসাপত্রের নম্বর' },
+    required: true,
+    label: { en: 'Test certificate no.', bn: 'পরীক্ষামূলক শংসাপত্রের নম্বর' },
     maxLength: 30,
+  },
+  {
+    id: 'certificate_authority',
+    section: 'certificate',
+    type: 'text',
+    required: true,
+    label: { en: 'Authority of the test certificate', bn: 'পরীক্ষামূলক শংসাপত্রের কর্তৃপক্ষ' },
+    maxLength: 60,
   },
 ];
 
@@ -115,10 +123,11 @@ async function guideDriveFiles(): Promise<DriveFileSet> {
     config.closesAt = '2018-04-05T23:59:59+05:30';
     const { rules } = config;
     rules.version = `${GUIDE_DRIVE}.v1`;
-    rules.form.sections.push({
-      id: 'papers',
-      title: { en: 'Height and certificate', bn: 'উচ্চতা ও শংসাপত্র' },
-    });
+    rules.form.sections.push(
+      { id: 'papers', title: { en: 'Height and pass', bn: 'উচ্চতা ও পাশ' } },
+      // R1-153: the details of the document. The upload page asks for them.
+      { id: 'certificate', title: { en: 'Certificate', bn: 'শংসাপত্র' } },
+    );
     rules.form.fields.push(...MORE_FIELDS);
     const unreserved = rules.form.fields
       .find(({ id }) => id === 'category')
@@ -132,6 +141,7 @@ async function guideDriveFiles(): Promise<DriveFileSet> {
         contentTypes: ['application/pdf'],
         minKb: 5,
         maxKb: 200,
+        details: ['certificate_no', 'certificate_date', 'certificate_authority'],
       },
     ];
     const candidates = {
@@ -150,7 +160,9 @@ async function guideDriveFiles(): Promise<DriveFileSet> {
             bengali: true,
             hill_area: false,
             height_cm: 170,
+            certificate_no: 'TEST-0002',
             certificate_date: '2017-05-02',
+            certificate_authority: 'SDO, Testpur',
           },
           expected: {
             overall: 'eligible',

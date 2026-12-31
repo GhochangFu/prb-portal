@@ -38,10 +38,16 @@ function feeOf(fee: FeeResult): CandidateFee {
 
 /**
  * The result of 1 set of values. It calls `evaluateApplication` of `@prb/rules` 1 time and only
- * maps its result. Never throws.
+ * maps its result. Never throws. `day` (R1-153): the latest date of a field with `notFuture`, from
+ * `latestDayOf`.
  */
-export function evaluateCandidate(rules: RuleConfig, id: string, values: unknown): CandidateResult {
-  const result = evaluateApplication(rules, values);
+export function evaluateCandidate(
+  rules: RuleConfig,
+  id: string,
+  values: unknown,
+  day?: string,
+): CandidateResult {
+  const result = evaluateApplication(rules, values, day);
   const all = result.eligibility.rules;
   // The age rules come first. The rule `age` has the key `bandId`.
   const age = all.find((rule) => rule.ruleId === 'age' && rule.bandId !== undefined);

@@ -4,6 +4,7 @@
 // headings, texts, fields, links and buttons of each page in its states, in order, in 2 languages.
 // R1_97_RECORD=1 writes the lists again: use it only for a change of the content that the project
 // owner approved, and examine the diff by hand. The values are synthetic.
+import { R1_153_REMOVED } from '../../../packages/ui/test/support/i18n-later.js';
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -131,7 +132,7 @@ const PENDING_PROFILE: ProfileView = {
   ...PROFILE,
   personal: { ...PROFILE.personal, category: 'EWS', maritalStatus: null, husbandName: null },
   aadhaar: { unreadable: true },
-  pendingSections: ['personal', 'education'],
+  pendingSections: ['personal'],
 };
 
 function profile(view: ProfileView, extra: Record<string, unknown> = {}) {
@@ -475,7 +476,20 @@ function withoutAdded(page: string, lang: Lang, list: readonly string[]): string
   if (page === 'profile') withoutObcCommunity(lang, out);
   if (page === 'profile') withoutChangeNotice(lang, out);
   if (page === 'submitted') withoutDetailsDate(lang, out);
+  withoutPictures(lang, out);
   return out;
+}
+
+/** R1-153: each uploaded document has a picture that opens the larger view: not a text of the page. */
+function withoutPictures(lang: Lang, out: string[]): void {
+  const [before = '', after = ''] = t(lang, 'upload.preview.open', { title: '\n' }).split('\n');
+  for (let index = out.length - 1; index >= 0; index -= 1) {
+    const text = /^name (.*)$/.exec(out[index] ?? '')?.[1];
+    if (text?.startsWith(before) !== true || !text.endsWith(after)) continue;
+    const button = [index - 1, index + 1].find((at) => out[at]?.trim() === 'button button');
+    expect(button, 'the button of the picture').toBeDefined();
+    out.splice(Math.min(index, button ?? index), 2);
+  }
 }
 
 /** R1-152: the page has 1 link to the preview of the full profile. */
@@ -597,8 +611,8 @@ function withoutUntrue(
 
 /**
  * R1-141 (owner decisions of 2026-12-28): the profile and the preview do not have the community; in
- * the forms the hint of a read-only value is after the value; marks and grade have no "(optional)",
- * and the text "Enter the percentage of marks or the grade" is after the name of the qualification.
+ * the forms the hint of a read-only value is after the value; R1-153: marks and
+ * grade have "(optional)" again, as in the recorded list.
  */
 function withR1141(page: string, lang: Lang, name: string, list: readonly string[]): string[] {
   const out = [...list];
@@ -630,20 +644,28 @@ function withR1141(page: string, lang: Lang, name: string, list: readonly string
     const [label = '', hint = '', value = ''] = out.slice(at - 1, at + 2);
     if (hints.includes(hint) && labels.includes(label)) out.splice(at, 2, value, hint);
   }
-  for (const key of ['profile.field.marks', 'profile.field.grade'] as const) {
-    for (let at = out.length - 2; at >= 0; at -= 1) {
-      if (out[at] === text(key) && out[at + 1] === text('field.optional')) out.splice(at + 1, 1);
-    }
-  }
-  if (name === 'edit education') {
-    for (const n of [1, 2]) {
-      const item = `text ${t(lang, 'profile.education.item', { n: formatNumber(n, lang) })}`;
-      const at = out.indexOf(item);
-      expect(at, `${lang} ${item}`).toBeGreaterThan(0);
-      out.splice(at + 1, 0, text('profile.error.marks.required'));
-    }
-  }
   return out;
+}
+
+/**
+ * R1-153 (owner decision): the education needs no marks and no grade. So this section is complete and
+ * has no notice. The recorded list keeps the old notice and the old count.
+ */
+function withR1153(lang: Lang, name: string, list: readonly string[]): string[] {
+  if (name !== 'read, 2 pending sections') return [...list];
+  const section = t(lang, 'profile.section.education');
+  const count = (n: number): string =>
+    t(lang, 'profile.sectionsComplete', { n: formatNumber(n, lang) });
+  // The link directly after the notice, and not the "Edit" link of the section.
+  const notice = 1 + list.indexOf(`text ${R1_153_REMOVED['profile.pending.education'][lang]}`);
+  expect(list[notice], lang).toMatch(/^link \?edit=education#education /);
+  return list
+    .filter((_, index) => index !== notice && index !== notice - 1)
+    .map((entry) =>
+      entry === `link #education ${section}`
+        ? `${entry} (${t(lang, 'profile.complete')})`
+        : entry.replace(count(3), count(4)).replace(/^progress 3 /, 'progress 4 '),
+    );
 }
 
 /**
@@ -757,23 +779,27 @@ describe('the content of the inner pages', () => {
           expect(list.length, `${lang} ${name}`).toBeGreaterThan(0);
           expect(comparable(withoutAdded(page, lang, list)), `${lang} ${name}`).toEqual(
             comparable(
-              withR1141(
-                page,
+              withR1153(
                 lang,
                 name,
-                withR1121(
+                withR1141(
                   page,
                   lang,
                   name,
-                  withAdmitCard(
+                  withR1121(
                     page,
                     lang,
                     name,
-                    withoutUntrue(
+                    withAdmitCard(
                       page,
                       lang,
                       name,
-                      withR1151(page, lang, name, before[lang]?.[name] ?? []),
+                      withoutUntrue(
+                        page,
+                        lang,
+                        name,
+                        withR1151(page, lang, name, before[lang]?.[name] ?? []),
+                      ),
                     ),
                   ),
                 ),

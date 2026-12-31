@@ -4,12 +4,14 @@
 // bytes of a download. No worker runs in the e2e services, so the test runs the jobs. The test
 // data is synthetic.
 import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { checklistDigestOf, type DraftView } from '@prb/application/form';
-import { createChromiumRenderer } from '@prb/documents';
-import { runApplicationPdf } from '@prb/documents/jobs';
-import { createFileStore, loadFilesConfig } from '@prb/files';
+import { createChromiumRenderer, type PdfRenderer } from '@prb/documents';
+import { runApplicationPdf, runDraftPdf } from '@prb/documents/jobs';
+import { createFileStore, loadFilesConfig, type FileStore } from '@prb/files';
 import { runPrintCopy } from '@prb/files/jobs';
 import type { Download, Page } from '@playwright/test';
+import { writeClockFile } from '../clock-file';
 import { readState } from '../state';
 import { ORIGIN } from '../world';
 import { S, asAdmin } from './submit-world';
@@ -51,32 +53,15 @@ const QUIET = {
   error: (): void => undefined,
 };
 
-/**
- * Makes the 2 print copies (runPrintCopy of @prb/files/jobs) and the PDF (runApplicationPdf of
- * @prb/documents/jobs, with the Chromium renderer) of the application of the mobile number.
- */
-export async function makePdf(mobile: string, code: string = DBW): Promise<void> {
-  const accountId = await asAdmin('prb_central', async (c) => {
-    const result = await c.query<{ id: string }>(
-      'select id::text as id from public.candidate_account where mobile = $1',
-      [mobile],
-    );
-    return result.rows[0]?.id;
-  });
-  if (accountId === undefined) throw new Error('makePdf: no account');
-  const { applicationId, fileIds } = await asAdmin(`prb_drive_${code}`, async (c) => {
-    const application = await c.query<{ id: string }>(
-      'select id::text as id from public.application where candidate_id = $1',
-      [accountId],
-    );
-    const files = await c.query<{ id: string }>(
-      "select id::text as id from public.application_file where candidate_id = $1 and state = 'checked' and slot in ('photo', 'signature') order by id",
-      [accountId],
-    );
-    return { applicationId: application.rows[0]?.id, fileIds: files.rows.map((row) => row.id) };
-  });
-  if (applicationId === undefined) throw new Error('makePdf: no application');
-  expect(fileIds).toHaveLength(2);
+interface Tools {
+  centralDatabaseUrl: string;
+  store: FileStore;
+  renderer: PdfRenderer;
+  logger: typeof QUIET;
+}
+
+// The store (the root keys) and the Chromium renderer for the time of fn.
+async function withTools<T>(fn: (tools: Tools) => Promise<T>): Promise<T> {
   const store = createFileStore(
     loadFilesConfig({
       NODE_ENV: 'test',
@@ -93,24 +78,91 @@ export async function makePdf(mobile: string, code: string = DBW): Promise<void>
   });
   const centralDatabaseUrl = setting('PRB_E2E_APP_URL');
   try {
-    for (const fileId of fileIds) {
-      const printed = await runPrintCopy(
-        { centralDatabaseUrl, store, logger: QUIET },
-        { driveCode: code, fileId },
-        { jobId: `e2e-print-${fileId}`, lastAttempt: true },
-      );
-      expect(printed).toBe('made');
-    }
-    const made = await runApplicationPdf(
-      { centralDatabaseUrl, store, renderer, logger: QUIET },
-      { driveCode: code, applicationId },
-      { jobId: `pdf-${code}-${applicationId}`, lastAttempt: true },
-    );
-    expect(made.status).toBe('made');
+    return await fn({ centralDatabaseUrl, store, renderer, logger: QUIET });
   } finally {
     await renderer.close();
     store.close();
   }
+}
+
+// The print copies of the photo and the signature (runPrintCopy of @prb/files/jobs). A copy that
+// the draft PDF made (R1-153) is there already.
+async function printCopies(tools: Tools, accountId: string, code: string): Promise<void> {
+  const fileIds = await asAdmin(`prb_drive_${code}`, async (c) => {
+    const files = await c.query<{ id: string }>(
+      "select id::text as id from public.application_file where candidate_id = $1 and state = 'checked' and slot in ('photo', 'signature') and print_state is distinct from 'made' order by id",
+      [accountId],
+    );
+    return files.rows.map((row) => row.id);
+  });
+  for (const fileId of fileIds) {
+    const printed = await runPrintCopy(
+      tools,
+      { driveCode: code, fileId },
+      { jobId: `e2e-print-${fileId}`, lastAttempt: true },
+    );
+    expect(printed).toBe('made');
+  }
+}
+
+/**
+ * Makes the 2 print copies and the PDF (runApplicationPdf of @prb/documents/jobs, with the Chromium
+ * renderer) of the application of the mobile number.
+ */
+export async function makePdf(mobile: string, code: string = DBW): Promise<void> {
+  const accountId = await asAdmin('prb_central', async (c) => {
+    const result = await c.query<{ id: string }>(
+      'select id::text as id from public.candidate_account where mobile = $1',
+      [mobile],
+    );
+    return result.rows[0]?.id;
+  });
+  if (accountId === undefined) throw new Error('makePdf: no account');
+  const applicationId = await asAdmin(`prb_drive_${code}`, async (c) => {
+    const application = await c.query<{ id: string }>(
+      'select id::text as id from public.application where candidate_id = $1',
+      [accountId],
+    );
+    return application.rows[0]?.id;
+  });
+  if (applicationId === undefined) throw new Error('makePdf: no application');
+  await withTools(async (tools) => {
+    await printCopies(tools, accountId, code);
+    const made = await runApplicationPdf(
+      tools,
+      { driveCode: code, applicationId },
+      { jobId: `pdf-${code}-${applicationId}`, lastAttempt: true },
+    );
+    expect(made.status).toBe('made');
+  });
+}
+
+/** Sets DRAFT_PDF of the candidate group (R1-153). `off` is the mode of each other test. */
+export async function draftPdfMode(mode: 'fallback' | 'required' | 'off'): Promise<void> {
+  await writeClockFile(join(readState()?.dir ?? '', 'draft-pdf'), mode);
+}
+
+/** Makes each draft PDF that waits (runDraftPdf of @prb/documents/jobs, R1-153). */
+export async function makeDraftPdfs(code: string = DBW): Promise<number> {
+  const rows = await asAdmin(`prb_drive_${code}`, async (c) => {
+    const result = await c.query<{ public_id: string; candidate_id: string }>(
+      "select public_id, candidate_id::text as candidate_id from public.application_draft_pdf where state = 'requested' order by id",
+    );
+    return result.rows;
+  });
+  if (rows.length === 0) return 0;
+  await withTools(async (tools) => {
+    for (const row of rows) {
+      await printCopies(tools, row.candidate_id, code);
+      const made = await runDraftPdf(
+        tools,
+        { driveCode: code, draftPdfId: row.public_id },
+        { jobId: `draft-${code}-${row.public_id}`, lastAttempt: true },
+      );
+      expect(made.status).toBe('made');
+    }
+  });
+  return rows.length;
 }
 
 /** The bytes of a Playwright download. */

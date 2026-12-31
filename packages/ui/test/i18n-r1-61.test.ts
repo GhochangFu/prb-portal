@@ -9,6 +9,7 @@ import {
   R1_61_MARITAL,
   R1_61_OPTION_KEYS,
   R1_61_RELIGIONS,
+  R1_153_REMOVED,
 } from './support/i18n-later.js';
 
 type Messages = Record<string, string>;
@@ -63,6 +64,7 @@ describe('the texts of the legacy profile fields', () => {
       expect(bn[key], `bn ${key}`).toBe(en[key]);
     }
     for (const key of R1_61_KEYS) {
+      if (key in R1_153_REMOVED) continue;
       expect(en[key], `en ${key}`).toBeTruthy();
       expect(bn[key], `bn ${key}`).toBeTruthy();
     }
@@ -86,6 +88,7 @@ describe('the texts of the legacy profile fields', () => {
     for (const key of R1_61_KEYS) {
       // The 2 patterns of the read view have only placeholders and signs.
       if (R1_61_OPTION_KEYS.includes(key) || NO_WORDS.includes(key)) continue;
+      if (key in R1_153_REMOVED) continue;
       const value = bn[key] ?? '';
       expect(value, key).toMatch(BENGALI);
       expect(value, key).toBe(value.normalize('NFC'));

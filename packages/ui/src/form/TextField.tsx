@@ -16,11 +16,6 @@ export interface TextFieldProps {
   prefix?: string | undefined;
   suffix?: string | undefined;
   required?: boolean | undefined;
-  /**
-   * 1 of this field and 1 or more others is needed: no mark, because neither `*` nor `(optional)`
-   * is true (R1-141). Give `describedBy` with the text that says it.
-   */
-  oneOf?: boolean | undefined;
   width?: 'xs' | 'sm' | 'md' | undefined;
   name?: string | undefined;
   type?: 'text' | 'email' | 'tel' | 'password' | undefined;
@@ -93,7 +88,7 @@ export function TextField(props: TextFieldProps): ReactElement {
     <div className={`rb-field${fieldState}`}>
       <label className="rb-label" htmlFor={id}>
         {label}
-        <RequiredMark required={required} oneOf={props.oneOf} lang={lang} />
+        <RequiredMark required={required} lang={lang} />
       </label>
       {hint === undefined ? null : (
         <p className="rb-hint" id={hintId}>

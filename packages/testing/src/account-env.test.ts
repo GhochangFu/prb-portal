@@ -21,6 +21,7 @@ describe('accountTestEnv', () => {
         OTP_TTL_SECONDS: '600',
         AADHAAR_ENC_KEYS: env.AADHAAR_ENC_KEYS,
         AADHAAR_ENC_ACTIVE_KEY_ID: 'k2',
+        DRAFT_PDF: 'off',
       });
     }
     expect(b.SESSION_HMAC_KEY).not.toBe(a.SESSION_HMAC_KEY);

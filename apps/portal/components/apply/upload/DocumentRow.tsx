@@ -17,6 +17,8 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
+import { captionIdOf } from './DetailsRow';
+import { DocumentPreview } from '../files/DocumentPreview';
 import { DownloadButton } from './DownloadButton';
 import { shownFileName } from './file-name';
 import { fileRulesText } from './file-rules';
@@ -102,9 +104,15 @@ function Cells(props: {
   );
 }
 
-function uploadedStatus(lang: Lang, name: string, size: number): ReactElement {
+function uploadedStatus(
+  lang: Lang,
+  name: string,
+  size: number,
+  preview: ReactElement | null,
+): ReactElement {
   return (
     <>
+      {preview}
       <p className="rb-upload-file">
         <Icon name="check" />
         <span>
@@ -125,7 +133,21 @@ function StaticRow(props: DocumentRowProps): ReactElement {
   let action: ReactNode = null;
   if (document.needed) {
     if (file?.state === 'checked' && file.sizeBytes !== null) {
-      status = uploadedStatus(lang, shownFileName(title, file.contentType), file.sizeBytes);
+      const name = shownFileName(title, file.contentType);
+      status = uploadedStatus(
+        lang,
+        name,
+        file.sizeBytes,
+        <DocumentPreview
+          lang={lang}
+          driveCode={driveCode}
+          slot={document.slot}
+          title={title}
+          fileName={name}
+          checkedAt={file.checkedAt}
+          maxBytes={document.limits.maxBytes}
+        />,
+      );
       action = (
         <DownloadButton
           lang={lang}
@@ -269,7 +291,12 @@ function UploadRow(props: DocumentRowProps): ReactElement {
         name={document.slot}
         disabled={locked}
         aria-invalid={error === undefined ? undefined : 'true'}
-        aria-describedby={[headId, rulesId, ...(error === undefined ? [] : [errorId])].join(' ')}
+        aria-describedby={[
+          headId,
+          rulesId,
+          ...(document.caption === undefined ? [] : [captionIdOf(document.slot)]),
+          ...(error === undefined ? [] : [errorId]),
+        ].join(' ')}
         onChange={onChange}
       />
     </label>
@@ -327,7 +354,22 @@ function UploadRow(props: DocumentRowProps): ReactElement {
     );
   } else if (uploaded) {
     const name = upload.file?.name ?? shownFileName(title, file.contentType);
-    status = uploadedStatus(lang, name, upload.file?.size ?? file.sizeBytes ?? 0);
+    // The edit window has no read route for a file that is not saved yet: only the file of the
+    // browser has a preview there.
+    const preview =
+      download || upload.blob !== undefined ? (
+        <DocumentPreview
+          lang={lang}
+          driveCode={driveCode}
+          slot={document.slot}
+          title={title}
+          fileName={name}
+          checkedAt={file.checkedAt}
+          maxBytes={document.limits.maxBytes}
+          local={upload.blob}
+        />
+      ) : null;
+    status = uploadedStatus(lang, name, upload.file?.size ?? file.sizeBytes ?? 0, preview);
     action = (
       <>
         {download ? (

@@ -19,6 +19,8 @@ next-env.d.ts
 # Copies of the fonts and the logo of @prb/ui (packages/ui/scripts/copy-assets.mjs).
 apps/*/public/fonts/
 apps/*/public/logo/
+# Copy of pdf.js (apps/portal/scripts/copy-pdfjs.mjs).
+apps/*/public/pdfjs/
 
 # Local cache of the impeccable design plugin.
 .impeccable/

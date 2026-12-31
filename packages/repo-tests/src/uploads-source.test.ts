@@ -97,7 +97,7 @@ function logCallsOf(source: string): string[] {
 }
 
 describe('the sources of the uploads', () => {
-  it('TC-R1-15-31 (source) no product file removes a storage object', () => {
+  it('TC-R1-15-31 (source) only the store removes an object, and only a draft document', () => {
     const files = [
       ...appSources(),
       ...sourcesOf('apps/portal/app'),
@@ -111,10 +111,17 @@ describe('the sources of the uploads', () => {
     expect(files).toContain('apps/portal/components/apply/upload/useUpload.ts');
     for (const file of files) {
       const source = text(file);
-      for (const word of ['DeleteObject', 'DeleteBucket']) {
-        expect(source, `${file}: ${word}`).not.toContain(word);
+      expect(source, file).not.toContain('DeleteBucket');
+      if (file !== 'packages/files/src/store.ts') {
+        expect(source, file).not.toContain('DeleteObject');
       }
     }
+    // R1-153: 1 command in 1 function, behind the pattern of a draft document.
+    const store = text('packages/files/src/store.ts');
+    expect(store.match(/new Delete\w+Command/g)).toEqual(['new DeleteObjectCommand']);
+    expect(store).toMatch(
+      /async removeDraftDocument\(key\) \{\s*if \(!DRAFT_DOCUMENT_KEY\.test\(key\)\) throw/,
+    );
   });
 
   it('TC-R1-15-17 (source) the log calls of the item have no key field', () => {

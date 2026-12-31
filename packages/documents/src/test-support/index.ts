@@ -55,3 +55,4 @@ export {
   maxDriveEdit,
   withValues,
 } from './efr-seed.js';
+export { D1, D_MIN, DOCS_SLOTS, documentsDriveEdit, largestOf } from './documents-seed.js';

@@ -19,6 +19,7 @@ import {
   R1_121_KEYS,
   beforeR197,
   beforeR1104,
+  beforeR1153Account,
 } from './support/i18n-later.js';
 
 type Messages = Record<string, string>;
@@ -80,7 +81,8 @@ describe('the texts of the profile in layout A', () => {
             !R1_121_KEYS.includes(key) &&
             !R1_97_ACCOUNT_KEYS.includes(key),
         )
-        .map(beforeR197);
+        .map(beforeR197)
+        .map(([key, text]) => [key, beforeR1153Account(text)]);
       expect(createHash('sha256').update(JSON.stringify(entries)).digest('hex'), name).toBe(
         MAIN_SHA256[name],
       );

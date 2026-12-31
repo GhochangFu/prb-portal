@@ -75,7 +75,8 @@ describe('R1-22 Q13 (b): the line "Edited on" in version 2 of the application PD
     // R1-94: version 4 of application_pdf_legacy (version 2 without the EWS line).
     // R1-141: version 6 (the lines, without the row of the profile community).
     // R1-151: versions 8 and 9 (the fee lines only with a fee); version 8 is found first.
-    expect(LIBRARY).toHaveLength(11);
+    // R1-153: 2 more, only for a drive version with details of its documents.
+    expect(LIBRARY).toHaveLength(13);
     expect(LIBRARY).toContain(STANDARD_APPLICATION_PDF);
     expect(LIBRARY).toContain(LEGACY_APPLICATION_PDF);
     expect(STANDARD_APPLICATION_PDF.version).toBe(1);

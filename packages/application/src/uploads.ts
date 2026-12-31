@@ -73,6 +73,10 @@ export function documentRowsOf(
   return rules.documents.map((document) => ({
     slot: `${DOCUMENT_PREFIX}${document.id}`,
     label: { en: document.label.en, bn: document.label.bn },
+    ...(document.caption === undefined
+      ? {}
+      : { caption: { en: document.caption.en, bn: document.caption.bn } }),
+    ...(document.details === undefined ? {} : { details: [...document.details] }),
     needed: required.has(document.id),
     requiredIf:
       document.requiredIf === undefined

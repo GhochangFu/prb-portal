@@ -5,7 +5,15 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AdvertisementView } from '../lib/public-drives.server.js';
-import { D4_ADS, EDIT_WINDOW, EFR_AD, adAt, adFacts, testAd } from './advertisement-fixtures.js';
+import {
+  CERT_AD,
+  D4_ADS,
+  EDIT_WINDOW,
+  EFR_AD,
+  adAt,
+  adFacts,
+  testAd,
+} from './advertisement-fixtures.js';
 import { C0U, C2, CE } from './home-fixtures.js';
 import { C1 } from './public-drives-fixtures.js';
 
@@ -350,5 +358,41 @@ describe('the advertisement page', () => {
         title: `${t(lang, 'drives.title')} – WBPRB`,
       });
     }
+  });
+});
+
+describe('R1-153 the documents on the page of the advertisement', () => {
+  const CERT = CERT_AD.documents;
+  const clock = '2024-03-20T10:00:00+05:30';
+  const rowsOf = (root: HTMLElement): HTMLElement[] =>
+    all(root, '#ad-files ~ dl > div, section[aria-labelledby="ad-files"] dl > div');
+
+  it('TC-R1-153-81 each document has a row, with its condition and its caption', () => {
+    for (const lang of LANGS) {
+      const root = show(lang, adAt(testAd({ documents: CERT }), clock), clock);
+      const rows = rowsOf(root).map((row) => textOf(row));
+      // The photo, the signature and each document of the drive file.
+      expect(rows).toHaveLength(CERT.length + 2);
+      CERT.forEach((document, index) => {
+        const row = rows[index + 2] ?? '';
+        expect(row).toContain(document.label[lang]);
+        if (document.when !== null) expect(row).toContain(document.when[lang]);
+        if (document.caption !== undefined) expect(row).toContain(document.caption[lang]);
+      });
+      // The facts of the EWS certificate are there 1 time: only the caption has them.
+      const captions = CERT.filter((document) => document.caption !== undefined);
+      expect(captions).toHaveLength(1);
+      expect(textOf(root).split(captions[0]?.caption?.[lang] ?? '-')).toHaveLength(2);
+      expect(textOf(root)).not.toContain(t(lang, 'ews.certificate'));
+    }
+  });
+
+  it('TC-R1-153-81 a document with no caption has no more line than before', () => {
+    const documents = CERT.map(({ label, when, file }) => ({ label, when, file }));
+    const root = show('en', adAt(testAd({ documents }), clock), clock);
+    documents.forEach((document, index) => {
+      const lines = rowsOf(root)[index + 2]?.querySelectorAll('dd').length;
+      expect(lines, document.label.en).toBe(document.when === null ? 1 : 2);
+    });
   });
 });

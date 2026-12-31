@@ -45,6 +45,7 @@ const CONTACT_READERS: Record<string, string> = {
   'packages/documents/src/jobs/edit-notice-job.ts': 'the account row at the run of the job',
   'packages/documents/src/legacy/marks.ts': 'the snapshot of the application',
   'packages/documents/src/legacy/model.ts': 'the snapshot of the application',
+  'packages/drives/src/legacy-pages.ts': 'the snapshot of the application (the measure of the PDF)',
   'packages/notify/src/otp/pair.service.ts': 'the target of the 2 codes, given by the caller',
   'packages/profile/src/profile/view.ts': 'the account of the caller',
   'packages/staff/src/rules.ts': 'a staff account',

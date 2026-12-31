@@ -8,6 +8,7 @@
 // change. Version 2 (R1-22, owner answer Q13 (b) of 2026-12-18) is version 1 plus the line
 // "Edited on <date>" in the foot of each page, in the fixed English text of the layout (L10): with
 // no value `edited` (the PDF of the submit) its HTML is the HTML of version 1.
+import { DOCUMENT_COLUMNS, DOCUMENT_HEADS, PAGE_FIT_POINTS } from '@prb/drives';
 import type { DocumentTemplate, TemplateText } from '../template/types.js';
 import { withEditedBlock } from './edited-block.js';
 import { withBlockReplaced, withLinesBlock, withoutBlock } from './lines-block.js';
@@ -461,5 +462,72 @@ export const LEGACY_LINES_APPLICATION_PDF_V9: DocumentTemplate = Object.freeze({
   texts: Object.freeze({
     en: Object.freeze({ html: HTML_V9, css: LEGACY_LINES_APPLICATION_PDF_V7.texts.en.css }),
     bn: Object.freeze({ html: HTML_V9, css: LEGACY_LINES_APPLICATION_PDF_V7.texts.bn.css }),
+  }),
+});
+
+// Version 10 (R1-153, owner decision of 2026-12-30): version 9 with the table of the uploaded
+// documents. The space for it: the 2 addresses are side by side, and the lines of the drive file are
+// in 2 columns. The education table is on page 1, below the addresses. The table of the documents is
+// 1 area on page 2, directly before the declaration, and never on 2 pages.
+// The widths and the heights here are the ones of the measure `legacy-pages.ts` of @prb/drives.
+const DOCUMENTS_HEADS = DOCUMENT_HEADS.map((head) => `<th>${head}</th>`).join('');
+const DOCUMENTS_BLOCK = `  {{#each documents_table}}
+  <p class="dt">{{title}}</p>
+  <table class="docs">
+    <tr>${DOCUMENTS_HEADS}</tr>
+    {{#each rows}}
+    <tr><td>{{number}}</td><td>{{name}}</td><td><b>{{document_no}}</b></td><td><b>{{issue_date}}</b></td><td><b>{{authority}}</b></td></tr>
+    {{/each}}
+  </table>
+  {{/each}}
+`;
+const LINES_V9 =
+  '  {{#each pdf_lines}}\n  <p class="ln">{{label}} : <b>{{value}}</b></p>\n  {{/each}}\n';
+const EDUCATION_FROM = '  <p class="row">Educational Qualification';
+const EDUCATION_BLOCK = HTML_V9.slice(
+  HTML_V9.indexOf(EDUCATION_FROM),
+  HTML_V9.indexOf('</table>\n', HTML_V9.indexOf(EDUCATION_FROM)) + '</table>\n'.length,
+);
+const DECLARATION_HEAD = '  <p class="dh">Declaration :</p>\n';
+const HTML_V10 = [
+  [EDUCATION_BLOCK, ''],
+  ['  {{#each addresses}}\n', '  <div class="addrs">\n  {{#each addresses}}\n'],
+  // The list of the addresses ends just before the foot of page 1.
+  [
+    '  {{/each}}\n  <footer class="foot">',
+    `  {{/each}}\n  </div>\n${EDUCATION_BLOCK}  <footer class="foot">`,
+  ],
+  [LINES_V9, `  <div class="lns">\n${LINES_V9}  </div>\n`],
+  [DECLARATION_HEAD, DOCUMENTS_BLOCK + DECLARATION_HEAD],
+].reduce((html, [block = '', next = '']) => withBlockReplaced(html, block, next), HTML_V9);
+
+// No kerning: with it, some pairs of letters are wider than their 2 widths, and the measure of the
+// pages is too small.
+const DOCUMENTS_CSS = `.page { font-kerning: none; }
+.f3 { font-size: ${String(PAGE_FIT_POINTS.f3)}pt; }
+.f4 { font-size: ${String(PAGE_FIT_POINTS.f4)}pt; word-break: break-all; }
+.addrs { display: grid; grid-template-columns: 1fr 1fr; gap: 0 4mm; }
+.lns { display: grid; grid-template-columns: 1fr 1fr; gap: 0 4mm; margin: 0.3em 0; }
+.dt { font-weight: 700; margin: 0.6em 0 0.3em; }
+.docs { width: 100%; table-layout: fixed; margin: 0 0 0.6em; }
+.docs th, .docs td { border: 0.2mm solid #000; padding: 0.5mm 1mm; text-align: left; font-weight: 400; vertical-align: top; }
+${DOCUMENT_COLUMNS.map((width, index) => `.docs th:nth-child(${String(index + 1)}) { width: ${String(width)}%; }`).join('\n')}
+`;
+
+/** Version 10 (R1-153): each new PDF of a drive version with a `pdf` block and with details of its
+ * documents gets it. */
+export const LEGACY_LINES_APPLICATION_PDF_V10: DocumentTemplate = Object.freeze({
+  ...LEGACY_LINES_APPLICATION_PDF_V9,
+  version: 10,
+  documents: true,
+  texts: Object.freeze({
+    en: Object.freeze({
+      html: HTML_V10,
+      css: LEGACY_LINES_APPLICATION_PDF_V9.texts.en.css + DOCUMENTS_CSS,
+    }),
+    bn: Object.freeze({
+      html: HTML_V10,
+      css: LEGACY_LINES_APPLICATION_PDF_V9.texts.bn.css + DOCUMENTS_CSS,
+    }),
   }),
 });

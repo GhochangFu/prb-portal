@@ -485,6 +485,7 @@ describe('R1-17 the migration 0015 on a database at 0012', () => {
             '0018_application_edit',
             '0032_admin_drive_login',
             '0039_summary_edit_count',
+            '0043_application_draft_pdf',
           ],
         },
       ],

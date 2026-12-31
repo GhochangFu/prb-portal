@@ -37,8 +37,9 @@ import {
 } from './edit-world';
 
 const CODE_ERROR = 'The code is not correct or has expired. Check the SMS or send a new OTP.';
+// R1-153: the refusal names each rule that fails.
 const NOT_ELIGIBLE =
-  'You cannot save this change. With it, you do not meet the rules of this recruitment.';
+  'You cannot save this change. With it, you do not meet the rules of this recruitment. You do not meet: Age on 1 January 2020: 18 to 33 years.';
 const USED = 'You have used all your edits.';
 
 function categoryGroup(page: Page): ReturnType<typeof main> {

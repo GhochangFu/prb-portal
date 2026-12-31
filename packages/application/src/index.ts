@@ -23,4 +23,8 @@ export { checklistOf } from './checklist.js';
 export { DECLARATION_CHOICE_ITEM, DEFAULT_DECLARATION_SETS, declarationOf } from './declaration.js';
 export { applicationColumnsOf, formValuesOf } from './record.js';
 export type { ApplicationColumns, FormColumns } from './record.js';
+export { parseDraftPdfBody, parseDraftPdfConfirmBody } from './draft-pdf-body.js';
+export type { DraftPdfBody, DraftPdfConfirmBody, DraftPdfKind } from './draft-pdf-body.js';
+export { draftPdfDigestOf } from './draft-pdf.js';
+export type { DraftPdfSource } from './draft-pdf.js';
 export { PHOTO_LABEL, SIGNATURE_LABEL, documentRowsOf, uploadSlotsOf } from './uploads.js';

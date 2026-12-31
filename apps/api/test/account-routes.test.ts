@@ -97,6 +97,27 @@ const ALL_ROUTES = [
   'PUT /candidate/v1/drives/:driveCode/application/declarations/:declarationId',
   'PATCH /candidate/v1/drives/:driveCode/application/declarations/:declarationId',
   'DELETE /candidate/v1/drives/:driveCode/application/declarations/:declarationId',
+  // R1-153: the draft PDF: ask, state, open and confirm; the other methods give 404 after the guard.
+  'POST /candidate/v1/drives/:driveCode/application/draft-pdf',
+  'GET /candidate/v1/drives/:driveCode/application/draft-pdf',
+  'PUT /candidate/v1/drives/:driveCode/application/draft-pdf',
+  'PATCH /candidate/v1/drives/:driveCode/application/draft-pdf',
+  'DELETE /candidate/v1/drives/:driveCode/application/draft-pdf',
+  'GET /candidate/v1/drives/:driveCode/application/draft-pdf/:draftPdfId',
+  'POST /candidate/v1/drives/:driveCode/application/draft-pdf/:draftPdfId',
+  'PUT /candidate/v1/drives/:driveCode/application/draft-pdf/:draftPdfId',
+  'PATCH /candidate/v1/drives/:driveCode/application/draft-pdf/:draftPdfId',
+  'DELETE /candidate/v1/drives/:driveCode/application/draft-pdf/:draftPdfId',
+  'POST /candidate/v1/drives/:driveCode/application/draft-pdf/:draftPdfId/open',
+  'GET /candidate/v1/drives/:driveCode/application/draft-pdf/:draftPdfId/open',
+  'PUT /candidate/v1/drives/:driveCode/application/draft-pdf/:draftPdfId/open',
+  'PATCH /candidate/v1/drives/:driveCode/application/draft-pdf/:draftPdfId/open',
+  'DELETE /candidate/v1/drives/:driveCode/application/draft-pdf/:draftPdfId/open',
+  'POST /candidate/v1/drives/:driveCode/application/draft-pdf/:draftPdfId/confirm',
+  'GET /candidate/v1/drives/:driveCode/application/draft-pdf/:draftPdfId/confirm',
+  'PUT /candidate/v1/drives/:driveCode/application/draft-pdf/:draftPdfId/confirm',
+  'PATCH /candidate/v1/drives/:driveCode/application/draft-pdf/:draftPdfId/confirm',
+  'DELETE /candidate/v1/drives/:driveCode/application/draft-pdf/:draftPdfId/confirm',
   // R1-17: the download of the application PDF; the other methods give 404 after the guard.
   'GET /candidate/v1/drives/:driveCode/application/pdf',
   'POST /candidate/v1/drives/:driveCode/application/pdf',
@@ -247,7 +268,7 @@ describe('the routes of the candidate group', () => {
 
     const routes = routesOf(c.app);
     expect(routes).toEqual(ALL_ROUTES);
-    expect(routes).toHaveLength(105);
+    expect(routes).toHaveLength(125); // R1-153: 20 of the draft PDF
     // Only the Aadhaar route of the profile has aadhaar in its path, and it is not public (below).
     expect(routes.filter((route) => /aadhaar/i.test(route))).toEqual([
       'PUT /candidate/v1/profile/aadhaar',

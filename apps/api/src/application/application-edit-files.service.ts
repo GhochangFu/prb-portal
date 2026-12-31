@@ -30,7 +30,7 @@ import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import type { CandidateAccount } from '@prb/accounts';
 import { parseSlot, planEdit, requiredDocumentsOfEdit, type UploadSlot } from '@prb/application';
 import { withAudit } from '@prb/audit';
-import { documentUploadRule } from '@prb/drives';
+import { documentUploadRule, latestDayOf } from '@prb/drives';
 import { CodedHttpException, LOGGER, requestIdOf } from '@prb/http';
 import type { Request } from 'express';
 import type { Logger } from 'pino';
@@ -125,6 +125,7 @@ export class ApplicationEditFilesService {
         ...planValuesOf(row, drive.rules, editWindow),
         changes: parsed.changes,
         uploadedSlots: [],
+        day: latestDayOf(drive.facts, now),
       });
       if (!plan.ok && plan.code !== 'document_needed') throw refusalOf(plan);
       if (plan.ok || !plan.documents.includes(document.id)) {

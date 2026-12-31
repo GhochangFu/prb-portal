@@ -203,6 +203,10 @@ test.describe('R1-60 the document table', () => {
     const html = await page.content();
     for (const word of ['X-Amz-', 'files/', FILES_ORIGIN]) expect(html, word).not.toContain(word);
 
+    // R1-153: the preview of the row asks for a link of its own. It is ready before the count.
+    const thumb = row(page, 'Caste certificate').locator('.rb-docthumb');
+    await thumb.scrollIntoViewIfNeeded();
+    await expect(thumb.locator('[data-ready], .rb-docthumb-none')).toBeVisible();
     const links: string[] = [];
     page.on('request', (request) => {
       if (/files\/document\.caste_cert\/link$/.test(request.url())) links.push(request.url());

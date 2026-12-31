@@ -234,7 +234,7 @@ describe('R1-84 the drive migration 0039_summary_edit_count', () => {
 
     expect(await migrateAllDrives({ url: world.migratorUrl })).toMatchObject({
       status: 'ok',
-      drives: [{ code: 'drive_a', applied: [MIGRATION] }],
+      drives: [{ code: 'drive_a', applied: [MIGRATION, '0043_application_draft_pdf'] }],
     });
 
     const now = await Promise.all([plain, edited, untouched].map(outboxOf));
@@ -295,7 +295,7 @@ describe('R1-84 the drive migration 0039_summary_edit_count', () => {
     });
     expect(migration).toMatchObject({
       status: 'ok',
-      drives: [{ code: 'drive_a', applied: [MIGRATION] }],
+      drives: [{ code: 'drive_a', applied: [MIGRATION, '0043_application_draft_pdf'] }],
     });
     expect(edit.rowCount).toBe(1);
     expect((await outboxOf(id)).at(-1)).toMatchObject({

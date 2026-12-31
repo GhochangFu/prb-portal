@@ -106,8 +106,15 @@ export interface DraftOtherParts {
   }[];
   eligibilityRules: { id: string; hasCondition: boolean }[];
   sections: { id: string; title: Names }[];
-  fields: { id: string; section: string; type: string; required: boolean; label: Names }[];
-  documents: { id: string; label: Names }[];
+  fields: {
+    id: string;
+    section: string;
+    type: string;
+    required: boolean;
+    label: Names;
+    notFuture?: true;
+  }[];
+  documents: { id: string; label: Names; caption?: Names; details?: string[] }[];
   declarations: { id: string; en: string; bn: string }[];
   /** null: no matrix, or the configuration does not load. */
   seatMatrix: SeatMatrixView | null;

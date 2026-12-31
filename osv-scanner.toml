@@ -1,7 +1,7 @@
 # Known vulnerabilities that the dependency scan ignores for a short time. Each entry needs a
 # reason and an end date. Remove the entry when the fix is installed.
 
-# minimatch 11.0.10 (from eslint and from testcontainers > archiver > glob, development and test tools
+# minimatch 11.0.22 (from eslint and from testcontainers > archiver > glob, development and test tools
 # only; no image of the product has it). A special long pattern can block the process for some
 # seconds. These tools get only the patterns of this repository.
 # The fixed version 11.0.25 was published on 2026-12-25 21:29 UTC, and the 7-day rule of

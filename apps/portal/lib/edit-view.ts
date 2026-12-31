@@ -17,6 +17,11 @@ export interface EditUpload {
   checkedAt: string;
 }
 
+export interface RuleText {
+  ruleId: string;
+  text: { en: string; bn: string };
+}
+
 export interface EditView {
   applicationNo: string;
   /** The version of the application: edit count + 1. The save sends it back. */
@@ -35,6 +40,8 @@ export interface EditView {
   fields?: string[] | undefined;
   categoryChanges?: CategoryChange[] | undefined;
   uploads: EditUpload[];
+  /** The texts of the rules that do not apply to the current values (R1-153). */
+  ruleTexts?: RuleText[] | undefined;
   /** The submitted view: the current values. */
   view: DraftView;
 }
@@ -76,6 +83,20 @@ function isChanges(value: unknown): value is CategoryChange[] {
   );
 }
 
+function isRuleTexts(value: unknown): value is RuleText[] {
+  return (
+    Array.isArray(value) &&
+    (value as unknown[]).every(
+      (item) =>
+        isObject(item) &&
+        typeof item.ruleId === 'string' &&
+        isObject(item.text) &&
+        typeof item.text.en === 'string' &&
+        typeof item.text.bn === 'string',
+    )
+  );
+}
+
 function isUploads(value: unknown): value is EditUpload[] {
   return (
     Array.isArray(value) &&
@@ -103,7 +124,8 @@ export function parseEditView(body: unknown): EditView | null {
   const maxEdits = optional(body, 'maxEdits', isCount);
   const fields = optional(body, 'fields', isTexts);
   const categoryChanges = optional(body, 'categoryChanges', isChanges);
-  if (![opensAt, closesAt, maxEdits, fields, categoryChanges].every((item) => item.ok)) {
+  const ruleTexts = optional(body, 'ruleTexts', isRuleTexts);
+  if (![opensAt, closesAt, maxEdits, fields, categoryChanges, ruleTexts].every((item) => item.ok)) {
     return null;
   }
   const uploads = body.uploads;
@@ -122,6 +144,7 @@ export function parseEditView(body: unknown): EditView | null {
     maxEdits: maxEdits.value,
     fields: fields.value?.map((id) => id),
     categoryChanges: categoryChanges.value?.map((item) => ({ from: item.from, to: [...item.to] })),
+    ...(ruleTexts.value === undefined ? {} : { ruleTexts: ruleTexts.value }),
     uploads: uploads.map(({ slot, sizeBytes, contentType, checkedAt }) => ({
       slot,
       sizeBytes,

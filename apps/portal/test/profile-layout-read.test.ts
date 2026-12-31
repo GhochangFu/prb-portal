@@ -124,7 +124,7 @@ const OLD: ProfileView = {
   personal: { ...FULL.personal, maritalStatus: null, husbandName: null },
   permanentState: null,
   education: FULL.education.map((item) => ({ ...item, marks: null, grade: null })),
-  pendingSections: ['personal', 'education'],
+  pendingSections: ['personal'],
 };
 
 const EMPTY: ProfileView = {
@@ -384,7 +384,7 @@ describe('the read view of the profile in layout A', () => {
     for (const lang of LANGS) {
       for (const [view, n] of [
         [FULL, 5],
-        [OLD, 3],
+        [OLD, 4], // R1-153: the education is complete without marks and grade
         [EMPTY, 1],
       ] as const) {
         const root = screenOf(view, lang);
@@ -489,7 +489,7 @@ describe('the read view of the profile in layout A', () => {
     // (a) FULL, en.
     const a = screenOf(FULL);
     const personalRows: [string, string][] = [
-      ["Candidate's name", 'ANANYA MONDAL As in your Madhyamik admit card'],
+      ["Candidate's name", 'ANANYA MONDAL As in your Madhyamik admit card or certificate'],
       ['Date of birth', '14 August 2003'],
       ["Father's name", 'SUBRATA MONDAL'],
       ["Mother's name", 'MITA MONDAL'],
@@ -552,7 +552,7 @@ describe('the read view of the profile in layout A', () => {
     const c = screenOf(OLD);
     expect(rowValue(c, 'personal', 'Marital status')).toBe('Not given');
     const notices = c.querySelectorAll('.rb-notice-warning');
-    expect(notices).toHaveLength(2);
+    expect(notices).toHaveLength(1);
     for (const notice of notices) {
       const link = one(notice, 'a');
       expect(link.classList.contains('rb-profile-notice-link')).toBe(true);
@@ -629,7 +629,7 @@ describe('the read view of the profile in layout A', () => {
       expect(
         [...old.querySelectorAll('.rb-notice-warning a')].map((link) => link.getAttribute('href')),
         lang,
-      ).toEqual(['?edit=personal#personal', '?edit=education#education']);
+      ).toEqual(['?edit=personal#personal']);
       cleanup();
     }
   });

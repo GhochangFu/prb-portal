@@ -1503,6 +1503,71 @@ html[lang='bn'] .rb-portal .rb-chip {
   margin-top: 0;
 }
 
+/* ---------- Preview of a document (R1-153 part 2) ----------
+ * The small picture of a row, and the larger view: the bar stays and the stage scrolls. */
+.rb-portal .rb-docthumb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-block: 0.25rem;
+}
+.rb-portal .rb-docthumb-open {
+  display: grid;
+  place-items: center;
+  width: 4.5rem;
+  height: 5.5rem;
+  padding: 0;
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  cursor: pointer;
+}
+.rb-portal .rb-docthumb-open :is(img, canvas) {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+.rb-portal dialog.rb-filewin {
+  width: 100%;
+  max-width: min(calc(100vw - 2rem), 56rem);
+  height: calc(100dvh - 2rem);
+  overflow: hidden;
+}
+.rb-portal dialog.rb-filewin[open] {
+  display: flex;
+  flex-direction: column;
+}
+.rb-portal .rb-filewin .rb-modal-head {
+  flex: none;
+  align-items: center;
+  padding: 0.5rem 0.5rem 0.5rem 1rem;
+}
+.rb-portal .rb-filewin .rb-modal-head h2 {
+  font-size: 1.0625rem;
+  line-height: 1.5rem;
+}
+.rb-portal .rb-filewin-bar {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem;
+  border-block: var(--border-card) solid var(--line-soft);
+}
+.rb-portal .rb-filewin-stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 0.5rem;
+  overflow: auto;
+}
+.rb-portal .rb-filewin-stage :is(img, canvas) {
+  display: block;
+  max-width: none;
+  height: auto;
+}
+
 /* ---------- Rules and samples window (R1-60 Task 9, revamp §8.4) ----------
  * The head with the Close button stays; only the body scrolls. The window is at most 56rem wide
  * and 2rem smaller than the screen. */
@@ -2007,6 +2072,10 @@ html[lang='bn'] .rb-portal .rb-drive-card h2 {
  * dashboard and the profile: the size of the heading, and the space around the button. */
 .rb-portal .rb-account-actions {
   margin: var(--space-4) 0;
+}
+/* R1-153: the OTP panel has 16 px to the button before it. */
+.rb-portal .rb-otp-form {
+  margin-top: var(--space-4);
 }
 /* The button of the OTP panel (R1-152): 16 px to the text above and below it. A hint has a margin of
  * -4 px at its top, so the row has 20 px. */
@@ -4137,6 +4206,9 @@ html[lang='bn'] .rb-portal .rb-drive-card :is(.rb-rule-ok, .rb-rule-no, .rb-rule
   font-size: var(--density-label);
   color: var(--ink-muted);
 }
+.rb-portal .rb-preview-note-first {
+  padding-top: 0.625rem;
+}
 .rb-portal .rb-preview-confirm > .rb-fieldset {
   margin: 0 0 0.75rem;
 }
@@ -4152,6 +4224,26 @@ html[lang='bn'] .rb-portal .rb-drive-card :is(.rb-rule-ok, .rb-rule-no, .rb-rule
 }
 .rb-portal .rb-preview-confirm > .rb-choices {
   margin: 0 0 0.75rem;
+}
+.rb-portal .rb-draftpdf {
+  margin-top: 1rem;
+  padding-top: 0.75rem;
+  border-top: var(--border-card) solid var(--line-soft);
+}
+.rb-portal .rb-draftpdf > :is(h3, p) {
+  margin: 0 0 0.5rem;
+}
+.rb-portal .rb-draftpdf-status:empty {
+  display: none;
+}
+.rb-portal .rb-draftpdf-actions {
+  margin-top: 0.75rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.rb-portal .rb-draftpdf > .rb-choices {
+  margin-top: 0.75rem;
 }
 .rb-portal .rb-preview-lock {
   margin-top: 0.75rem;
@@ -4976,5 +5068,121 @@ html[lang='bn'] .rb-portal .rb-ad-note {
   }
   .rb-portal .rb-guide-step {
     break-inside: avoid;
+  }
+}
+
+/* R1-153: the caption and the details of a document, in the row under the document. */
+.rb-portal .rb-doctable tr.rb-doc-more > td {
+  padding-block: 0.25rem 0.75rem;
+}
+.rb-portal .rb-doctable tr:has(+ .rb-doc-more) > :is(th, td) {
+  border-bottom: 0;
+}
+.rb-portal .rb-doc-more > td > .rb-hint {
+  margin: 0 0 0.5rem;
+}
+/* The frame of a missing document (R1-96) goes around its details too. */
+:where(html:not([data-theme='contrast']))
+  .rb-portal
+  .rb-doctable
+  tr[data-state='missing']:has(+ .rb-doc-more) {
+  border-bottom: 0;
+}
+:where(html:not([data-theme='contrast']))
+  .rb-portal
+  .rb-doctable
+  tr[data-state='missing']
+  + .rb-doc-more {
+  border: var(--border-control) dashed var(--primary-text);
+  border-top: 0;
+  background: var(--primary-soft);
+}
+/* "Download" starts at the line of the other buttons of the column. */
+.rb-portal .rb-doctable .rb-actions > .rb-btn-tertiary:first-child {
+  margin-inline-start: -0.5rem;
+}
+/* The fields of a document: the same layout for each document, for each length of a label. The label,
+ * the box, the hint and the error are 4 rows that the fields side by side share, so the labels are
+ * on 1 line and the boxes are on 1 line (a date has the names of its 3 boxes above them). */
+.rb-portal .rb-doc-fields > .rb-compact {
+  row-gap: 0;
+}
+.rb-portal .rb-doc-fields > .rb-compact > * {
+  display: grid;
+  grid-row: span 4;
+  grid-template-rows: subgrid;
+  grid-template-columns: minmax(0, 1fr);
+  margin-bottom: var(--density-gap-row);
+}
+.rb-portal .rb-doc-fields > .rb-compact > * > :is(.rb-field, .rb-fieldset) {
+  display: contents;
+}
+.rb-portal .rb-doc-fields > .rb-compact > * > * > :is(.rb-label, .rb-legend) {
+  grid-row: 1;
+  margin: 0 0 0.25rem;
+  padding: 0;
+}
+.rb-portal .rb-doc-fields > .rb-compact > * > * > :is(.rb-input, div) {
+  grid-row: 2;
+  align-self: end;
+}
+.rb-portal .rb-doc-fields > .rb-compact > * > * > .rb-hint {
+  grid-row: 3;
+  margin: 0.25rem 0 0;
+}
+.rb-portal .rb-doc-fields > .rb-compact > * > * > .rb-error-msg {
+  grid-row: 4;
+  margin: 0.25rem 0 0;
+}
+@media (width < 1200px) {
+  /* 2 columns: the third field, the authority, has the full row. */
+  .rb-portal .rb-doc-fields > .rb-compact > :nth-child(3):last-child {
+    grid-column: 1 / -1;
+  }
+}
+.rb-portal .rb-doc-details {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 0.375rem 1rem;
+  margin: 0.25rem 0 0;
+}
+.rb-portal .rb-doc-details dt {
+  font-size: var(--density-label);
+  color: var(--ink-muted);
+}
+.rb-portal .rb-doc-details dd {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.rb-portal .rb-doc-group {
+  margin-top: 1rem;
+}
+.rb-portal .rb-doc-group > h3 {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+  line-height: 1.5rem;
+}
+@media (width < 768px) {
+  /* The details stay in the card of their document. */
+  .rb-portal .rb-doctable tbody tr:has(+ .rb-doc-more) {
+    margin-bottom: 0;
+    border-bottom: 0;
+    border-end-start-radius: 0;
+    border-end-end-radius: 0;
+  }
+  .rb-portal .rb-doctable tbody tr.rb-doc-more {
+    border-top: 0;
+    border-start-start-radius: 0;
+    border-start-end-radius: 0;
+  }
+  .rb-portal .rb-doctable tbody tr.rb-doc-more > td:not(:empty) {
+    display: block;
+  }
+  .rb-portal .rb-doctable tbody tr.rb-doc-more > td::before {
+    content: none;
+  }
+  .rb-portal .rb-doctable tbody tr.rb-doc-more > td > * {
+    justify-self: stretch;
   }
 }

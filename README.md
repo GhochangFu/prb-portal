@@ -1891,6 +1891,7 @@ above a limit, a login without a solution gets `428` before any account is read.
 | `BOT_CHECK_WINDOW_SECONDS`        | 60 to 86400. Default 600. The window of the 2 limits above.                                                                                                                                                                                                                              |
 | `PUBLIC_DRIVES_IP_LIMIT`          | 1 to 100000. Default 120. Requests of 1 IP address to the 2 public routes of the drives (R1-97, R1-103) in 60 seconds.                                                                                                                                                                   |
 | `PUBLIC_DRIVES_CACHE_SECONDS`     | 0 to 300. Default 60. The life of the facts of the 2 public routes in the memory of 1 API process. 0: no cache.                                                                                                                                                                          |
+| `DRAFT_PDF`                       | `fallback` (default), `required` or `off`. The draft PDF before the final submit (R1-153). `fallback`: necessary, but the candidate can check the preview page when no PDF can be made. `required`: no such way. `off`: no draft PDF and no check.                                       |
 | `OTP_DIRECTORY_DATABASE_URL`      | Required for the OTP service. `postgres://` or `postgresql://` URL of the login `prb_otp_dir`. OTP service only.                                                                                                                                                                         |
 | `AADHAAR_ENC_KEYS`                | Required (the candidate group and the admin group). From the secret manager. The Aadhaar keys: `<id>:<base64>,...`. Each ID is 1 to 16 of `a-z` and `0-9`; each key is 32 bytes.                                                                                                         |
 | `AADHAAR_ENC_ACTIVE_KEY_ID`       | Required (the candidate group and the admin group). The ID of the key that encrypts a new Aadhaar number (the admin group only decrypts). It must be an ID of `AADHAAR_ENC_KEYS`.                                                                                                        |
@@ -2611,6 +2612,8 @@ GUIDE_OTP_CODE=<code> node apps/portal/guide/cli.ts --base-url <address> --drive
   the values of the invented candidate too.
 - The script stops before a picture that shows a one-time code, a password, 12 digits as an Aadhaar
   number, or the word "General" as a category.
+- The guide has a screen for the details and the documents, the larger view of a file, and the draft PDF
+  (R1-153). The candidate's details are answers in the drive file, as each other field.
 - `--check` compares the version in the guide with the published version of the drive. The page does the
   same, and an old guide has a note.
 
@@ -2949,10 +2952,11 @@ variables and never shows a value.
 
 ### The queues
 
-| Queue             | Jobs                                | What it does                                                                                                                                                                                   |
-| ----------------- | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `documents`       | `application-pdf`, `confirmation`   | 2 jobs at a time. Job IDs `pdf-<drive code>-<application id>` and `confirmation-<drive code>-<application id>`, data `{ driveCode, applicationId }`, 5 attempts, exponential backoff from 5 s. |
-| `documents-sweep` | `documents-sweep` (scheduler, 60 s) | For each drive: adds a job `application-pdf` for each submitted application with no document row, and a job `confirmation` for each complete application with fewer than 2 message rows.       |
+| Queue             | Jobs                                             | What it does                                                                                                                                                                                        |
+| ----------------- | ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `documents`       | `application-pdf`, `confirmation`                | 2 jobs at a time. Job IDs `pdf-<drive code>-<application id>` and `confirmation-<drive code>-<application id>`, data `{ driveCode, applicationId }`, 5 attempts, exponential backoff from 5 s.      |
+| `documents-sweep` | `documents-sweep` (scheduler, 60 s)              | For each drive: adds a job `application-pdf` for each submitted application with no document row, and a job `confirmation` for each complete application with fewer than 2 message rows.            |
+| `draft-documents` | `draft-pdf`, `draft-pdf-sweep` (scheduler, 30 s) | The draft PDF before the final submit (R1-153). 2 jobs at a time, 5 attempts, 5 s between them. The sweep adds a lost job again and deletes old files. See "The draft PDF before the final submit". |
 
 The submit of R1-16 adds no job: the PDF comes about 1 minute after the submit (the next sweep and
 the render). The sweep retries a failed job of the same ID with all its attempts, and replaces a
@@ -2975,6 +2979,41 @@ candidate with no e-mail address gets a row `skipped` for the e-mail.
   when a print copy failed or was skipped, the job stops with the permanent error
   `print_copy_missing` and makes no PDF.
 - The API role (candidate group) signs `GetObject` links for `documents/*`.
+
+### The draft PDF before the final submit (R1-153)
+
+On the last step the candidate opens a PDF of the form as it is now, and then ticks "I checked the
+draft". The submit needs both; the server checks it. The setting is `DRAFT_PDF` of the candidate group.
+
+- **The source.** The API makes the same record that the submit writes, stores it as a private file and
+  keeps its SHA-256 digest in `application_draft_pdf`. The worker prints this record with the template
+  and the code of the final PDF. Each page has the mark `DRAFT - NOT SUBMITTED`; there is no application
+  number, no barcode and no checksum.
+- **A change makes the draft old.** The submit makes the record again. It must have the digest of a
+  confirmed row. The digest covers the answers, the profile values, the files, the place and the language.
+- **The way out.** With `fallback`, when the PDF failed or is not made after 60 seconds, the candidate can
+  tick "I checked my answers on this page". The row and the audit then say `preview`.
+- **The limit.** 20 new drafts in 1 hour for 1 account and drive. After that a request gives the way out.
+- **The files** are `draft-documents/<public ID>...` in the files bucket. The sweep deletes them after the
+  submit, after a new draft, or after 24 hours. Only the worker needs the right to delete.
+- **The load.** 1 PDF takes about 0.2 s (95 of 100: 0.25 s) on the build computer. 1 worker makes 2 at a
+  time: 40 PDFs in 4.3 s. 1,000 candidates in 1 hour need about 2 minutes of 1 worker.
+- Audit events: `application.draft_pdf_requested`, `_made`, `_failed`, `_opened`, `_confirmed` and
+  `_removed`. The log lines of the worker start with `draft_pdf_`.
+
+### The table of the documents in the PDF (R1-153)
+
+When a document of the drive has `details`, the application PDF and its draft print the table "Documents
+submitted": 1 row for each uploaded document, with its name, number, issue date and authority. The
+photograph and the signature are not in it. A drive with no `details` keeps its template and its PDF.
+An application that already has a PDF keeps it.
+
+- The table is 1 block, directly before the declaration, and never goes over 2 pages. The legacy form
+  keeps 2 pages: the letters become smaller, not less than 7 points for capital letters.
+- The drive check refuses a drive whose longest values cannot fit (`legacy_layout_overflow`). Use
+  `maxLength` 30 for a number and 60 for an authority.
+- Do not put a detail field in the `pdf` lines: it prints 2 times. For the driving licence use
+  `details: ["licence_no"]`.
 
 ### The download route
 
@@ -4958,6 +4997,14 @@ the error paths get the prefix `rules.`), `posts` (optional) and `seatMatrix` (o
   with their master names (English and Bengali), never with the codes. A submitted application
   keeps the value of its profile snapshot.
 
+- `notFuture: true` on a `date` field (R1-153): the date cannot be after the day of the save or the submit
+  in India, and never after the last date to apply (error `future_date`).
+- `caption` (`en`, `bn`) and `details` on a document (R1-153). The upload page shows the caption with the
+  document. `details` lists the IDs of the `text` and `date` fields of the certificate. All detail fields are
+  in 1 section, and that section has no other field; the portal shows them with their document and not
+  as a page of the form. `showIf`, `requiredIf` and the eligibility rules work on them as on each
+  other field, so a fixed date (the cut-off of an OBC certificate, the first day of an EWS certificate) is a
+  rule of the file. The example is `packages/drives/test/fixtures/cert_test/v1.json`.
 - The fields `class_x_year`, `hs_year` and `graduation_year` (R1-152): when a drive has 1 of them as
   a `number` field, the year comes from the education section of the profile (`madhyamik`,
   `higher_secondary`, `graduation`; `EXAM_YEAR_FIELDS` of `@prb/eligibility`). The candidate does not
@@ -6026,6 +6073,31 @@ distinct from 0) <> (payment_state is not distinct from 'not_required')`. A PRB 
     2. The console and the admin group of the API need the settings `FILES_S3_*` that the helpdesk uses.
     3. Run `pnpm --filter @prb/db migrate` (central `0040_drive_official_pdf`), then deploy the API, the
        portal and the console. The old API works with the new table.
+
+31. **The deployment of R1-153 (certificate details, preview, draft PDF).** Do it when no drive has an open
+    application window.
+    1. **The file store.** The CORS rule of the files bucket must permit `PUT` and `GET` from the origins of
+       the portal and the console, with the headers `content-type` and `x-amz-checksum-sha256`. This is the rule
+       of R1-131; check that `GET` and the portal origin are in it, because the preview now reads with
+       `fetch`.
+    2. **The rights.** Give the role of the worker `s3:DeleteObject` on `<files bucket>/draft-documents/*`, and
+       no other delete right. Add a lifecycle rule for the prefix `draft-documents/`: delete after 2 days,
+       also the old versions.
+    3. Set `DRAFT_PDF=off` on the candidate group of the API.
+    4. Run `pnpm --filter @prb/db migrate` (the drive migration `0043_application_draft_pdf`: 1 new table;
+       the old release works with it).
+    5. Deploy the worker, the API, the portal and the console.
+    6. Set `DRAFT_PDF=fallback` and start the candidate group again. A page of the old portal that is still open
+       gets a refusal at the submit; a reload gives the new page.
+    7. Only now record and publish a drive version with the new keys. The old release refuses them as
+       unknown.
+
+    **Drafts in progress** keep their answers and their drive version. A new version with details is only
+    for drafts that start after it (R1-54 will move old drafts). So publish it before the drive opens. With
+    `DRAFT_PDF=fallback`, a draft of each version needs the draft PDF.
+
+    **To go back:** set `DRAFT_PDF=off` first, then the old release. The table can stay. A published drive
+    version with the new keys does not load in the old release.
 
 ## Source control
 

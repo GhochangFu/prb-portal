@@ -10,6 +10,11 @@ export interface RecheckApplication {
   channel: 'online' | 'esahaj';
   /** The values of the application, as `evaluateCandidate` gets them. */
   values: Record<string, unknown>;
+  /**
+   * R1-153: the day of the submit or of the last edit (`latestDayOf` with the version of the
+   * application), so a later re-check gives the same result. Absent: no date is too late.
+   */
+  day?: string;
 }
 
 /** The fee of the channel of an application: the total in paise, or a code. */
@@ -110,8 +115,18 @@ export function recheckApplications(
       continue;
     }
     checked += 1;
-    const before = evaluateCandidate(oldConfig.rules, applicationId, application.values);
-    const after = evaluateCandidate(newConfig.rules, applicationId, application.values);
+    const before = evaluateCandidate(
+      oldConfig.rules,
+      applicationId,
+      application.values,
+      application.day,
+    );
+    const after = evaluateCandidate(
+      newConfig.rules,
+      applicationId,
+      application.values,
+      application.day,
+    );
     if (notEligibleNow(before, after)) {
       notEligible.push({
         applicationId,

@@ -20,7 +20,7 @@ import {
 } from '../../helpers';
 import { ORIGIN } from '../world';
 import { expect, GUIDE_DRIVE, GUIDE_PAGE, test } from './guide-world';
-import { makePdf } from './pdf-world';
+import { draftPdfMode, makeDraftPdfs, makePdf } from './pdf-world';
 
 const FOLDER = join(E2E_GUIDES_DIR, GUIDE_DRIVE);
 const MOBILE = '9876500144';
@@ -52,13 +52,14 @@ const marked = (step: Locator): Locator =>
   step.locator('.rb-guide-fields > li[aria-current="step"]');
 
 test.describe.configure({ mode: 'serial' });
+test.afterAll(() => draftPdfMode('off'));
 // Each test needs the published drive and its clock, also when it does not name the fixture.
 test.beforeEach(({ guideDrive }) => {
   expect(guideDrive).toBe(GUIDE_DRIVE);
 });
 
 test.describe('R1-144 the guide of a drive', () => {
-  test('TC-R1-144-18, TC-R1-151-13, TC-R1-152-61 the script makes each screen from the sign-up to the PDF', async ({
+  test('TC-R1-144-18, TC-R1-151-13, TC-R1-152-61, TC-R1-153-90 the script makes each screen from the sign-up to the PDF', async ({
     browser,
     world,
     guideDrive,
@@ -68,6 +69,7 @@ test.describe('R1-144 the guide of a drive', () => {
     const codes: string[] = [];
     const lines: string[] = [];
     let before = 0;
+    await draftPdfMode('fallback');
     const guide = await makeGuide({
       browser,
       baseUrl: ORIGIN,
@@ -92,6 +94,9 @@ test.describe('R1-144 the guide of a drive', () => {
         codes.push(code);
         return code;
       },
+      afterDraft: async () => {
+        expect(await makeDraftPdfs(guideDrive)).toBe(1);
+      },
       afterSubmit: () => makePdf(MOBILE, guideDrive),
       log: (line) => {
         lines.push(line);
@@ -115,7 +120,9 @@ test.describe('R1-144 the guide of a drive', () => {
       'photo',
       'signature',
       'documents',
+      'document-preview',
       'preview',
+      'draft-pdf',
       'submitted',
     ]) {
       expect(ids).toContain(id);
@@ -131,9 +138,19 @@ test.describe('R1-144 the guide of a drive', () => {
       expect(bytes.subarray(8, 12).toString('latin1'), file).toBe('WEBP');
     }
 
+    // TC-R1-153-90: the details are on the upload page and not on a page of the form.
+    expect(ids).not.toContain('form-certificate');
+    const documents = guide.steps.filter(({ id }) => id.startsWith('documents'));
+    const shown = documents.flatMap(({ fields }) => fields).map(({ id }) => id);
+    for (const id of ['certificate_no', 'certificate_date', 'certificate_authority']) {
+      expect(shown).toContain(id);
+    }
+    const draft = guide.steps.find(({ id }) => id === 'draft-pdf');
+    expect(draft?.fields.map(({ id }) => id)).toEqual(['open', 'rb-draft-tick']);
+
     // The label and the help text of the drive data, and the sentence of the drive file.
     const papers = guide.steps.find(({ id }) => id === 'form-papers');
-    expect(papers?.title.en).toBe('Height and certificate');
+    expect(papers?.title.en).toBe('Height and pass');
     expect(papers?.fields.find(({ id }) => id === 'height_cm')).toMatchObject({
       label: { en: 'Height in cm' },
       help: { en: 'Without shoes.' },

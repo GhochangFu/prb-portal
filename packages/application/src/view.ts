@@ -1,10 +1,11 @@
-import { EDIT_PROFILE_FIELDS, editWindowStateOf } from '@prb/drives';
+import { EDIT_PROFILE_FIELDS, editWindowStateOf, latestDayOf } from '@prb/drives';
 import type { CandidateResult, DriveFacts, UploadFacts } from '@prb/drives';
 import { GENERIC_RULE_TEXT, ageRuleText, ageValueText, ruleText } from '@prb/eligibility';
 import type { AreaNames, DriveRuleItem } from '@prb/eligibility';
 import type { LocalText, RuleConfig } from '@prb/rules';
 import { checklistOf } from './checklist.js';
 import { declarationOf } from './declaration.js';
+import { detailFieldsOf, detailsSectionOf } from './details.js';
 import { effectiveValues } from './merge.js';
 import { ownValue } from './own.js';
 import type { PaymentState } from './payment.js';
@@ -50,7 +51,15 @@ export function sectionStates(
   // R1-152: an exam year is compared also when the profile has none: a typed year of an old draft
   // is no longer used, so the candidate must see the section again.
   const fromProfile = new Set([...profile.fromProfile, ...Object.keys(profile.examYears ?? {})]);
+  // R1-153: a candidate with no certificate has no detail to save.
+  const details = detailsSectionOf(rules);
   return rules.form.sections.map((section) => {
+    const empty =
+      section.id === details &&
+      !rules.form.fields.some((field) => field.section === section.id && visible.has(field.id));
+    if (empty) {
+      return { id: section.id, state: 'complete' };
+    }
     if (!savedSections.includes(section.id)) {
       return { id: section.id, state: 'not_started' };
     }
@@ -169,6 +178,7 @@ function filesOf(
  * The edit after the submit (R1-97, owner answer Q10), with the limits of the edit routes
  * (planEdit, checkState): only a listed field that shows now, and the category only when a pair
  * starts at the category of the candidate. null when nothing is left, or after the last moment.
+ * R1-153: also a detail field that does not show now: a new category can need its certificate.
  */
 function editWindowOf(
   facts: DriveFacts,
@@ -182,16 +192,17 @@ function editWindowOf(
   if (window === null || editsLeft === 0) return null;
   if (now !== undefined && editWindowStateOf(facts, now) === 'closed') return null;
   const category = ownValue(values, EDIT_PROFILE_FIELDS.category);
+  const details = detailFieldsOf(rules);
   const fields = rules.form.fields
     .map((field) => field.id)
     .filter(
       (id) =>
         window.fields.includes(id) &&
-        visibleFields.includes(id) &&
+        (visibleFields.includes(id) || details.has(id)) &&
         (id !== EDIT_PROFILE_FIELDS.category ||
           window.categoryChanges.some((change) => change.from === category)),
     );
-  if (fields.length === 0) return null;
+  if (!fields.some((id) => visibleFields.includes(id))) return null;
   const { opensAt, closesAt } = window;
   return { opensAt, closesAt, maxEdits: editsLeft, fields };
 }
@@ -232,14 +243,21 @@ export function buildDraftView(input: {
   onTextError?: (ruleId: string) => void;
   /** R1-87 P9: the master names for the text of a rule on an area field. */
   areaNames?: AreaNames;
-  /** The time of the read: an edit window that is over gives no `editWindow`. */
+  /** The time of the read: an edit window that is over gives no `editWindow`, and the latest date
+   *  of a field with `notFuture` (R1-153). */
   now?: Date;
   /** R1-147: the profile changed after the start of the draft (not used with `submitted`). */
   profileChanged?: boolean;
+  /** R1-153: the draft PDF is necessary before the submit (not used with `submitted`). */
+  draftPdf?: { fallback: boolean } | undefined;
 }): DraftView {
   const { facts, rules, draft, profile, birthDate, onTextError, files, applicant, submitted } =
     input;
-  const { effective, result } = effectiveValues(rules, draft.fieldValues, profile);
+  const latestDay = input.now === undefined ? undefined : latestDayOf(facts, input.now);
+  // R1-153: the dates of an application passed the check of their day at the submit or at the
+  // edit. A read gives no day, so its result never changes later.
+  const day = submitted === undefined ? latestDay : undefined;
+  const { effective, result } = effectiveValues(rules, draft.fieldValues, profile, day);
   const editsLeft = submitted === undefined ? facts.editWindow?.maxEdits : submitted.editsLeft;
   return {
     driveCode: facts.driveCode,
@@ -297,7 +315,11 @@ export function buildDraftView(input: {
     declarations: storedDeclarationsOf(draft.declarations),
     documents: documentRowsOf(facts, rules, effective),
     applicantName: input.applicantName,
+    ...(latestDay === undefined ? {} : { latestDay }),
     ...(profile.examYears === undefined ? {} : { examYears: { ...profile.examYears } }),
+    ...(submitted === undefined && input.draftPdf !== undefined
+      ? { draftPdf: { fallback: input.draftPdf.fallback } }
+      : {}),
     ...(submitted?.edited === true ? { edited: true } : {}),
     ...(submitted === undefined && input.profileChanged === true ? { profileChanged: true } : {}),
   };

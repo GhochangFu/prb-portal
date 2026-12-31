@@ -285,7 +285,7 @@ describe('the document table', () => {
     const uploaded = show(docsView({ [exsm]: true }, { [exsm]: CHECKED }));
     row = rowOf(uploaded.container, 'Ex-serviceman discharge certificate');
     expect(row.textContent).toContain('Uploaded');
-    expect(row.querySelector('button')?.textContent).toBe(
+    expect(row.querySelector('td:last-child button')?.textContent).toBe(
       'Download Ex-serviceman discharge certificate',
     );
     expect(row.querySelector('label')?.textContent).toBe(
@@ -479,9 +479,9 @@ describe('the document table', () => {
     const caste = 'document.caste_cert';
     const view = docsView({ [caste]: true }, { [admit]: CHECKED });
     for (const lang of ['en', 'bn'] as const) {
-      const { container, getAllByRole } = show(view, lang);
+      const { container } = show(view, lang);
       expect(container.querySelector('table')).not.toBeNull();
-      fireEvent.click(getAllByRole('button')[0] as HTMLElement);
+      fireEvent.click(container.querySelector('td:last-child button') as HTMLElement);
       await waitFor(() => {
         expect(assign).toHaveBeenCalled();
       });

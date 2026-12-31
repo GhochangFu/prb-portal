@@ -20,6 +20,25 @@ export {
   page2HeightOf,
 } from './legacy-layout.js';
 export type { DefaultDeclarationSet, LegacyFit, Page2Counts } from './legacy-layout.js';
+export {
+  DOCUMENT_COLUMNS,
+  DOCUMENT_HEADS,
+  PAGE_FITS,
+  PAGE_FIT_POINTS,
+  WIDEST_LETTER,
+  legacyPagesFitOf,
+  page1HeightOf,
+  page2PageHeightOf,
+  rowsOfRuns,
+  textWidthOf,
+} from './legacy-pages.js';
+export type { DocumentTableRow, LegacyPagesFit, LegacyPagesText, PageFit } from './legacy-pages.js';
+export {
+  CAPITAL_TEXT,
+  LEGACY_PAGES_WORST,
+  legacyPagesWorstText,
+  printsDocuments,
+} from './legacy-worst.js';
 export { canonicalText } from './canonical.js';
 export { sha256Hex } from './sha256.js';
 export { encodeUtf8 } from './utf8.js';
@@ -34,6 +53,7 @@ export {
   editWindowStateOf,
   editsLeftOf,
 } from './edit-window.js';
+export { latestDayOf } from './latest-day.js';
 export type { Json } from './json.js';
 export type {
   CategoryChange,

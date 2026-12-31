@@ -212,7 +212,7 @@ export type DraftSaveResult =
   | { status: 'unavailable' } // 503 drive_unavailable (R1-14 review nit 1)
   | { status: 'failed' };
 
-const PARAM_KEYS = ['min', 'max', 'decimals', 'ruleId'];
+const PARAM_KEYS = ['min', 'max', 'decimals', 'ruleId', 'day'];
 
 function isIssue(item: unknown): item is FieldIssue {
   if (!isObject(item) || !isObject(item.params)) return false;
@@ -451,6 +451,26 @@ export async function confirmUpload(
   }
 }
 
+const FILE_LOAD_TIMEOUT_MS = 30_000;
+
+/**
+ * The bytes of a signed link of the file store (R1-153), or undefined. The store gets no cookie and
+ * no address of the page, and no cache of the browser keeps the file.
+ */
+export async function loadStoredFile(url: string): Promise<Blob | undefined> {
+  try {
+    const res = await fetch(url, {
+      credentials: 'omit',
+      cache: 'no-store',
+      referrerPolicy: 'no-referrer',
+      signal: AbortSignal.timeout(FILE_LOAD_TIMEOUT_MS),
+    });
+    return res.status === 200 ? await res.blob() : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** GET /candidate/v1/drives/<code>/application/files/<slot>/link: the read link (the url), or undefined. */
 export async function loadFileLink(driveCode: string, slot: string): Promise<string | undefined> {
   try {
@@ -483,7 +503,8 @@ export type SubmitResult =
         | 'declaration_not_ticked'
         | 'place_required'
         | 'place_too_long'
-        | 'place_invalid';
+        | 'place_invalid'
+        | 'draft_pdf_not_confirmed';
     }
   | { status: 'unauthorized' }
   | { status: 'unavailable' } // 503 drive_unavailable
@@ -498,6 +519,7 @@ const SUBMIT_REFUSALS = [
   'place_required',
   'place_too_long',
   'place_invalid',
+  'draft_pdf_not_confirmed',
 ] as const;
 
 /** The list of texts of a key of a body, or undefined when it is not a list of texts. */
@@ -582,6 +604,120 @@ export async function submitApplication(
   }
 }
 
+/** The draft PDF of the candidate (R1-153): the answer of the routes ask, state and confirm. */
+export interface DraftPdfState {
+  id: string;
+  state: 'requested' | 'made' | 'failed';
+  /** The candidate can confirm the page in place of the PDF. */
+  fallbackAllowed: boolean;
+  opened: boolean;
+  confirmed: boolean;
+}
+
+/** The answer of the request for a draft PDF: its state, or a refusal as at the submit. */
+export type DraftPdfAskResult =
+  { status: 'ok'; draft: DraftPdfState } | Exclude<SubmitResult, { status: 'submitted' }>;
+
+function draftPdfStateOf(body: unknown): DraftPdfState | undefined {
+  if (!isObject(body)) return undefined;
+  const { id, state, fallbackAllowed, opened, confirmed } = body;
+  if (typeof id !== 'string' || typeof fallbackAllowed !== 'boolean') return undefined;
+  if (typeof opened !== 'boolean' || typeof confirmed !== 'boolean') return undefined;
+  if (state !== 'requested' && state !== 'made' && state !== 'failed') return undefined;
+  return { id, state, fallbackAllowed, opened, confirmed };
+}
+
+function postDraftPdf(path: string, body: object): Promise<Response> {
+  return fetch(path, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+    credentials: 'same-origin',
+    cache: 'no-store',
+  });
+}
+
+/** POST /candidate/v1/drives/<code>/application/draft-pdf: the draft PDF of the answers now. */
+export async function askDraftPdf(
+  driveCode: string,
+  body: { version: number; place: string; language: 'en' | 'bn' },
+): Promise<DraftPdfAskResult> {
+  try {
+    const { version, place, language } = body;
+    const res = await postDraftPdf(`${draftPath(driveCode)}/draft-pdf`, {
+      version,
+      place,
+      language,
+    });
+    if (res.status === 401) return { status: 'unauthorized' };
+    const answer = await errorOf(res);
+    if (res.status === 200) {
+      const draft = draftPdfStateOf(answer);
+      return draft === undefined ? { status: 'failed' } : { status: 'ok', draft };
+    }
+    if (res.status === 409 || res.status === 422) {
+      // Submitted in another window: the page loads again and shows the application.
+      if (refusalOf(answer, ['application_submitted'] as const) !== undefined) {
+        return { status: 'refused', code: 'draft_changed' };
+      }
+      const refusal = submitRefusalOf(answer);
+      return refusal.status === 'submitted' ? { status: 'failed' } : refusal;
+    }
+    if (isDriveUnavailable(res.status, answer)) return { status: 'unavailable' };
+    return { status: 'failed' };
+  } catch {
+    return { status: 'failed' };
+  }
+}
+
+/** GET …/draft-pdf/<id>: the state; `gone`: replaced or removed; undefined: no answer. */
+export async function readDraftPdf(
+  driveCode: string,
+  id: string,
+): Promise<DraftPdfState | 'gone' | undefined> {
+  try {
+    const res = await fetch(`${draftPath(driveCode)}/draft-pdf/${encodeURIComponent(id)}`, {
+      credentials: 'same-origin',
+      cache: 'no-store',
+    });
+    if (res.status === 404) {
+      const code = refusalOf(await errorOf(res), ['draft_pdf_not_found'] as const);
+      return code === undefined ? undefined : 'gone';
+    }
+    return res.status === 200 ? draftPdfStateOf(await errorOf(res)) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** POST …/draft-pdf/<id>/open: the signed link (60 s), or undefined. */
+export async function openDraftPdf(driveCode: string, id: string): Promise<string | undefined> {
+  try {
+    const path = `${draftPath(driveCode)}/draft-pdf/${encodeURIComponent(id)}/open`;
+    const res = await postDraftPdf(path, {});
+    if (res.status !== 200) return undefined;
+    const answer = await errorOf(res);
+    return isObject(answer) && typeof answer.url === 'string' ? answer.url : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** POST …/draft-pdf/<id>/confirm: the tick of the candidate. The state, or undefined. */
+export async function confirmDraftPdf(
+  driveCode: string,
+  id: string,
+  kind: 'pdf' | 'preview',
+): Promise<DraftPdfState | undefined> {
+  try {
+    const path = `${draftPath(driveCode)}/draft-pdf/${encodeURIComponent(id)}/confirm`;
+    const res = await postDraftPdf(path, { kind });
+    return res.status === 200 ? draftPdfStateOf(await errorOf(res)) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export type DeclarationSaveResult =
   | { status: 'ok'; view: DraftView }
   | { status: 'refused'; code: 'draft_changed' | 'declaration_outdated' | 'drive_not_open' }
@@ -657,7 +793,14 @@ export async function probePdf(
  * editOutcomeOf, and the field issues of a 422 draft_invalid (else []).
  */
 export type EditCall<T> =
-  { ok: true; value: T } | { ok: false; answer: EditAnswer; issues: FieldIssue[] };
+  | { ok: true; value: T }
+  | {
+      ok: false;
+      answer: EditAnswer;
+      issues: FieldIssue[];
+      /** The IDs of the rules of a refusal not_eligible (R1-153). */
+      rules?: string[];
+    };
 
 export interface EditOtpSent {
   expiresInSeconds: number;
@@ -693,7 +836,14 @@ async function editCall<T>(
     ok: false,
     answer: { status: res.status === success ? 500 : res.status, code },
     issues: code === 'draft_invalid' ? (issuesOf(answer) ?? []) : [],
+    ...(code === 'not_eligible' ? { rules: ruleIdsOf(answer) } : {}),
   };
+}
+
+function ruleIdsOf(body: unknown): string[] {
+  if (!isObject(body) || !Array.isArray(body.rules)) return [];
+  const rules: unknown[] = body.rules;
+  return rules.filter((id) => typeof id === 'string');
 }
 
 /** POST /candidate/v1/drives/<code>/application/edit/otp with the body {} (R1-22). */

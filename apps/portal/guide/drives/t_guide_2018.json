@@ -29,7 +29,8 @@
     "bengali": true,
     "height_cm": 170,
     "certificate_date": "2017-05-02",
-    "certificate_no": "TEST-0002"
+    "certificate_no": "TEST-0002",
+    "certificate_authority": "SDO, Testpur"
   },
   "place": "Kolkata",
   "texts": {

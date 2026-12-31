@@ -1,7 +1,9 @@
 // The S3 store of the uploaded files: signed PUT and GET links, a bounded read and the put of the
-// print copy. The interface has no delete (R1-15, L11). A link needs no call to the store. No
+// print copy. The interface removes only a draft document (R1-153): never a file of a candidate or
+// an application PDF (R1-15, L11). A link needs no call to the store. No
 // message of an error shows a key, a link or an address (L10).
 import {
+  DeleteObjectCommand,
   GetObjectCommand,
   HeadObjectCommand,
   PutObjectCommand,
@@ -39,6 +41,11 @@ export interface FileStore {
   read(key: string, maxBytes: number): Promise<Uint8Array | undefined>;
   /** Puts the print copy (Content-Type image/jpeg, ChecksumAlgorithm SHA256). */
   put(key: string, body: Uint8Array, contentType: string): Promise<void>;
+  /**
+   * R1-153: removes 1 object below `draft-documents/`. Each other key gives FileStorageError. An
+   * object that is not there is no error.
+   */
+  removeDraftDocument(key: string): Promise<void>;
   close(): void;
 }
 
@@ -69,6 +76,9 @@ function dispositionOf(options: { attachment?: boolean; fileName?: string }): st
   }
   return options.attachment === true ? 'attachment' : undefined;
 }
+
+// R1-153: the 2 objects of a draft PDF (draftSourceKeyOf and draftPdfKeyOf of @prb/documents).
+const DRAFT_DOCUMENT_KEY = /^draft-documents\/[a-z][a-z0-9_]{0,52}\/[a-z2-7]{26}\.(?:json|pdf)$/;
 
 interface Failure {
   name?: unknown;
@@ -251,6 +261,15 @@ export function createFileStore(
             ChecksumAlgorithm: 'SHA256',
           }),
         );
+      } catch (error) {
+        throw new FileStorageError(error);
+      }
+    },
+
+    async removeDraftDocument(key) {
+      if (!DRAFT_DOCUMENT_KEY.test(key)) throw new FileStorageError(new Error('bad draft key'));
+      try {
+        await client.send(new DeleteObjectCommand({ Bucket: s3.bucket, Key: key }));
       } catch (error) {
         throw new FileStorageError(error);
       }

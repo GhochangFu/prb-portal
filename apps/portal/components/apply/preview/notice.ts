@@ -2,7 +2,7 @@
 // is not about a field of the preview, and the field errors of the checklist, the declaration and
 // the place. The API gives the codes and the lists; the portal makes the texts in the language of
 // the page. No text holds a code or a status number.
-import { PLACE_MAX, type DraftView } from '@prb/application/form';
+import { PLACE_MAX, detailsSectionOf, type DraftView } from '@prb/application/form';
 import {
   PORTAL_ROUTES,
   formatDateTime,
@@ -15,6 +15,9 @@ import {
 import type { SubmitResult } from '../../../lib/candidate-api.client';
 import { UPLOADS_STEP, sectionHref } from '../../../lib/drive-paths';
 import { sectionNames } from '../../drives/DriveCard';
+import { ruleRowText } from '../messages';
+import { formStepsOf } from '../steps';
+import { missingDetailsOf } from '../upload/details';
 
 export interface SubmitNotice {
   text: string;
@@ -45,14 +48,25 @@ export function submitNoticeOf(
         ],
       };
     case 'section_incomplete': {
-      const sections = view.form.sections.filter((section) => result.sections.includes(section.id));
+      const steps = formStepsOf(view)
+        .filter((section) => result.sections.includes(section.id))
+        .map((section) => ({ id: section.id, title: section.title[lang] }));
+      // R1-153: the details of the documents are on the upload step. Each missing one is named.
+      const details = detailsSectionOf(view);
+      const missing =
+        details !== null && result.sections.includes(details) ? missingDetailsOf(view, lang) : null;
+      if (missing !== null) steps.push({ id: UPLOADS_STEP, title: t(lang, 'upload.stepTitle') });
+      const text = t(lang, 'submit.error.sections', {
+        steps: steps.map((step) => step.title).join(', '),
+      });
       return {
-        text: t(lang, 'submit.error.sections', {
-          steps: sections.map((section) => section.title[lang]).join(', '),
-        }),
-        links: sections.map((section) => ({
-          href: sectionHref(view.driveCode, section.id, lang),
-          text: section.title[lang],
+        text:
+          missing === null || missing.length === 0
+            ? text
+            : `${text} ${t(lang, 'submit.error.details', { details: missing.join('; ') })}`,
+        links: steps.map((step) => ({
+          href: sectionHref(view.driveCode, step.id, lang),
+          text: step.title,
         })),
       };
     }
@@ -99,8 +113,19 @@ export function submitNoticeOf(
           return plain(t(lang, 'apply.changed'));
         case 'profile_changed':
           return plain(t(lang, 'submit.error.profileChanged'));
+        case 'draft_pdf_not_confirmed':
+          return plain(t(lang, 'preview.draft.changed'));
         case 'not_eligible':
-          return plain(t(lang, 'submit.error.notEligible'));
+          // The view has the version that the server checked: its rules that fail.
+          return plain(
+            withRules(
+              lang,
+              t(lang, 'submit.error.notEligible'),
+              view.eligibility.rules
+                .filter((rule) => rule.outcome === 'does_not_meet')
+                .map((rule) => ruleRowText(lang, rule)),
+            ),
+          );
         default:
           return undefined;
       }
@@ -111,6 +136,13 @@ export function submitNoticeOf(
     default:
       return undefined;
   }
+}
+
+/** The text and the text of each rule that fails (R1-153). */
+export function withRules(lang: Lang, text: string, rules: readonly string[]): string {
+  if (rules.length === 0) return text;
+  const list = rules.join('; ');
+  return `${text} ${t(lang, 'submit.error.rules', { rules: list })}`;
 }
 
 function plain(text: string): SubmitNotice {
@@ -125,6 +157,8 @@ export function checkboxIdOf(itemId: string): string {
 /** The id of the declaration box and of the place field. */
 export const DECLARATION_ID = 'preview-declaration';
 export const PLACE_ID = 'preview-place';
+/** The id of the box of the draft PDF (R1-153). */
+export const DRAFT_ID = 'preview-draft';
 
 const PLACE_KEYS: Readonly<
   Record<'place_required' | 'place_too_long' | 'place_invalid', MessageKey>
@@ -156,6 +190,11 @@ export function checklistErrorOf(
 /** The error of the declaration box. */
 export function declarationErrorOf(lang: Lang): { field: string; message: string } {
   return { field: DECLARATION_ID, message: t(lang, 'preview.error.declaration') };
+}
+
+/** The error of a draft PDF that is not opened and ticked (R1-153). */
+export function draftErrorOf(lang: Lang): { field: string; message: string } {
+  return { field: DRAFT_ID, message: t(lang, 'preview.error.draft') };
 }
 
 /** The field errors of a result: checklist_not_ticked, declaration_not_ticked, place_*. Else []. */

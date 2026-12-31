@@ -65,7 +65,7 @@ import {
   type PaymentState,
 } from '@prb/application';
 import { errorFields, withAudit } from '@prb/audit';
-import { DRIVE_CODE_PATTERN, editsLeftOf, type DriveFacts } from '@prb/drives';
+import { DRIVE_CODE_PATTERN, editsLeftOf, latestDayOf, type DriveFacts } from '@prb/drives';
 import {
   REQUIRED_SECTIONS,
   canStartOf,
@@ -527,7 +527,16 @@ export class ApplicationDraftService {
         throw new CodedHttpException(409, 'drive_not_open');
       }
       const now = this.runtime.now();
-      const check = checkSection(drive.rules, sectionId, parsed.values, row.fieldValues, profile);
+      // R1-153: no issue date after this day in India.
+      const day = latestDayOf(drive.facts, now);
+      const check = checkSection(
+        drive.rules,
+        sectionId,
+        parsed.values,
+        row.fieldValues,
+        profile,
+        day,
+      );
       if (check.issues.length > 0) {
         throw new CodedHttpException(422, 'draft_invalid', { fields: check.issues });
       }
@@ -588,6 +597,7 @@ export class ApplicationDraftService {
           parsed.values,
           moved.fieldValues,
           profile,
+          day,
         );
         if (again.issues.length === 0 && isUnchanged(moved, again, sectionId)) {
           log('application_draft_saved', { result: 'unchanged' });
@@ -917,6 +927,10 @@ export class ApplicationDraftService {
       profileChanged:
         applicant.profileChangedAt !== undefined && applicant.profileChangedAt > row.createdAt,
       ...(submitted === undefined ? {} : { submitted }),
+      draftPdf:
+        this.runtime.config.draftPdf === 'off'
+          ? undefined
+          : { fallback: this.runtime.config.draftPdf === 'fallback' },
       ...(areaNames === undefined ? {} : { areaNames }),
       onTextError: (ruleId) => {
         this.logger.warn(

@@ -273,6 +273,14 @@ button, and the next action of the candidate summary (§6.4) does not ask for a 
 rules and the payment state stay in the system. A later drive with a fee uses steps 3 and 4 and
 the payment service (§13). Roadmap item R1-69 builds this; R1-18 waits until a drive has a fee.
 
+**Change of 2026-12-29 (owner decision): the draft PDF before the final submit.** Before step 2, the
+candidate opens a PDF of the application as it is now, with the mark `DRAFT` on each page, and
+confirms it. The server closes the final submit until the draft PDF of the exact content is opened
+and confirmed. A later change makes the draft old. When the draft PDF cannot be made, the setting
+`DRAFT_PDF` decides if the candidate can confirm the preview page in its place. Its value `off`, for
+a release or an emergency, opens the final submit with no draft PDF. The draft PDF is
+private and is removed after 24 hours at the most. Roadmap item R1-153 builds this.
+
 ### 6.3 Typed columns and JSONB
 
 Rule: if a field is used in a filter, a join, the merit list, the selection, an admit card or a

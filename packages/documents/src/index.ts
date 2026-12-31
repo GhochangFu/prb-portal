@@ -17,12 +17,13 @@ export type {
 } from './template/types.js';
 export { findTemplate, LIBRARY, validateLibrary } from './library/index.js';
 export { labelsOf } from './labels.js';
-export { documentModelOf, sourceDigestOf } from './model.js';
+export { documentModelOf, DRAFT_TEXT, sourceDigestOf } from './model.js';
 export type { ApplicationDocumentModel } from './model.js';
 export {
   PAGE_2_LINES_LIMITS,
   legacyDocumentModelOf,
   legacyLinesDocumentModelOf,
+  legacyPagesTextOf,
 } from './legacy/model.js';
 export type {
   LegacyApplicationDocumentModel,

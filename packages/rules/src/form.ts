@@ -136,6 +136,7 @@ function checkValue(
   value: unknown,
   errors: ErrorList,
   path: string,
+  day: string | undefined,
 ): UsableValue | null {
   switch (field.type) {
     case 'yes_no':
@@ -151,6 +152,11 @@ function checkValue(
       }
       if (parseIsoDate(value) === null) {
         errors.add(path, 'invalid_date');
+        return null;
+      }
+      // R1-153: 2 texts of the form YYYY-MM-DD have the order of their days.
+      if (field.notFuture === true && day !== undefined && value > day) {
+        errors.add(path, 'future_date', { day });
         return null;
       }
       return value;
@@ -265,8 +271,11 @@ function checkCrossFieldRules(
   }
 }
 
-/** Checks the values against the form of a parsed configuration. Never throws on bad values. */
-export function evaluateForm(config: RuleConfig, values: unknown): FormState {
+/**
+ * Checks the values against the form of a parsed configuration. Never throws on bad values. `day`:
+ * the latest date of a field with `notFuture` (a real `YYYY-MM-DD`); undefined: no check.
+ */
+export function evaluateForm(config: RuleConfig, values: unknown, day?: string): FormState {
   const errors = new ErrorList();
   const fields = config.form.fields;
   const index = new Map<string, number>();
@@ -287,7 +296,7 @@ export function evaluateForm(config: RuleConfig, values: unknown): FormState {
       }
       continue;
     }
-    const usable = checkValue(field, value, errors, `values.${field.id}`);
+    const usable = checkValue(field, value, errors, `values.${field.id}`, day);
     if (usable !== null && !isAllowedValue(field, usable, raw)) {
       errors.add(`values.${field.id}`, 'option_not_allowed');
       continue;

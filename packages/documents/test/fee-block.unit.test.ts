@@ -100,7 +100,8 @@ describe('R1-151 the fee lines of the application PDF', () => {
     const [plain, lines] = [latest(false), latest(true)];
     expect([plain.version, plain.model]).toEqual([8, 'legacy']);
     expect([lines.version, lines.model]).toEqual([9, 'legacy_lines']);
-    expect(LIBRARY).toHaveLength(11);
+    // R1-153: 2 more, only for a drive version with details of its documents.
+    expect(LIBRARY).toHaveLength(13);
     const standard = findTemplate('application_pdf', 'application_pdf_standard');
     expect(standard?.version).toBe(2);
     for (const label of LABELS) expect(standard?.texts.en.html).not.toContain(label);

@@ -58,9 +58,10 @@ async function addressError(page: Page, lang: Lang): Promise<void> {
   await expect(page.locator('#permanent-pinCode-error')).toBeVisible();
 }
 
-/** EDUCATION_ERR: Save with no marks and no grade. */
+/** EDUCATION_ERR: Save with marks above 100 (R1-153: no marks and no grade is not an error). */
 async function educationErrors(page: Page, lang: Lang): Promise<void> {
   await open(page, langPath('/profile?edit=education', lang));
+  await page.locator('#items-0-marks').fill('101');
   await saveButton(page, lang).click();
   await expect(page.locator('#items-0-marks-error')).toBeVisible();
 }
@@ -301,10 +302,9 @@ test.describe('the accessibility of the profile in layout A', () => {
       'Personal details',
       'Contact details (Complete)',
       'Address (Complete)',
-      'Education',
+      'Education (Complete)',
       'Language (Complete)',
       'Edit personal details',
-      'Edit education',
       'Edit personal details',
       'Change Aadhaar number (optional)',
       'Remove Aadhaar number (optional)',

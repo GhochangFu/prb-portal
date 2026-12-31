@@ -172,6 +172,7 @@ function checkChanges(
   stored: DraftValues,
   profile: ProfileFormValues,
   changes: Record<string, unknown>,
+  day: string | undefined,
 ): { issues: FieldIssue[]; stored: Record<string, unknown> } {
   const keys = Object.keys(changes);
   const fromProfile = new Set(profile.fromProfile);
@@ -189,7 +190,14 @@ function checkChanges(
         : ownValue(current, field.id);
       if (value !== undefined && value !== null) answers.set(field.id, value);
     }
-    const check = checkSection(rules, section.id, Object.fromEntries(answers), current, profile);
+    const check = checkSection(
+      rules,
+      section.id,
+      Object.fromEntries(answers),
+      current,
+      profile,
+      day,
+    );
     issues.push(...check.issues);
     current = check.stored;
   }
@@ -247,8 +255,10 @@ export function planEdit(input: {
   /** The upload slots of the application with a checked file (`photo`, `document.<id>`). None:
    *  the application has no document. */
   uploadedSlots?: readonly string[];
+  /** R1-153: `latestDayOf` at the time of the edit. */
+  day?: string;
 }): EditPlan {
-  const { rules, editWindow, changes } = input;
+  const { rules, editWindow, changes, day } = input;
   const keys = Object.keys(changes);
   const fieldIds = new Set(rules.form.fields.map((field) => field.id));
   if (keys.some((key) => !fieldIds.has(key))) return { ok: false, code: 'bad_request' };
@@ -257,10 +267,10 @@ export function planEdit(input: {
     return { ok: false, code: 'field_not_editable', fields: notEditable };
   }
   const profile = mergeProfile(input.profile, editWindow.fields);
-  const earlier = effectiveValues(rules, input.stored, profile);
+  const earlier = effectiveValues(rules, input.stored, profile, day);
   const before = earlier.effective;
-  const checked = checkChanges(rules, input.stored, profile, changes);
-  const after = effectiveValues(rules, checked.stored, profile);
+  const checked = checkChanges(rules, input.stored, profile, changes, day);
+  const after = effectiveValues(rules, checked.stored, profile, day);
   const visible = new Set(after.result.visibleFields);
   const hidden = keys
     .filter((key) => ownValue(changes, key) !== null && !visible.has(key))

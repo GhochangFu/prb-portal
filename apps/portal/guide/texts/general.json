@@ -142,11 +142,11 @@
       "fields": {
         "items.0.marks": {
           "action": "Type the percentage of your marks, for example 61 or 61.5.",
-          "note": "You must give the percentage of marks or the grade."
+          "note": "You can leave this field empty."
         },
         "items.0.grade": {
           "action": "If your mark sheet has a grade and no marks, type the grade.",
-          "note": "Leave this field empty if you gave the percentage of marks."
+          "note": "You can leave this field empty."
         },
         "add": {
           "action": "Select this button for each qualification. The fields of the qualification then open above it."
@@ -241,16 +241,28 @@
     },
     "documents": {
       "title": "Your documents",
-      "lead": "The table shows each document and why it is needed. Upload each file that has a button. The table also shows the type and the size of the file.",
+      "lead": "The table shows each document and why it is needed. For a certificate, type its number, its date and the authority first. Then upload each file that has a button. The table also shows the type and the size of the file.",
       "fields": {
         "next": {
           "action": "Select this button when all files are uploaded."
         }
       }
     },
+    "document-preview": {
+      "title": "Look at an uploaded file",
+      "lead": "Each uploaded file has a small picture. Select the picture to see the file larger. Check that you can read each word and that the details are the same as in the file.",
+      "fields": {
+        "zoom": {
+          "action": "Select this button to make the file larger."
+        },
+        "close": {
+          "action": "Select this button to go back to your documents."
+        }
+      }
+    },
     "preview": {
       "title": "Look at your answers and submit",
-      "lead": "Read each answer again. This is the last page of the form. After you submit, you can change your answers only if the advertisement permits it.",
+      "lead": "Read each answer again. This is the last page of the form. Fill in this page, then open the draft PDF (the next step) before you submit. After you submit, you can change your answers only if the advertisement permits it.",
       "fields": {
         "edit": {
           "action": "If an answer is wrong, select this link and change it."
@@ -262,7 +274,19 @@
           "action": "Type the name of the place where you are now."
         },
         "next": {
-          "action": "Select this button to send your application."
+          "action": "Select this button to send your application. You can do this only after you checked the draft PDF."
+        }
+      }
+    },
+    "draft-pdf": {
+      "title": "Check the draft PDF",
+      "lead": "Select the button \"Make the draft PDF\" and wait some seconds. The PDF shows your form as it is now, with the word DRAFT on each page. It is not your final form. If you change an answer after this, make a new draft PDF.",
+      "fields": {
+        "open": {
+          "action": "Select this button and read each page of the draft PDF."
+        },
+        "rb-draft-tick": {
+          "action": "When each answer is correct, select this box. You can then submit."
         }
       }
     },

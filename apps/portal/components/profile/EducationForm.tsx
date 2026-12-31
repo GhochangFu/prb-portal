@@ -1,8 +1,8 @@
 'use client';
 // The edit form of the education list: the stored items, "Add a qualification" (up to the limit
 // of the rules) and "Remove" on each item. Each item has the level, the board, the year and the
-// roll number (optional), then the percentage of marks and the grade (R1-61: 1 of the 2 is
-// needed). Layout A (R1-78): each item is 1 block with its legend and 1 field grid; the board
+// roll number (optional), then the percentage of marks and the grade (both optional,
+// R1-153). Layout A (R1-78): each item is 1 block with its legend and 1 field grid; the board
 // spans 2 columns, and the Remove button is in the cell after the grade (planner decision P10).
 import {
   EDUCATION_LEVELS,
@@ -106,12 +106,6 @@ export function EducationForm({
           <fieldset key={key} className="rb-fieldset rb-profile-block">
             <legend className="rb-legend">{legend}</legend>
             <FieldGrid>
-              {/* R1-141: marks and grade have no "(optional)", because 1 of the 2 is needed. */}
-              <FieldGridItem span={3}>
-                <p className="rb-hint" id={`${id}-oneof`}>
-                  {t(lang, 'profile.error.marks.required')}
-                </p>
-              </FieldGridItem>
               <FieldGridItem>
                 <SelectField
                   id={`${id}-level`}
@@ -167,7 +161,6 @@ export function EducationForm({
                   name={`${name}.marks`}
                   lang={lang}
                   inputMode="decimal"
-                  oneOf
                   describedBy={`${id}-oneof`}
                   label={t(lang, 'profile.field.marks')}
                   defaultValue={
@@ -182,7 +175,6 @@ export function EducationForm({
                   name={`${name}.grade`}
                   lang={lang}
                   maxLength={LIMITS.grade}
-                  oneOf
                   describedBy={`${id}-oneof`}
                   label={t(lang, 'profile.field.grade')}
                   defaultValue={item?.grade ?? ''}

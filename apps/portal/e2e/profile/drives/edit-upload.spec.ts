@@ -166,6 +166,8 @@ test.describe('the edit window: the link and the upload', () => {
       });
       await expect(table).toContainText(t(lang, 'upload.docs.uploaded'));
       await expect(summary).toHaveCount(0);
+      // TC-R1-153-49: the picture of the new file comes from the browser; the edit has no read route.
+      await expect(table.locator('.rb-docthumb canvas[data-ready]')).toBeVisible();
       await expect(table).not.toContainText(t(lang, 'upload.docs.download'));
       expect(posts).toHaveLength(2);
       expect(posts.every((path) => path.startsWith(`${EDIT_API(DD)}/files`))).toBe(true);

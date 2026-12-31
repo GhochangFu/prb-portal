@@ -77,7 +77,7 @@ export function OtpPanel(props: {
   }
 
   return (
-    <form method="post" action={action} noValidate onSubmit={handleSubmit}>
+    <form className="rb-otp-form" method="post" action={action} noValidate onSubmit={handleSubmit}>
       <OtpInput
         key={boxesKey}
         id={otpId}

@@ -13,14 +13,19 @@ import {
   LINES_ROW,
   PAGE_2_LINES_LIMITS,
   legacyItemNumber,
+  legacyPagesFitOf,
   page2HeightOf,
+  type DocumentTableRow,
   type LegacyFit,
+  type LegacyPagesText,
+  type PageFit,
   type PdfFacts,
 } from '@prb/drives';
 import { obcCommunityName } from '@prb/profile/rules';
 import { t, type MessageKey } from '@prb/ui/text';
+import { documentRowsOf } from '../document-table.js';
 import { labelsOf } from '../labels.js';
-import { declarationText } from '../model.js';
+import { declarationText, DRAFT_TEXT } from '../model.js';
 import { code39Bars } from './code39.js';
 import { ewsTextOf, legacyCodeOf } from './codes.js';
 import { LegacyFormError } from './errors.js';
@@ -64,6 +69,11 @@ export interface LegacyModelOptions {
    * that the job read). Absent for the PDF of the submit (edit_no 0): the model has no `edited`.
    */
   editedAt?: Date | undefined;
+  /**
+   * R1-153: the draft PDF before the submit. It has no number, no time, no barcode and no checksum,
+   * and its watermark is DRAFT_TEXT. Each other value stays the same. `checksumKey` is not used.
+   */
+  draft?: boolean | undefined;
 }
 
 /** The count of the watermark tiles of each page (planner decision P6: 4 columns, 12 rows). */
@@ -115,8 +125,9 @@ export interface LegacyApplicationDocumentModel {
   /** R1-151: the 4 fee lines, 1 item; absent for the payment state `not_required`. */
   fee_block?: { application: string; bank: string; processing: string; total: string }[];
   submitted_at: string;
-  fit_page_1: LegacyFit;
-  fit_page_2: LegacyFit;
+  /** The classes `f3` and `f4` are only for a drive version with the table of the documents. */
+  fit_page_1: PageFit;
+  fit_page_2: PageFit;
   /** WATERMARK_TILES items, each with the watermark text. */
   watermark_tiles: { text: string }[];
   barcode_page_1: { cls: string }[];
@@ -166,11 +177,15 @@ export type LegacyLinesApplicationDocumentModel = Omit<
   community_rows: { text: string }[];
   /** The lines of the drive file, in its order. */
   pdf_lines: { label: string; value: string }[];
+  /** R1-153: the table of the uploaded documents (1 item, or absent). */
+  documents_table?: { title: string; rows: DocumentTableRow[] }[];
 };
 
 export interface LegacyLinesModelOptions extends LegacyModelOptions {
   /** `facts.pdf` of the drive version. */
   pdf: PdfFacts;
+  /** R1-153: the slots of the checked files; absent for a template with no table. */
+  uploaded?: readonly string[] | undefined;
 }
 
 type LegacyAddressItem = LegacyApplicationDocumentModel['addresses'][number];
@@ -530,22 +545,26 @@ function fixedPartsOf(view: DraftView, options: LegacyModelOptions, levels: read
   const gender = legacyCodeOf('gender', read.value(FIELD.gender));
   const category = legacyCodeOf('category', read.value(FIELD.category));
   const serviceGroup = legacyCodeOf('serviceGroup', read.value(FIELD.serviceGroup));
-  const watermark = watermarkOf({ name, category, dateOfBirth, serviceGroup });
+  const draft = options.draft === true;
+  const watermark = draft ? DRAFT_TEXT : watermarkOf({ name, category, dateOfBirth, serviceGroup });
   const barcode = (page: number) =>
-    code39Bars(barcodeTextOf({ applicationNo, gender, category, dateOfBirth, page }));
+    draft ? [] : code39Bars(barcodeTextOf({ applicationNo, gender, category, dateOfBirth, page }));
   const barcodePage1 = barcode(1);
   const barcodePage2 = barcode(2);
-  const checksum = checksumOf(
-    options.checksumKey,
-    checksumMessageOf({
-      applicationNo,
-      name,
-      dateOfBirth,
-      mobile: contact.mobile,
-      category,
-      gender,
-    }),
-  );
+  // The template needs a text at the place of the checksum.
+  const checksum = draft
+    ? DRAFT_TEXT
+    : checksumOf(
+        options.checksumKey,
+        checksumMessageOf({
+          applicationNo,
+          name,
+          dateOfBirth,
+          mobile: contact.mobile,
+          category,
+          gender,
+        }),
+      );
 
   const post = read.option(FIELD.post) || view.names.en;
   const fatherName = view.applicant.fatherName ?? '';
@@ -634,13 +653,19 @@ function formTitleOf(view: DraftView, options: LegacyModelOptions): string {
   return options.formTitle ?? `APPLICATION FORM FOR THE POST OF ${view.names.en.toUpperCase()}`;
 }
 
+/** The number of the application, or DRAFT_TEXT in a draft PDF (R1-153). */
+function numberOf(view: DraftView, options: LegacyModelOptions): string {
+  return options.draft === true ? DRAFT_TEXT : submittedOf(view).applicationNo;
+}
+
 /** The time of the submit and, after an edit, the line `Edited on` (R1-22 Q13 (b)). */
 function timesOf(
   view: DraftView,
   options: LegacyModelOptions,
 ): Pick<LegacyApplicationDocumentModel, 'submitted_at' | 'edited'> {
   return {
-    submitted_at: legacyDateTimeOf(submittedOf(view).submittedAt),
+    submitted_at:
+      options.draft === true ? DRAFT_TEXT : legacyDateTimeOf(submittedOf(view).submittedAt),
     ...(options.editedAt === undefined
       ? {}
       : { edited: [{ text: legacyDateTimeOf(options.editedAt, 'editedAt') }] }),
@@ -678,7 +703,7 @@ export function legacyDocumentModelOf(
 
   return {
     label: { title: labelsOf('en').title ?? '' },
-    application_no: submittedOf(view).applicationNo,
+    application_no: numberOf(view, options),
     name: parts.name,
     father_name: parts.fatherName,
     mother_name: parts.motherName,
@@ -772,6 +797,41 @@ function linesFitOf(
   throw new LegacyFormError('legacy_layout_overflow', 'page2');
 }
 
+/** The texts of the model that change the height of the 2 pages (the measure of @prb/drives). */
+export function legacyPagesTextOf(model: LegacyLinesApplicationDocumentModel): LegacyPagesText {
+  return {
+    ...model,
+    community: model.community_rows[0]?.text ?? '',
+    addresses: model.addresses,
+    education: model.education_rows,
+    lines: model.pdf_lines,
+    languages: model.languages_text,
+    fee: model.fee_block !== undefined,
+    declarations: model.legacy_declarations,
+    documents: (model.documents_table ?? []).flatMap((item) => item.rows),
+  };
+}
+
+/**
+ * The model with the table of the documents (R1-153): the letter size of each page. The drive check has proved that each application that the form permits fits; else
+ * LegacyFormError legacy_layout_overflow (field documents).
+ */
+function withDocuments(
+  model: LegacyLinesApplicationDocumentModel,
+  rows: DocumentTableRow[],
+): LegacyLinesApplicationDocumentModel {
+  const fit = legacyPagesFitOf({ ...legacyPagesTextOf(model), documents: rows });
+  if (fit === null) throw new LegacyFormError('legacy_layout_overflow', 'documents');
+  return {
+    ...model,
+    fit_page_1: fit.page1,
+    fit_page_2: fit.page2,
+    ...(rows.length === 0
+      ? {}
+      : { documents_table: [{ title: t('en', 'pdf.documents.title'), rows }] }),
+  };
+}
+
 /**
  * The model of the legacy form of a drive with a `pdf` block (R1-88 P12): the fixed parts of
  * R1-76, the education rows of `pdf.examinations` and the lines of `pdf.lines`, without the 15
@@ -786,17 +846,11 @@ export function legacyLinesDocumentModelOf(
   const parts = fixedPartsOf(view, options, options.pdf.examinations);
   const { read } = parts;
   const pdfLines = pdfLinesOf(view, options.pdf);
-  const fitPage2 = linesFitOf({
-    education_rows: parts.educationRows,
-    pdf_lines: pdfLines,
-    legacy_declarations: parts.declarations,
-    name: parts.name,
-  });
   const times = timesOf(view, options);
 
-  return {
+  const model: LegacyLinesApplicationDocumentModel = {
     label: { title: labelsOf('en').title ?? '' },
-    application_no: submittedOf(view).applicationNo,
+    application_no: numberOf(view, options),
     name: parts.name,
     father_name: parts.fatherName,
     mother_name: parts.motherName,
@@ -818,7 +872,7 @@ export function legacyLinesDocumentModelOf(
     ...feesOf(view),
     submitted_at: times.submitted_at,
     fit_page_1: parts.page1Fit,
-    fit_page_2: fitPage2,
+    fit_page_2: 'f0',
     watermark_tiles: parts.watermarkTiles,
     barcode_page_1: parts.barcodePage1,
     barcode_page_2: parts.barcodePage2,
@@ -829,4 +883,6 @@ export function legacyLinesDocumentModelOf(
     pdf_lines: pdfLines,
     ...(times.edited === undefined ? {} : { edited: times.edited }),
   };
+  if (options.uploaded === undefined) return { ...model, fit_page_2: linesFitOf(model) };
+  return withDocuments(model, documentRowsOf(view, options.uploaded, 'en'));
 }

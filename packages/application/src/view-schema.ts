@@ -48,6 +48,9 @@ const storedDeclaration = z.object({
 const draftDocument = z.object({
   slot: z.string(),
   label: localText,
+  // R1-153: only a document of a drive with these keys has them.
+  caption: localText.exactOptional(),
+  details: z.array(z.string()).exactOptional(),
   needed: z.boolean(),
   requiredIf: z.record(z.string(), z.unknown()).nullable(),
   limits,
@@ -210,6 +213,10 @@ const draftView = z.object({
   applicantName: z.string(),
   // R1-152: an API of before it does not send the key.
   examYears: z.record(z.string(), z.number().nullable()).exactOptional(),
+  // R1-153: an API of before it does not send the key.
+  latestDay: z.iso.date().exactOptional(),
+  // R1-153: no key when the draft PDF is off.
+  draftPdf: z.object({ fallback: z.boolean() }).exactOptional(),
   // R1-147: an API of before it does not send the 2 keys.
   profileChanged: z.boolean().exactOptional(),
   edited: z.boolean().exactOptional(),

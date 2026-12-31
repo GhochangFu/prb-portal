@@ -56,6 +56,8 @@ const CODE_ERRORS = ['otp_invalid', 'verification_invalid', 'too_many_requests']
 export interface EditNotice {
   key: MessageKey;
   tone: 'success' | 'warning' | 'danger';
+  /** The rules that a change does not meet (R1-153): the notice shows their texts. */
+  rules: readonly string[];
   /** A new number for each notice: the notice takes the focus again. */
   id: number;
 }
@@ -177,9 +179,9 @@ export function useEdit(options: { lang: Lang; edit: EditView }): EditControl {
     setClearing({ channels, n: focusCount.current });
   };
 
-  const show = (key: MessageKey, tone: EditNotice['tone']): void => {
+  const show = (key: MessageKey, tone: EditNotice['tone'], rules: readonly string[] = []): void => {
     noticeCount.current += 1;
-    setNotice({ key, tone, id: noticeCount.current });
+    setNotice({ key, tone, rules, id: noticeCount.current });
   };
 
   /** The answer of a refused call; `channel` is the channel of a refused verify. */
@@ -187,6 +189,7 @@ export function useEdit(options: { lang: Lang; edit: EditView }): EditControl {
     answer: EditAnswer,
     issues: readonly FieldIssue[],
     channel?: EditOtpChannel,
+    rules?: readonly string[],
   ): void => {
     const outcome = editOutcomeOf(answer);
     const code = codeOf(answer);
@@ -207,7 +210,7 @@ export function useEdit(options: { lang: Lang; edit: EditView }): EditControl {
       return;
     }
     if (code === 'draft_invalid') setErrors(shownErrorsOf(lang, edit.view.form, issues));
-    show(outcome.key, outcome.kind === 'reload' ? 'warning' : 'danger');
+    show(outcome.key, outcome.kind === 'reload' ? 'warning' : 'danger', rules);
     if (outcome.kind === 'reload') router.refresh();
   };
 
@@ -312,7 +315,7 @@ export function useEdit(options: { lang: Lang; edit: EditView }): EditControl {
       router.refresh();
       return;
     }
-    refused(result.answer, result.issues);
+    refused(result.answer, result.issues, undefined, result.rules);
   };
 
   return {

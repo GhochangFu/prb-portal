@@ -54,7 +54,8 @@ describe('the new personal values through the API', () => {
       husbandName: 'RAHUL DAS',
       religion: 'hinduism',
     });
-    expect(view.pendingSections).toEqual(['education']);
+    // R1-153: the marks are optional, so the old education is not pending.
+    expect(view.pendingSections).toEqual([]);
     const row = await w.profileRow(id);
     expect(row).toMatchObject({
       marital_status: 'married',

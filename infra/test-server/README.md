@@ -33,6 +33,9 @@ server").
    ]
    ```
 
+   Add a lifecycle rule for the prefix `draft-documents/`: expire after 2 days, and delete the old versions
+   after 1 day (the draft PDFs, R1-153).
+
 5. **Audit bucket** in `ap-south-1`: all public access blocked, Object Lock on (this also turns on
    versioning), no default retention.
 6. **IAM role** on the server, with no access key:
@@ -45,6 +48,11 @@ server").
          "Effect": "Allow",
          "Action": ["s3:GetObject", "s3:PutObject"],
          "Resource": "arn:aws:s3:::<files bucket>/*"
+       },
+       {
+         "Effect": "Allow",
+         "Action": "s3:DeleteObject",
+         "Resource": "arn:aws:s3:::<files bucket>/draft-documents/*"
        },
        {
          "Effect": "Allow",
@@ -206,6 +214,8 @@ hour and 15 in 1 day.
 - **Stop:** `prb down`. The data stays in the Docker volumes.
 - **After the tests:** empty the files bucket and stop the server. The objects of the audit bucket can be
   deleted after 1 day.
+- **The draft PDF (R1-153):** `DRAFT_PDF` in `api-candidate.env`. A server that was made before R1-153 has no
+  such line and then uses `fallback`. Before the update, give the role the right `s3:DeleteObject` above.
 - **Bengali:** the portal shows only English (R1-151). To show Bengali, put `PORTAL_BENGALI=1` in
   `settings/portal.env`, then `prb up -d portal`. `0` or no line hides it again.
 - **Staff password reset:** it does not work here, because its code is random and no message goes out.

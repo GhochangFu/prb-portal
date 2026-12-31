@@ -65,7 +65,12 @@ export type FieldConfig =
       /** R1-93: the id of the pick_list whose value limits the options (with `allowedFor`). */
       limitBy?: string;
     })
-  | (FieldBase & { type: 'date' | 'yes_no' });
+  | (FieldBase & {
+      type: 'date';
+      /** R1-153: true: the date is not after the day that the caller of the engine gives. */
+      notFuture?: boolean;
+    })
+  | (FieldBase & { type: 'yes_no' });
 
 export interface CrossFieldRule {
   id: string;
@@ -115,6 +120,8 @@ export interface FeeRow {
 export interface DocumentConfig {
   id: string;
   label: LocalText;
+  /** R1-153: a text below the label on the upload page. */
+  caption?: LocalText;
   requiredIf?: Condition;
   /** 1 to 2 entries of `UPLOAD_LIMITS.documentTypes`, no repeat. */
   contentTypes?: string[];
@@ -122,6 +129,11 @@ export interface DocumentConfig {
   minKb?: number;
   /** An integer from 1 to 2048, not below `minKb`. */
   maxKb?: number;
+  /**
+   * R1-153: the ids of the text and date fields that the candidate types for this document. All
+   * detail fields are in 1 section of the form, and this section has no other field.
+   */
+  details?: string[];
 }
 
 /** A list of master codes whose result fills a yes/no field from the permanent address (R1-87). */

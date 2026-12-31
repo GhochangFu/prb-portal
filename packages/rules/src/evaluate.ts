@@ -1,3 +1,4 @@
+import { parseIsoDate } from './dates.js';
 import { requiredDocuments } from './documents.js';
 import { ErrorList } from './errors.js';
 import { evaluateEligibility } from './eligibility.js';
@@ -30,9 +31,15 @@ function isMarked(config: unknown): config is RuleConfig {
 
 /**
  * Checks the values of a candidate against a configuration. The function never throws. A
- * configuration that `parseRuleConfig` did not return is parsed first.
+ * configuration that `parseRuleConfig` did not return is parsed first. `day` (R1-153): the latest
+ * date (`YYYY-MM-DD`) of a date field with `notFuture`. The engine reads no clock. Without a real
+ * day, no date is too late.
  */
-export function evaluateApplication(config: RuleConfig, values: unknown): ApplicationResult {
+export function evaluateApplication(
+  config: RuleConfig,
+  values: unknown,
+  day?: string,
+): ApplicationResult {
   try {
     let parsed: RuleConfig;
     if (isMarked(config)) {
@@ -44,7 +51,7 @@ export function evaluateApplication(config: RuleConfig, values: unknown): Applic
       }
       parsed = result.config;
     }
-    const form = evaluateForm(parsed, values);
+    const form = evaluateForm(parsed, values, parseIsoDate(day) === null ? undefined : day);
     const errors: ErrorList = form.errors;
     return {
       configVersion: parsed.version,

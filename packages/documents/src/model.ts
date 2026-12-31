@@ -3,6 +3,7 @@
 // display.ts) and of declarationTextOf (declarationText.ts), because a package cannot import a
 // file of the portal (planner decision P15).
 import { createHash } from 'node:crypto';
+import { detailsSectionOf } from '@prb/application';
 import type { DeclarationItemView, DeclarationView, DraftView, FormModel } from '@prb/application';
 import { canonicalJson, type JsonValue } from '@prb/audit';
 import {
@@ -13,6 +14,7 @@ import {
   type Lang,
   type MessageKey,
 } from '@prb/ui/text';
+import { documentTableOf, type DocumentTable } from './document-table.js';
 import { labelsOf } from './labels.js';
 import type {
   LegacyApplicationDocumentModel,
@@ -36,7 +38,12 @@ export interface ApplicationDocumentModel {
    * made after an edit; absent in the PDF of the submit, so its model and digest do not change.
    */
   edited?: { text: string }[];
+  /** R1-153: the table of the uploaded documents, for a drive version with details. */
+  documents?: DocumentTable[];
 }
+
+/** R1-153: the text of the draft PDF for the number and the time of the submit. */
+export const DRAFT_TEXT = 'DRAFT';
 
 type FieldConfig = FormModel['fields'][number];
 
@@ -124,12 +131,18 @@ export function declarationText(
 /**
  * The view must have the state 'submitted'. Throws Error('view_not_submitted'). `editedAt`
  * (R1-22 Q13 (b)): the time of the edit of the PDF; the date is the calendar date in Asia/Kolkata
- * (formatDate of @prb/ui, as the other dates of the PDF).
+ * (formatDate of @prb/ui, as the other dates of the PDF). `draft` (R1-153): the draft PDF before the
+ * submit prints DRAFT_TEXT for the number and the time, and each other value stays the same.
  */
 export function documentModelOf(
   view: DraftView,
   language: Lang,
-  options: { editedAt?: Date | undefined } = {},
+  options: {
+    editedAt?: Date | undefined;
+    draft?: boolean | undefined;
+    /** R1-153: the slots of the checked files; absent for a template with no table. */
+    uploaded?: readonly string[] | undefined;
+  } = {},
 ): ApplicationDocumentModel {
   if (
     view.state !== 'submitted' ||
@@ -141,7 +154,10 @@ export function documentModelOf(
   }
   const visible = new Set(view.visibleFields);
   const notGiven = t(language, 'profile.notGiven');
-  const sections = view.form.sections.map((section) => ({
+  // R1-153: only the table of the documents prints the certificate details.
+  const details = detailsSectionOf(view);
+  const shown = view.form.sections.filter((section) => section.id !== details);
+  const sections = shown.map((section) => ({
     title: section.title[language],
     rows: view.form.fields
       .filter((field) => field.section === section.id && visible.has(field.id))
@@ -154,17 +170,20 @@ export function documentModelOf(
     .map((item) => ({ text: declarationText(language, view.declaration, item, view.values) }))
     .filter((item) => item.text !== '');
   return {
-    application_no: view.applicationNo,
+    application_no: options.draft === true ? DRAFT_TEXT : view.applicationNo,
     drive_name: view.names[language],
     advertisement_no: view.advertisementNo,
     name: view.applicant.name,
     father_name: view.applicant.fatherName ?? '',
     mother_name: view.applicant.motherName ?? '',
-    submitted_on: formatDateTime(view.submittedAt, language),
+    submitted_on: options.draft === true ? DRAFT_TEXT : formatDateTime(view.submittedAt, language),
     place: view.place,
     sections,
     declarations,
     label: { ...labelsOf(language) },
+    ...(options.uploaded === undefined
+      ? {}
+      : { documents: documentTableOf(view, options.uploaded, language) }),
     ...(options.editedAt === undefined
       ? {}
       : {

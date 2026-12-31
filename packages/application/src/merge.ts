@@ -78,6 +78,7 @@ function settle<T>(
   rules: RuleConfig,
   stored: ReadonlyMap<string, T>,
   profile: ProfileFormValues,
+  day: string | undefined,
 ): {
   stored: Record<string, T>;
   effective: Record<string, T | DraftValue>;
@@ -100,7 +101,7 @@ function settle<T>(
   const all = new Set(rules.form.fields.map((field) => field.id));
   // The engine ignores the values of hidden fields, so the run on the values with the hidden
   // fields gives the same result as a run on the values without them.
-  const result = evaluateCandidate(rules, RUN_ID, ordered(rules, effective, all));
+  const result = evaluateCandidate(rules, RUN_ID, ordered(rules, effective, all), day);
   const visible = new Set(result.visibleFields);
   return {
     stored: ordered(rules, kept, visible),
@@ -109,13 +110,17 @@ function settle<T>(
   };
 }
 
-/** The merge of the values of 1 section, with the engine result. Never throws. */
+/**
+ * The merge of the values of 1 section, with the engine result. Never throws. `day` (R1-153): the
+ * latest date of a field with `notFuture`; without it, no date is too late.
+ */
 export function mergeWithResult(
   rules: RuleConfig,
   sectionId: string,
   sectionValues: Readonly<Record<string, unknown>>,
   storedValues: Readonly<Record<string, unknown>>,
   profile: ProfileFormValues,
+  day?: string,
 ): Merged {
   const base = new Map<string, unknown>(knownStored(rules, storedValues));
   const fromProfile = new Set(profile.fromProfile);
@@ -136,7 +141,7 @@ export function mergeWithResult(
       base.set(field.id, typeof value === 'string' ? value.normalize('NFC') : value);
     }
   }
-  return settle(rules, base, profile);
+  return settle(rules, base, profile, day);
 }
 
 /** The values to store and the values to check. Never throws. The inputs do not change. */
@@ -162,8 +167,9 @@ export function storedWithResult(
   rules: RuleConfig,
   storedValues: Readonly<Record<string, unknown>>,
   profile: ProfileFormValues,
+  day?: string,
 ): { stored: Record<string, DraftValue>; effective: DraftValues; result: CandidateResult } {
-  return settle(rules, knownStored(rules, storedValues), profile);
+  return settle(rules, knownStored(rules, storedValues), profile, day);
 }
 
 /** The stored values with the current profile values on top, without unknown and hidden fields. */
@@ -171,7 +177,8 @@ export function effectiveValues(
   rules: RuleConfig,
   storedValues: Readonly<Record<string, unknown>>,
   profile: ProfileFormValues,
+  day?: string,
 ): { effective: DraftValues; result: CandidateResult } {
-  const { effective, result } = storedWithResult(rules, storedValues, profile);
+  const { effective, result } = storedWithResult(rules, storedValues, profile, day);
   return { effective, result };
 }

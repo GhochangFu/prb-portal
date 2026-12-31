@@ -11,6 +11,7 @@ import type { DocumentJobData } from '../src/jobs/queue.js';
 import { runDocumentsSweep } from '../src/jobs/sweep-job.js';
 import { LIBRARY } from '../src/library/index.js';
 import { escapeHtml } from '../src/template/render.js';
+import { D1, documentsDriveEdit } from '../src/test-support/documents-seed.js';
 import {
   E1,
   E2,
@@ -105,6 +106,7 @@ function spyStore(inner: FileStore): StoreSpy {
       spy.puts.push(key);
       return inner.put(key, body, contentType);
     },
+    removeDraftDocument: (key) => inner.removeDraftDocument(key),
     close: () => undefined,
   };
   return spy;
@@ -515,5 +517,68 @@ describe('runApplicationPdf with the lines of the drive file', () => {
     expect(count(html, 'WB-TEST-0099')).toBe(0);
     expect(html).toContain('Edited on 02 Apr 2026 10:30:00');
     expect(await w.events('application.pdf_made')).toHaveLength(2);
+  });
+});
+
+// R1-153 (owner decision of 2026-12-30): the documents and their details in the PDF of the job.
+describe('TC-R1-153-106 the table of the documents', () => {
+  const NUMBER = 'TEST/ST/0042';
+  const seed = (documentSlots: readonly string[]) => ({
+    ...efrSeedOptions(D1, { configVersion: 153, edit: documentsDriveEdit() }),
+    documentSlots,
+  });
+
+  it('TC-R1-153-19 more than 1 year after the submit it prints the checked files, with version 10, and writes no detail to a log', async () => {
+    const w = world();
+    const { applicationId } = await w.seed(seed(['document.madhyamik', 'document.st']));
+    // The day of the submit is the issue date of the certificate, 1 year before the job.
+    await w.sql(DATABASE, (client) =>
+      client.query(
+        "update application set submitted_at = now() - interval '366 days', extra_fields = jsonb_set(extra_fields, '{st_date}', to_jsonb(to_char((now() - interval '366 days') at time zone 'Asia/Kolkata', 'YYYY-MM-DD'))) where id = $1::bigint",
+        [applicationId],
+      ),
+    );
+    const { deps, renderer } = setup(w, { checksumKey: K1 });
+    expect((await runApplicationPdf(deps, job(applicationId), run())).status).toBe('made');
+    const html = renderer.calls.at(-1) ?? '';
+    expect(html.split(NUMBER)).toHaveLength(2);
+    expect(html).toContain('SDO, Testpur');
+    // No checked file: no row.
+    expect(html).not.toContain('Madhyamik mark sheet');
+    const [document] = await w.documents(applicationId);
+    expect(document).toMatchObject({ template_version: 10 });
+    expect(JSON.stringify(w.logs)).not.toMatch(/TEST\/ST|SDO, Testpur/);
+  });
+
+  it('after an edit it prints the files and the details after the edit', async () => {
+    const w = world();
+    const slots = ['document.madhyamik', 'document.st'];
+    const { applicationId, candidateId } = await w.seed(seed(slots));
+    const { deps, renderer } = setup(w, { checksumKey: K1 });
+    await runApplicationPdf(deps, job(applicationId), run());
+    await w.sql(DATABASE, (client) =>
+      client.query(
+        "update application set extra_fields = jsonb_set(extra_fields, '{st_no}', to_jsonb($2::text)), edit_count = 1 where id = $1::bigint",
+        [applicationId, 'TEST/ST/0043'],
+      ),
+    );
+    await w.sql(DATABASE, (client) =>
+      client.query(
+        "insert into application_edit (application_id, edit_no, from_version, to_version, config_version, old_values, new_values, edited_by, edited_at) select id, 1, 1, 2, config_version, '{}'::jsonb, '{}'::jsonb, candidate_id, now() from application where id = $1::bigint",
+        [applicationId],
+      ),
+    );
+    await w.sql(DATABASE, (client) =>
+      client.query(
+        "update application_file set slot = 'document.mark_sheet' where candidate_id = $1 and slot = 'document.madhyamik'",
+        [candidateId],
+      ),
+    );
+    expect((await runApplicationPdf(deps, job(applicationId), run())).status).toBe('made');
+    const html = renderer.calls.at(-1) ?? '';
+    expect(html).toContain('TEST/ST/0043');
+    expect(html).not.toContain(NUMBER);
+    expect(html).toContain('Madhyamik mark sheet');
+    expect(html).not.toContain('Madhyamik admit card or certificate');
   });
 });

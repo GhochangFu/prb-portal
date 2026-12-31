@@ -113,6 +113,17 @@ const APP_DRIVE = [
   ...insert('application', 'application_draft', 'application_edit', 'application_file'),
   ...insert('application_document', 'application_message', 'application_hold'),
   ...updateAll('application', 'application_draft', 'application_file'),
+  ...insert('application_draft_pdf'),
+  ...update(
+    'application_draft_pdf',
+    'state',
+    'error_code',
+    'made_at',
+    'opened_at',
+    'confirmed_at',
+    'confirmed_kind',
+    'removed_at',
+  ),
   ...update('application_hold', 'valid_application_id', 'status', 'decided_at'),
   ...update('summary_outbox', 'processed_at'),
 ];

@@ -18,9 +18,13 @@ import {
 } from '@prb/application';
 import { errorFields, openAuditDatabases, withAudit, type AuditLogger } from '@prb/audit';
 import { readConfigVersion } from '@prb/drive-config/read';
-import { DEFAULT_APPLICATION_PDF_TEMPLATE, type DriveFacts } from '@prb/drives';
+import { DEFAULT_APPLICATION_PDF_TEMPLATE, printsDocuments, type DriveFacts } from '@prb/drives';
 import { FileStorageError, type FileStore } from '@prb/files';
-import { readApplicationImages, type ApplicationImageRow } from '@prb/files/jobs';
+import {
+  readApplicationImages,
+  readDocumentSlots,
+  type ApplicationImageRow,
+} from '@prb/files/jobs';
 import { sql, type Kysely } from 'kysely';
 import { z } from 'zod';
 import { applicationHtmlOf } from '../html.js';
@@ -166,7 +170,7 @@ interface LogFields {
 // It never reads the draft and never reads the current profile. R1-22 P10: the profile values of
 // the fields of `editWindow.fields` of the version come from the row (an edited category shows);
 // the other profile values come from the snapshot.
-function viewOf(
+export function viewOf(
   row: DocumentApplicationRow,
   version: { facts: DriveFacts; rules: Parameters<typeof buildDraftView>[0]['rules'] },
 ): DraftView {
@@ -243,7 +247,7 @@ function viewOf(
  * failed or skipped the file. Only print copies: Chromium so decodes only images that the print
  * job re-encoded, never the bytes that the candidate uploaded (gate finding F3).
  */
-function imageSource(
+export function imageSource(
   row: ApplicationImageRow,
 ): { key: string; sizeBytes: number; sha256: string } | 'waiting' | 'missing' {
   if (row.printState === 'made') {
@@ -262,7 +266,7 @@ function sha256Base64(bytes: Uint8Array): string {
 }
 
 // A store error is `storage_unavailable`.
-async function storeCall<T>(call: () => Promise<T>): Promise<T> {
+export async function storeCall<T>(call: () => Promise<T>): Promise<T> {
   try {
     return await call();
   } catch (error) {
@@ -353,8 +357,7 @@ async function runOnDrive(
     'application_pdf',
     version.facts.templates?.applicationPdf ?? DEFAULT_APPLICATION_PDF_TEMPLATE,
     deps.library ?? LIBRARY,
-    // R1-88: a drive version with a `pdf` block gets the template of the lines.
-    { lines: version.facts.pdf !== undefined },
+    templateOptionsOf(version),
   );
   if (template === undefined) throw new DocumentJobError('template_not_found');
   fields.templateCode = template.code;
@@ -385,7 +388,15 @@ async function runOnDrive(
     if (row.editedAt === null) throw new DocumentJobError('edit_record_missing');
     editedAt = row.editedAt;
   }
-  const model = modelOf(deps, template, view, language, version.facts, editedAt);
+  const uploaded = await readDocumentSlots(db, row.candidateId);
+  const model = modelOf(deps, {
+    template,
+    view,
+    language,
+    facts: version.facts,
+    uploaded,
+    editedAt,
+  });
   const digest = sourceDigestOf({
     model,
     images: { photo: photo.sha256, signature: signature.sha256 },
@@ -417,28 +428,48 @@ async function runOnDrive(
 }
 
 /**
+ * The template of a drive version: a version with a `pdf` block gets the template of the lines
+ * (R1-88), and a version with details of its documents the one with their table (R1-153).
+ */
+export function templateOptionsOf(version: {
+  facts: DriveFacts;
+  rules: Parameters<typeof printsDocuments>[0];
+}): { lines: boolean; documents: boolean } {
+  return { lines: version.facts.pdf !== undefined, documents: printsDocuments(version.rules) };
+}
+
+/**
  * The document model of the template (R1-76 P1): the maker of `template.model`, no code of a drive
  * or of a template. `editedAt` (R1-22 Q13 (b)): the time of the edit for a PDF of an edit, else
  * undefined (the model of the PDF of the submit does not change). The legacy model has the checksum of the key: it goes only into the model and
  * the HTML, never into a log line, an error or an audit value.
  */
-function modelOf(
-  deps: PdfJobDeps,
-  template: DocumentTemplate,
-  view: DraftView,
-  language: 'en' | 'bn',
-  facts: DriveFacts,
-  editedAt: Date | undefined,
+export function modelOf(
+  deps: Pick<PdfJobDeps, 'checksumKey'>,
+  source: {
+    template: DocumentTemplate;
+    view: DraftView;
+    language: 'en' | 'bn';
+    facts: DriveFacts;
+    /** The slots of the checked files; only a template with the table of the documents uses them. */
+    uploaded: readonly string[];
+    editedAt?: Date | undefined;
+    draft?: boolean;
+  },
 ): ApplicationDocumentModel | LegacyApplicationDocumentModel | LegacyLinesApplicationDocumentModel {
+  const { template, view, language, facts, editedAt, draft = false } = source;
+  const uploaded = template.documents === true ? source.uploaded : undefined;
   if (template.model === 'legacy' || template.model === 'legacy_lines') {
-    if (deps.checksumKey === undefined) throw new DocumentJobError('checksum_key_missing');
-    const options = { formTitle: facts.formTitle?.en, checksumKey: deps.checksumKey, editedAt };
+    // R1-153: a draft PDF has no checksum, so it needs no key.
+    const checksumKey = draft ? '' : deps.checksumKey;
+    if (checksumKey === undefined) throw new DocumentJobError('checksum_key_missing');
+    const options = { formTitle: facts.formTitle?.en, checksumKey, editedAt, draft };
     if (template.model === 'legacy') return legacyDocumentModelOf(view, options);
     // R1-88: the lines of the drive version. A template of the lines needs a `pdf` block.
     if (facts.pdf === undefined) throw new DocumentJobError('template_invalid');
-    return legacyLinesDocumentModelOf(view, { ...options, pdf: facts.pdf });
+    return legacyLinesDocumentModelOf(view, { ...options, pdf: facts.pdf, uploaded });
   }
-  return documentModelOf(view, language, { editedAt });
+  return documentModelOf(view, language, { editedAt, draft, uploaded });
 }
 
 interface PdfSource {
@@ -529,7 +560,7 @@ async function makeLocked(
   }
 }
 
-async function readImage(
+export async function readImage(
   store: FileStore,
   source: { key: string; sizeBytes: number; sha256: string },
 ): Promise<Uint8Array> {
@@ -541,7 +572,7 @@ async function readImage(
   return bytes;
 }
 
-async function render(renderer: PdfRenderer, html: string): Promise<Uint8Array> {
+export async function render(renderer: PdfRenderer, html: string): Promise<Uint8Array> {
   try {
     return await renderer.render(html);
   } catch (error) {

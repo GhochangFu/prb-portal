@@ -58,9 +58,12 @@ describe('security headers', () => {
     expect(home.headers.get('Cache-Control')).toBe('no-store');
     const drives = proxy(new NextRequest('http://localhost/drives'));
     expect(drives.headers.get('Cache-Control')).toBeNull();
-    // The solver of the bot check runs on the main thread: the policy needs no change for it.
+    // TC-R1-153-43: the preview of a PDF runs in a worker of our own origin (pdf.js). No other
+    // source changes: no eval, no wasm, no blob worker, and no object.
     const csp = home.headers.get('Content-Security-Policy') ?? '';
-    expect(csp).not.toContain('worker-src');
+    expect(csp.split('; ')).toContain("worker-src 'self'");
+    expect(csp.split('; ')).toContain("object-src 'none'");
+    expect(csp).not.toMatch(/unsafe-eval|frame-src|child-src/);
     expect(csp).toContain("connect-src 'self'");
   });
 });

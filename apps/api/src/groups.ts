@@ -2,6 +2,7 @@ import type { Type } from '@nestjs/common';
 import type { ApiGroup } from '@prb/config';
 import { ApplicationDraftModule } from './application/application-draft.module.js';
 import { ApplicationFilesModule } from './application/application-files.module.js';
+import { ApplicationDraftPdfModule } from './application/application-draft-pdf.module.js';
 import { ApplicationPdfModule } from './application/application-pdf.module.js';
 import { ApplicationsModule } from './applications/applications.module.js';
 import { ContactChangeModule } from './account/contact-change/contact-change.module.js';
@@ -45,6 +46,7 @@ export const GROUP_MODULES: Record<ApiGroup, Type[]> = {
     PublicDrivesModule,
     ApplicationDraftModule,
     ApplicationFilesModule,
+    ApplicationDraftPdfModule,
     ApplicationPdfModule,
     ApplicationsModule,
   ],

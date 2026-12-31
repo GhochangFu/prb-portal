@@ -98,6 +98,17 @@ function e2eClock(dir: string): () => Date {
   };
 }
 
+// The mode of the draft PDF (R1-153): the tests write it to the file `<dir>/draft-pdf`. No file:
+// `off`, so a test that is not about the draft PDF submits as before.
+function draftPdfMode(dir: string): 'fallback' | 'required' | 'off' {
+  try {
+    const text = readFileSync(join(dir, 'draft-pdf'), 'utf8').trim();
+    return text === 'fallback' || text === 'required' ? text : 'off';
+  } catch {
+    return 'off';
+  }
+}
+
 // Starts each service. Each stop function goes into stops, the last started first.
 async function start(
   dir: string,
@@ -182,20 +193,21 @@ async function start(
     FILES_S3_ACCESS_KEY_ID: files.filesKeys.accessKeyId,
     FILES_S3_SECRET_ACCESS_KEY: files.filesKeys.secretAccessKey,
   });
-  const api = await createApp(
-    loadApiConfig({
-      ...env,
-      API_GROUP: 'candidate',
-      PORT: String(API_PORT),
-      CENTRAL_DATABASE_URL: audit.appUrl,
-      REDIS_URL: redis.url,
-      LOG_LEVEL: 'info',
-    }),
-    {
-      logStream: createWriteStream(join(dir, 'api.log')),
-      account: { queuePrefix: QUEUE_PREFIX, now: e2eClock(dir) },
-    },
-  );
+  const apiConfig = loadApiConfig({
+    ...env,
+    API_GROUP: 'candidate',
+    PORT: String(API_PORT),
+    CENTRAL_DATABASE_URL: audit.appUrl,
+    REDIS_URL: redis.url,
+    LOG_LEVEL: 'info',
+  });
+  if (apiConfig.candidate !== null) {
+    Object.defineProperty(apiConfig.candidate, 'draftPdf', { get: () => draftPdfMode(dir) });
+  }
+  const api = await createApp(apiConfig, {
+    logStream: createWriteStream(join(dir, 'api.log')),
+    account: { queuePrefix: QUEUE_PREFIX, now: e2eClock(dir) },
+  });
   await api.listen(API_PORT, '127.0.0.1');
   stops.unshift(() => api.close());
 

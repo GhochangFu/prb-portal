@@ -375,14 +375,13 @@ test.describe('the read view of the profile in layout A', () => {
     await oldA1(page, world);
     const links = [
       { text: t('en', 'profile.pending.personal'), name: 'Edit personal details', id: 'personal' },
-      { text: t('en', 'profile.pending.education'), name: 'Edit education', id: 'education' },
     ];
     for (const viewport of [V1280, V375]) {
       const at = String(viewport.width);
       await page.setViewportSize(viewport);
       await openProfile(page);
       const notices = page.locator('main .rb-notice-warning');
-      await expect(notices).toHaveCount(2);
+      await expect(notices).toHaveCount(1);
       const mainBox = await boxOf(page.locator('.rb-profile-main'));
       const personalTop = (await boxOf(card(page, 'personal'))).top;
       for (const [index, link] of links.entries()) {
@@ -399,17 +398,18 @@ test.describe('the read view of the profile in layout A', () => {
         await expect(anchor).toHaveAttribute('href', `?edit=${link.id}#${link.id}`);
       }
       const nav = page.getByRole('navigation', { name: 'Profile sections' });
-      for (const name of ['Personal details', 'Education']) {
+      for (const name of ['Personal details']) {
         const item = nav.getByRole('link', { name, exact: true });
         await expect(item, name).toHaveCount(1);
         await expect(item.locator('svg'), name).toHaveCount(0);
         await expect(item, name).not.toContainText('(Complete)');
       }
-      for (const name of ['Contact details', 'Address', 'Language']) {
+      // R1-153: the marks and the grade are optional, so Education is complete.
+      for (const name of ['Contact details', 'Address', 'Education', 'Language']) {
         const item = nav.getByRole('link', { name: `${name} (Complete)`, exact: true });
         await expect(item.locator('svg'), name).toHaveCount(1);
       }
-      await expect(page.locator('.rb-inner-head .rb-badge')).toHaveText('3 of 5 sections complete');
+      await expect(page.locator('.rb-inner-head .rb-badge')).toHaveText('4 of 5 sections complete');
       await expect(page.locator('.rb-profile-card')).toContainText(
         'You can apply to open advertisements.',
       );

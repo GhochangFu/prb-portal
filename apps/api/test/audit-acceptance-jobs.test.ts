@@ -15,6 +15,8 @@ import {
   runApplicationPdf,
   runConfirmation,
   runDocumentsSweep,
+  runDraftPdf,
+  runDraftPdfSweep,
   runEditNotice,
 } from '@prb/documents/jobs';
 import { K1, createFakeRenderer } from '@prb/documents/test-support';
@@ -47,7 +49,7 @@ import { fileRows, filesConfig } from './files-world.js';
 import { Z0, useHoldWorld, type HoldWorld } from './hold-world.js';
 import { withMigrator } from './profile-locks.js';
 import { startRealWorker } from './queue-redis-world.js';
-import { setClock } from './submit-world.js';
+import { APP, T1, call, draftD4, setClock } from './submit-world.js';
 
 const world = useHoldWorld();
 const log = useAcceptance('jobs', () => world().pg);
@@ -171,6 +173,48 @@ describe('the jobs in the audit log', () => {
         await log.process('job edit-notice', () =>
           runEditNotice(messages, { ...target, editNo: 1 }, { jobId: 'notice-1', ...LAST }),
         );
+      });
+    } finally {
+      store.close();
+    }
+  });
+
+  it('TC-R1-36-11 (f) the draft PDF and its sweep', async () => {
+    const w = world();
+    setClock(w, T1);
+    w.configure({ DRAFT_PDF: 'fallback' });
+    const c = await w.capp();
+    const made = await draftD4(w, c);
+    const driveCode = 'wbp_cons_2024';
+    const asked = await call(c, 'post', `${APP(driveCode)}/draft-pdf`, {
+      cookie: made.cookie,
+      body: { version: made.version, place: 'Kolkata', language: 'en' },
+    });
+    expect(asked.status, asked.text).toBe(200);
+    const draftPdfId = (asked.body as { id: string }).id;
+
+    const store = createFileStore(filesConfig());
+    const deps = { centralDatabaseUrl: w.pg.appUrl, logger: SILENT, store };
+    try {
+      for (const { id } of await fileRows(driveCode, made.id)) {
+        await runPrintCopy(
+          deps,
+          { driveCode, fileId: String(id) },
+          { jobId: `print-draft-${String(id)}`, ...LAST },
+        );
+      }
+      await log.process('job draft-pdf', async () => {
+        const result = await runDraftPdf(
+          { ...deps, renderer: createFakeRenderer() },
+          { driveCode, draftPdfId },
+          { jobId: 'draft-pdf-1', ...LAST },
+        );
+        expect(result).toEqual({ status: 'made' });
+      });
+      await log.process('job draft-pdf-sweep', async () => {
+        const now = () => new Date(Date.now() + 2 * DAY_MS);
+        const result = await runDraftPdfSweep({ ...deps, now }, () => Promise.resolve(true));
+        expect(result).toEqual({ queued: 0, failed: 0, removed: 1 });
       });
     } finally {
       store.close();

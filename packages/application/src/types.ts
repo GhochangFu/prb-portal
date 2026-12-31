@@ -14,7 +14,7 @@ export interface FieldIssue {
   fieldId: string;
   /** A code of @prb/rules, or from_profile, too_large. */
   code: string;
-  /** Only the keys min, max, decimals, ruleId. */
+  /** Only the keys min, max, decimals, ruleId, day. */
   params: Record<string, string | number>;
 }
 

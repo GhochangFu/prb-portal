@@ -1001,6 +1001,7 @@ describe('the version trigger and the outbox trigger', () => {
         'application',
         'application_document',
         'application_draft',
+        'application_draft_pdf',
         'application_edit',
         'application_file',
         'application_hold',

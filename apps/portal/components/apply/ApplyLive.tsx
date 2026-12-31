@@ -21,6 +21,8 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
+import { FileMemoryContext } from './files/FileMemory';
+import { createFileMemory } from './files/memory';
 
 /** The id of the live region. */
 export const LIVE_ID = 'rb-apply-live';
@@ -72,6 +74,8 @@ const AnnounceContext = createContext<(message: string) => void>(() => undefined
 
 export function ApplyLive({ children }: { children?: ReactNode }): ReactElement {
   const [text, setText] = useState('');
+  // The files of the previews (R1-153) stay while the candidate goes from step to step.
+  const [memory] = useState(() => createFileMemory());
   const timer = useRef<number | undefined>(undefined);
   const announce = useCallback((message: string) => {
     // The text goes first, then the new text comes after a short time: a screen reader reads a
@@ -90,10 +94,12 @@ export function ApplyLive({ children }: { children?: ReactNode }): ReactElement 
   );
   return (
     <AnnounceContext.Provider value={announce}>
-      <p id={LIVE_ID} className="rb-sr" role="status" aria-live="polite">
-        {text}
-      </p>
-      {children}
+      <FileMemoryContext.Provider value={memory}>
+        <p id={LIVE_ID} className="rb-sr" role="status" aria-live="polite">
+          {text}
+        </p>
+        {children}
+      </FileMemoryContext.Provider>
     </AnnounceContext.Provider>
   );
 }

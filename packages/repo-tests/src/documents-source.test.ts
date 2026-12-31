@@ -102,8 +102,9 @@ describe('the entry of @prb/documents in the API', () => {
         (match) => `${file.replace(/^\//, '')} ${match[1] ?? ''}`,
       ),
     );
-    expect(imports).toEqual([
-      'apps/api/src/application/application-pdf.service.ts @prb/documents/read',
+    expect([...new Set(imports.map((item) => item.split(' ')[1]))].sort()).toEqual([
+      '@prb/documents/draft',
+      '@prb/documents/read',
     ]);
     const exports = (
       JSON.parse(text('packages/documents/package.json')) as {
@@ -118,6 +119,16 @@ describe('the entry of @prb/documents in the API', () => {
     const read = code('packages/documents/src/read.ts');
     expect([...read.matchAll(/from\s+'([^']+)'/g)].map((match) => match[1])).toEqual([
       './jobs/rows.js',
+    ]);
+    // R1-153: the entry ./draft loads no renderer too.
+    expect(exports['./draft']).toEqual({
+      types: './dist/draft.d.ts',
+      default: './dist/draft.js',
+    });
+    const draft = code('packages/documents/src/draft.ts');
+    expect([...draft.matchAll(/from\s+'([^']+)'/g)].map((match) => match[1]).sort()).toEqual([
+      './jobs/errors.js',
+      'kysely',
     ]);
     const rows = code('packages/documents/src/jobs/rows.ts');
     expect([...rows.matchAll(/from\s+'([^']+)'/g)].map((match) => match[1]).sort()).toEqual([

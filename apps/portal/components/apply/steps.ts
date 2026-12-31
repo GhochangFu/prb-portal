@@ -4,6 +4,7 @@
 // and a client component import it.
 import {
   DECLARATION_TEXTS,
+  detailsSectionOf,
   type DeclarationTexts,
   type DraftView,
   type SectionState,
@@ -45,11 +46,16 @@ export function previewOpenOf(view: DraftView): boolean {
  */
 export function currentSectionOf(view: DraftView, sectionParam: string | undefined): string {
   if (view.state === 'submitted') return PREVIEW_STEP;
-  const ids = view.form.sections.map((section) => section.id);
+  const details = detailsSectionOf(view);
+  // R1-153: the details of the documents show on the upload step.
+  if (details !== null && sectionParam === details) return UPLOADS_STEP;
+  const ids = formStepsOf(view).map((section) => section.id);
   if (sectionParam !== undefined && (ids.includes(sectionParam) || sectionParam === UPLOADS_STEP)) {
     return sectionParam;
   }
-  const open = view.sections.find((section) => section.state !== 'complete');
+  const open = view.sections.find(
+    (section) => section.id !== details && section.state !== 'complete',
+  );
   if (open !== undefined) return open.id;
   return stateOf(view, UPLOADS_STEP) === 'complete' ? PREVIEW_STEP : UPLOADS_STEP;
 }
@@ -63,13 +69,25 @@ export function stateOf(
   sectionId: string,
   texts: DeclarationTexts = DECLARATION_TEXTS,
 ): SectionState {
-  if (sectionId === UPLOADS_STEP) return uploadStepState(view, texts);
+  if (sectionId === UPLOADS_STEP) {
+    const files = uploadStepState(view, texts);
+    const details = view.sections.find((section) => section.id === detailsSectionOf(view))?.state;
+    if (details === undefined || details === files) return files;
+    // With no detail to give the section is complete: only the files count.
+    return details === 'complete' ? files : 'incomplete';
+  }
   return view.sections.find((section) => section.id === sectionId)?.state ?? 'not_started';
+}
+
+/** The sections of the form that are a step: not the section of the document details (R1-153). */
+export function formStepsOf(view: DraftView): DraftView['form']['sections'] {
+  const details = detailsSectionOf(view);
+  return view.form.sections.filter((section) => section.id !== details);
 }
 
 /** The IDs of the steps that have a page: the sections of the form, then the upload step. */
 function pageSteps(view: DraftView): string[] {
-  return [...view.form.sections.map((section) => section.id), UPLOADS_STEP];
+  return [...formStepsOf(view).map((section) => section.id), UPLOADS_STEP];
 }
 
 /**

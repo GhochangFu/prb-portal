@@ -25,6 +25,7 @@ import {
 import { useMemo, useState, type ReactElement, type SyntheticEvent } from 'react';
 import { useDocumentTitle } from '../account/useDocumentTitle';
 import { useSettleOnMount } from './ApplyLive';
+import { browserDayOf } from '../../lib/browser-day';
 import { sectionGroupsOf } from './display';
 import { FieldControl } from './FieldControl';
 import { readSectionValues } from './formValues';
@@ -114,7 +115,14 @@ function SectionFields({
       new FormData(event.currentTarget),
       answerFields(view, sectionId),
     );
-    const checked = checkSection(rules, sectionId, values, view.values, profileOf(view));
+    const checked = checkSection(
+      rules,
+      sectionId,
+      values,
+      view.values,
+      profileOf(view),
+      browserDayOf(view),
+    );
     const next = checked.result.visibleFields;
     if (next.length !== visible.length || next.some((id, index) => visible[index] !== id)) {
       setVisible(next);

@@ -4,6 +4,7 @@
 import { seedPublishStaff } from '@prb/drive-config/test-support';
 import { newObjectKey, newUploadId } from '@prb/files';
 import { HTML, PDF, sha } from '@prb/files/test-support';
+import { driveDb } from '@prb/test-world';
 import { describe, expect, it } from 'vitest';
 import { useAcceptance } from './audit-acceptance-world.js';
 import { DECL, untick } from './declaration-world.js';
@@ -43,7 +44,7 @@ import {
 } from './pdf-world.js';
 import { publishDb } from './drive-list-world.js';
 import { clearCache } from './public-drives-world.js';
-import { fillDraft } from './submit-world.js';
+import { APP, call, draftD4, fillDraft } from './submit-world.js';
 
 const world = useSubmitWorld();
 const log = useAcceptance('application', () => world().pg);
@@ -121,6 +122,37 @@ describe('the functions of the application in the audit log', () => {
     await clearCache(c);
     const res = await c.send('get', `/candidate/v1/public/advertisements/${DRIVE}/official-pdf`);
     expect(res.status, res.text).toBe(200);
+  });
+
+  it('TC-R1-36-06 (e) the draft PDF: the request, the read, the open and the tick', async () => {
+    const w = world();
+    setClock(w, T1);
+    w.configure({ DRAFT_PDF: 'fallback' });
+    const c = await w.c();
+    usePdfStore(c);
+    const made = await draftD4(w, c);
+    const path = `${APP(DRIVE)}/draft-pdf`;
+    const asked = await call(c, 'post', path, {
+      cookie: made.cookie,
+      body: { version: made.version, place: 'Kolkata', language: 'en' },
+    });
+    expect(asked.status, asked.text).toBe(200);
+    const { id } = asked.body as { id: string };
+    // The worker is not here: its change, as in draft-pdf.test.ts.
+    await w.pg.guardOff(driveDb(DRIVE), (client) =>
+      client.query(
+        "update public.application_draft_pdf set state = 'made', made_at = now() where public_id = $1",
+        [id],
+      ),
+    );
+    expect((await call(c, 'get', `${path}/${id}`, { cookie: made.cookie })).status).toBe(200);
+    const opened = await call(c, 'post', `${path}/${id}/open`, { cookie: made.cookie, body: {} });
+    expect(opened.status, opened.text).toBe(200);
+    const ticked = await call(c, 'post', `${path}/${id}/confirm`, {
+      cookie: made.cookie,
+      body: { kind: 'pdf' },
+    });
+    expect(ticked.status, ticked.text).toBe(200);
   });
 
   it('TC-R1-36-06 (d) each function of the application is proved', () => {

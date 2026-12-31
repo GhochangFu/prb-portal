@@ -6,20 +6,21 @@ import { parseSlot } from './uploads.js';
 import type { DraftDocument } from './view-types.js';
 
 /** The parts of a document of the view that the rules read. */
-type RuleDocument = Pick<DraftDocument, 'slot' | 'label' | 'requiredIf'>;
+type RuleDocument = Pick<DraftDocument, 'slot' | 'label' | 'requiredIf' | 'details'>;
 
 /** The document of a configuration for a document of the view. */
-function documentOf({ slot, label, requiredIf }: RuleDocument): Record<string, unknown> {
+function documentOf({ slot, label, requiredIf, details }: RuleDocument): Record<string, unknown> {
   const parsed = parseSlot(slot);
   return {
     id: typeof parsed === 'object' && parsed !== null ? parsed.documentId : slot,
     label,
     ...(requiredIf === null ? {} : { requiredIf }),
+    ...(details === undefined ? {} : { details }),
   };
 }
 
 /**
- * formRulesOf with the documents of the view (R1-85): the engine run also gives the documents that
+ * formRulesOf with the documents of the view (R1-85) and their details (R1-153): the engine run also gives the documents that
  * the values need, so the edit page shows the upload rows as the API decides them. Throws
  * RangeError for a form or a document that parseRuleConfig refuses.
  */

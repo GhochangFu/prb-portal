@@ -82,7 +82,7 @@ test.describe('the v2 preview and submit', () => {
     await fillPreview(page);
     expect(await submitAndWait(page)).toBe(409);
     const notice = main(page).getByText(
-      'Complete your profile before you submit. Missing: Personal details, Education.',
+      'Complete your profile before you submit. Missing: Personal details.',
       { exact: true },
     );
     await expect(notice).toBeVisible();

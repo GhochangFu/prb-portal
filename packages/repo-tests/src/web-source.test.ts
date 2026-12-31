@@ -644,8 +644,9 @@ function clientGraph(dir: string): { files: Map<string, string>; packages: Set<s
     files.set(file, from);
     for (const specifier of runtimeImports(treeOf(file))) {
       const target = resolveImport(file, specifier);
-      if (target === null) packages.add(specifier);
-      else if (target !== undefined) todo.push([target, file]);
+      if (target === null) {
+        packages.add(specifier === '(unknown)' ? `(unknown) in ${file}` : specifier);
+      } else if (target !== undefined) todo.push([target, file]);
     }
   }
   return { files, packages };
@@ -663,6 +664,8 @@ function isServerFile(file: string): boolean {
 
 // The outside modules that the client code can import.
 const CLIENT_PACKAGES = /^(react|react-dom|next\/(link|navigation|image)|qrcode|zod)$/;
+// R1-153: pdf.js loads from public/pdfjs of our own origin, at the first PDF of the page.
+const OWN_ORIGIN_SCRIPT = '(unknown) in apps/portal/components/apply/files/pdf.ts';
 
 describe('the settings of the web apps', () => {
   it('TC-R1-35-25 there is no public setting, and only the files of the fixed list read a setting', () => {
@@ -700,7 +703,9 @@ describe('the settings of the web apps', () => {
           .map(([file, from]) => `${from} -> ${file}`),
       ).toEqual([]);
       expect(
-        [...packages].filter((name) => !CLIENT_PACKAGES.test(name)).sort(),
+        [...packages]
+          .filter((name) => !CLIENT_PACKAGES.test(name) && name !== OWN_ORIGIN_SCRIPT)
+          .sort(),
         'A new outside package for the client code: check it, ' +
           'then add it to CLIENT_PACKAGES in web-source.test.ts.',
       ).toEqual([]);

@@ -137,11 +137,12 @@ describe('loadApiConfig, TRUST_PROXY_HOPS in production', () => {
 
 // The setting names of the candidate group on main before R1-72 (written from the result of
 // Object.keys(loadApiConfig(S1).candidate).sort()). R1-72 adds no setting. R1-97 adds the 2
-// publicDrives settings: they are not settings of the login limit.
+// publicDrives settings and R1-153 adds draftPdf: they are not settings of the login limit.
 const CANDIDATE_SETTINGS = [
   'aadhaarKeys',
   'argon2',
   'botCheck',
+  'draftPdf',
   'loginAccountLockSeconds',
   'loginAccountMaxFailures',
   'loginDelayBaseSeconds',
