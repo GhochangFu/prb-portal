@@ -5,6 +5,12 @@ packages:
 # Supply-chain settings (pnpm 11). Semgrep p/default checks them.
 # Do not install a package version that is less than 7 days old.
 minimumReleaseAge: 10080
+# Security fixes that the owner let in before 7 days (2026-12-31). Exact versions only: each other
+# version still waits. Remove the list after 2027-01-02, when the rule permits them.
+minimumReleaseAgeExclude:
+  - '@isaacs/nonrecursive-glob-match@1.1.11'
+  - glob@15.0.14
+  - minimatch@11.0.25
 # Refuse a new version that has less trust evidence than an earlier one.
 trustPolicy: no-downgrade
 # Refuse transitive dependencies from git or tarball sources.
@@ -20,7 +26,8 @@ allowBuilds:
 # Security fixes for transitive dependencies (testcontainers > archiver > archiver-utils;
 # eslint > cross-spawn; vitest > @vitest/browser > ws).
 overrides:
-  'archiver-utils>glob': ^15.0.5
-  'minimatch@^11': ^11.0.12
+  'archiver-utils>glob': ^15.0.14
+  'minimatch@^11': ^11.0.25
+  '@isaacs/nonrecursive-glob-match': ^1.1.11
   cross-spawn: ^7.1.1
   'ws@^8': ^8.23.2

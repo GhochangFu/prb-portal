@@ -135,13 +135,7 @@ describe('the security scans', () => {
       '.claude/skills/',
       'docs/design-system/',
     ]);
-    // Until the 7-day rule permits minimatch 11.0.25 (2027-01-01). Then the list is empty again.
-    expect(entriesOf('osv-scanner.toml'), HOW_TO).toEqual([
-      '[[IgnoredVulns]]',
-      'id = "GHSA-p9q2-3w37-w9wr"',
-      'ignoreUntil = 2027-01-08T00:00:00Z',
-      'reason = "development and test tools only, patterns are not user input; fix blocked by the 7-day release age rule until 2027-01-01"',
-    ]);
+    expect(entriesOf('osv-scanner.toml'), HOW_TO).toEqual([]);
     expect(osvProblems(text('osv-scanner.toml'))).toEqual([]);
 
     // A list in another place changes a scan too.

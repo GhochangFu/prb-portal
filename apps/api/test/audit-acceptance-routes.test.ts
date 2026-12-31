@@ -104,10 +104,24 @@ describe('the jobs, the commands and the misses', () => {
       ...wordsOf(text(file), /export const \w+_JOB = '([^']+)'/g),
       ...(file.includes('/processors/') ? wordsOf(text(file), /case '([^']+)'/g) : []),
     ]);
-    // R1-153: the API adds `draft-pdf`, so its name is a constant of @prb/documents.
-    expect(others.sort()).toEqual(['audit-anchor', 'draft-pdf', 'send', 'system.ping']);
+    // R1-153, R1-155: the API adds `draft-pdf` and `application-pdf`, so these names are constants of
+    // @prb/documents.
+    expect(others.sort()).toEqual([
+      'application-pdf',
+      'audit-anchor',
+      'draft-pdf',
+      'send',
+      'system.ping',
+    ]);
     // The names of the last 2 say nothing alone. The recorder is a process of its own (R1-108).
-    names.push('audit-anchor', 'draft-pdf', 'notification-send', 'system-ping', 'recorder');
+    names.push(
+      'application-pdf',
+      'audit-anchor',
+      'draft-pdf',
+      'notification-send',
+      'system-ping',
+      'recorder',
+    );
     expect(keysOf(PROCESSES, 'job ')).toEqual(names.map((name) => `job ${name}`).sort());
 
     // A new consumer of a queue needs a job here too.
