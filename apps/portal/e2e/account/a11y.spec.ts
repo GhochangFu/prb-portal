@@ -9,7 +9,7 @@ import en from '../../i18n/account.en.json' with { type: 'json' };
 import { axeViolations, setDisplayCookies, THEMES, V1280, V320, type ThemeName } from '../helpers';
 import { A1, ORIGIN } from '../profile/world';
 import { fillBirthDate, otpBoxes } from './flows';
-import { codeFor, expect, N1, test } from './support';
+import { codeFor, expect, firstNumberToday, N1, test } from './support';
 
 type Lang = 'en' | 'bn';
 type Key = keyof typeof en;
@@ -376,7 +376,7 @@ test.describe('the accessibility of the account pages', () => {
     await keyboard.type(N1.password);
     await keyboard.press('Enter');
     await expect(page).toHaveURL(`${ORIGIN}/sign-up/done`);
-    await expect(page.getByRole('main')).toContainText('WBPRB26R0000001');
+    await expect(page.getByRole('main')).toContainText(firstNumberToday());
 
     // The log-out: the header link, then the button of /log-out.
     await expectFirstTabToSkipLink();

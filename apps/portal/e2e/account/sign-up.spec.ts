@@ -7,7 +7,7 @@ import { V1280 } from '../helpers';
 import { ORIGIN, type AccountInput, type World } from '../profile/world';
 import { otpBoxes, signUpToStep2, signUpToStep3, typeOtp } from './flows';
 import { record } from './recorder';
-import { codeFor, expect, N1, N2, test, wrongCode } from './support';
+import { codeFor, expect, firstNumberToday, N1, N2, test, wrongCode } from './support';
 
 type Lang = 'en' | 'bn';
 type Texts = typeof en;
@@ -17,7 +17,6 @@ const OTP_REQUEST = '/candidate/v1/otp/request';
 const OTP_VERIFY = '/candidate/v1/otp/verify';
 const REG_COMPLETE = '/candidate/v1/registration/complete';
 const SESSION_COOKIE = '__Host-prb_session';
-const NUMBER = 'WBPRB26R0000001';
 const N1_SMS = `+91${N1.mobile}`;
 
 test.use({ viewport: V1280 });
@@ -166,7 +165,7 @@ test('TC-R1-44-20 a new person registers with the mobile OTP, the email OTP and 
   await expect(page).toHaveURL(`${ORIGIN}/sign-up/done`);
   const main = page.getByRole('main');
   await expect(main).toContainText(en['account.done.ready']);
-  await expect(main.locator('.rb-id')).toHaveText(NUMBER);
+  await expect(main.locator('.rb-id')).toHaveText(firstNumberToday());
   const profileLink = main.getByRole('link', { name: en['account.done.profile'] });
   await expect(profileLink).toHaveAttribute('href', '/profile');
 
@@ -265,7 +264,7 @@ test('TC-R1-44-21 the registration in Bengali keeps a Bengali name in NFC', asyn
   await expect(html).toHaveAttribute('lang', 'bn');
   const main = page.getByRole('main');
   await expect(main).toContainText(bn['account.done.ready']);
-  await expect(main.locator('.rb-id')).toHaveText(NUMBER);
+  await expect(main.locator('.rb-id')).toHaveText(firstNumberToday());
   await expect(main.getByRole('link', { name: bn['account.done.profile'] })).toHaveAttribute(
     'href',
     '/bn/profile',
@@ -355,7 +354,7 @@ test('TC-R1-44-37 no secret leaks in the registration flow', async ({ page, worl
   await mainButton(page, en['account.signUp.create']).click();
   await expect(page).toHaveURL(`${ORIGIN}/sign-up/done`);
   await page.reload();
-  await expect(page.getByRole('main').locator('.rb-id')).toHaveText(NUMBER);
+  await expect(page.getByRole('main').locator('.rb-id')).toHaveText(firstNumberToday());
 
   // The first back navigation goes to /profile (a logged-in candidate on /sign-up goes to
   // /profile, TC-R1-44-46 (d)). The fields that come back are checked in TC-R1-44-37 (back).
