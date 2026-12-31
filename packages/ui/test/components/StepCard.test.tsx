@@ -11,6 +11,17 @@ afterEach(cleanup);
 const SAVED = '2026-12-12T09:24:00Z';
 
 describe('StepCard', () => {
+  it('TC-R1-160-11 (unit) no foot: the host has its own submit button', () => {
+    const host = markup(
+      <StepCard lang="en" id="sc" title="Preview" step={5} total={5} foot={false}>
+        <p>body</p>
+      </StepCard>,
+    );
+    expect(host.querySelector('.rb-stepcard-foot')).toBeNull();
+    expect(host.querySelector('button')).toBeNull();
+    expect(textOf(host.querySelector('.rb-stepcard-body'))).toBe('body');
+  });
+
   it('TC-R1-58-38 step card head, body and foot', () => {
     // (a) With onSaveDraft and draftSavedAt.
     const spy = vi.fn();

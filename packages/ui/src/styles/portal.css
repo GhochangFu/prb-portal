@@ -4204,8 +4204,41 @@ html[lang='bn'] .rb-portal .rb-drive-card :is(.rb-rule-ok, .rb-rule-no, .rb-rule
 .rb-portal .rb-preview-group > .rb-preview-files {
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 9rem), 1fr));
 }
+/* R1-160: a document with details: the file, and beside it (below it when there is no space) each
+ * caption above its value. `.rb-kv div` makes each div a row, also these, so it is set back here. */
+.rb-portal .rb-preview-doc {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 0.375rem 0.75rem;
+}
+.rb-portal .rb-preview-doc > div {
+  display: block;
+  flex: 0 0 9rem;
+}
+.rb-portal .rb-preview-doc > .rb-doc-details {
+  flex: 1 1 14rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  align-content: start;
+  margin: 0;
+}
+.rb-portal .rb-preview-doc > .rb-doc-details > div {
+  display: block;
+}
+.rb-portal .rb-preview-doc dt {
+  font-weight: 400;
+}
 .rb-portal .rb-preview-files img.rb-file-preview {
   max-height: 6rem;
+}
+/* R1-160: the submit button is in the column of the confirmation, below the draft PDF. */
+.rb-portal .rb-preview-submit {
+  display: grid;
+  gap: 0.375rem;
+  margin-top: 0.75rem;
+}
+.rb-portal .rb-preview-submit > .rb-stepcard-note {
+  margin: 0;
 }
 .rb-portal .rb-preview-note {
   margin: 0;

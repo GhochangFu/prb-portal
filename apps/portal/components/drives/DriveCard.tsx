@@ -25,6 +25,7 @@ import {
   type MessageKey,
 } from '@prb/ui';
 import { Fragment, type ReactElement } from 'react';
+import { StartLink } from '../apply/StartLink';
 import { advertHref, startHref } from '../../lib/drive-paths';
 import { ApplicationNumber } from '../applications/ApplicationNumber';
 import { ownApplicationLink } from '../applications/own-application';
@@ -209,7 +210,12 @@ export function DriveCard({
           </Button>
           {hasGuide ? <GuideLink lang={lang} driveCode={drive.driveCode} name={name} /> : null}
         </div>
-        {link === null ? null : (
+        {link === null ? null : application === undefined ? (
+          <StartLink lang={lang} driveCode={drive.driveCode}>
+            {t(lang, link.key)}
+            <span className="rb-sr"> {name}</span>
+          </StartLink>
+        ) : (
           <Button variant={sent ? 'secondary' : 'primary'} href={link.href}>
             {t(lang, link.key)}
             <span className="rb-sr"> {name}</span>

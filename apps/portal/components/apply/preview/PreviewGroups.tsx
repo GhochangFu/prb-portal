@@ -24,6 +24,8 @@ interface Row {
   key: string;
   label: string;
   value: ReactNode;
+  /** The row is the full width of the group: a document with its details (R1-160). */
+  wide?: boolean;
 }
 
 function Group({
@@ -69,7 +71,7 @@ function Group({
       {files ? children : null}
       <dl className={files ? 'rb-kv rb-preview-list rb-preview-files' : 'rb-kv rb-preview-list'}>
         {rows.map((row) => (
-          <div key={row.key}>
+          <div key={row.key} className={row.wide === true ? 'rb-preview-wide' : undefined}>
             <dt>{row.label}</dt>
             <dd>{row.value}</dd>
           </div>
@@ -179,12 +181,13 @@ export function PreviewGroups({
           return {
             key: file.slot,
             label: title,
+            wide: document?.details !== undefined,
             value:
               document?.details === undefined ? (
                 value
               ) : (
-                <div data-details={file.slot}>
-                  {value}
+                <div className="rb-preview-doc" data-details={file.slot}>
+                  <div>{value}</div>
                   <DetailsList lang={lang} view={view} document={document} />
                 </div>
               ),

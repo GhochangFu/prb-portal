@@ -112,6 +112,10 @@ for (const [name, size] of [
     await main(page).getByRole('button', { name: 'Save and continue' }).click();
     await expect(submitButton(page)).toBeVisible();
     await expect(detailsOf(page, 'obc_renewed_certificate')).toContainText('1 January 2022');
+    // TC-R1-160-10 Each caption and each value has a useful width (it was 1 letter on a line).
+    for (const line of await detailsOf(page, 'obc_renewed_certificate').locator('dt, dd').all()) {
+      expect((await line.boundingBox())?.width ?? 0).toBeGreaterThan(120);
+    }
     await clean(page);
     for (const box of await main(page).locator('input[type="checkbox"]').all()) await box.check();
     await main(page).getByRole('textbox', { name: 'Place' }).fill('Kolkata');

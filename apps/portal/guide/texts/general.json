@@ -179,16 +179,7 @@
       "lead": "Open the advertisement of this recruitment and read it. The advertisement is the correct text for all rules and dates.",
       "fields": {
         "apply": {
-          "action": "Select this button to go to the application form."
-        }
-      }
-    },
-    "start": {
-      "title": "Start your application",
-      "lead": "The page compares your profile with the rules of this recruitment. If a line shows that you do not meet a rule, look at your profile first.",
-      "fields": {
-        "start": {
-          "action": "Select this button to start the form."
+          "action": "Select this button. It starts your application and opens the form. If you cannot apply, the page shows the reason."
         }
       }
     },

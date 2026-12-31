@@ -114,7 +114,7 @@ test.describe('R1-144 the guide of a drive', () => {
       'password',
       'profile-personal',
       'profile-preview',
-      'start',
+      'advertisement',
       'form-personal',
       'form-papers',
       'photo',

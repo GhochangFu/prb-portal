@@ -41,16 +41,13 @@ test.describe('the start of an application', () => {
     await card(page)
       .getByRole('link', { name: /Start application/ })
       .click();
-    await expect(page).toHaveURL(`${ORIGIN}${PAGE}`);
-    // The start panel: the page made no draft.
-    expect((await apply.draftCounts()).drafts).toBe(0);
+    // R1-160: 1 press starts the application and opens step 1.
+    await expect(page).toHaveURL(`${ORIGIN}${PAGE}?section=personal`);
+    expect((await apply.draftCounts()).drafts).toBe(1);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(NAME);
-    await page.getByRole('button', { name: 'Start application' }).click();
 
     const main = page.getByRole('main');
     await expect(main.getByRole('heading', { level: 2, name: 'Personal details' })).toBeVisible();
-    // The focus is on the heading of the section (the button of the start is gone).
-    await expect(main.getByRole('heading', { level: 2, name: 'Personal details' })).toBeFocused();
     // Layout A (§6.2 item 4): a value of the profile is a read-only field (a group named by its
     // label), not a text box; it has no hint "From your profile.".
     for (const [label, value] of PROFILE_VALUES) {

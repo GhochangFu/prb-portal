@@ -21,11 +21,12 @@ import {
 } from '@prb/ui';
 import type { ReactElement, ReactNode } from 'react';
 import type { ViewRules } from '../../lib/guide-view';
-import { applyLogInHref, guideHref, officialPdfHref, startHref } from '../../lib/drive-paths';
+import { applyLogInHref, guideHref, officialPdfHref } from '../../lib/drive-paths';
 import { ApplicationNumber } from '../applications/ApplicationNumber';
 import { ownApplicationLink } from '../applications/own-application';
 import { stateKeyOf } from '../applications/state-text';
 import { Rule } from '../home/KeepReady';
+import { StartLink } from '../apply/StartLink';
 import { RecruitmentRules } from '../guide/RecruitmentRules';
 import { AdvertisementNo, Tile } from '../home/OpenDrives';
 import { feeText, keepTogether, timeLeftText } from '../home/texts';
@@ -130,9 +131,9 @@ function Actions({
   return (
     <div className="rb-home-hero-actions">
       {signedIn ? (
-        <Button variant="primary" href={startHref(driveCode, lang)}>
+        <StartLink lang={lang} driveCode={driveCode}>
           {t(lang, 'drives.start')}
-        </Button>
+        </StartLink>
       ) : (
         <>
           <Button variant="primary" href={applyLogInHref(driveCode, lang)}>

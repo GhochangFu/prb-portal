@@ -234,15 +234,16 @@ export async function walk(options: WalkOptions): Promise<WalkResult> {
       { id: 'advertisement' },
       { root: MAIN, marks: { apply: link(message('drives.start')) }, only: ['apply'] },
     );
-    await open(`${base}/apply`);
-    const go = button(message('apply.start.button'));
-    if ((await go.count()) === 0) {
+    // R1-160: this press starts the application. A refusal opens the page of the start.
+    const go = link(message('drives.start'));
+    const opened = page.waitForURL((url) => url.pathname === `${base}/apply`);
+    await go.click();
+    await opened;
+    if (sectionNow() === null) {
       throw new Error(
         'The candidate of the drive file cannot start: the profile does not agree with the rules, or the drive is not open.',
       );
     }
-    await screen({ id: 'start' }, { root: MAIN, marks: { start: go } });
-    await go.click();
     await next(shows(page.locator(SECTION)));
     return draft();
   }
