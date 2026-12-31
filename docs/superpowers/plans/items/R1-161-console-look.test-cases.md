@@ -1,10 +1,10 @@
-# R1-161 New look of the admin console, pull request 1 (the frame): test cases
+# R1-161 New look of the admin console: test cases
 
 Item: **R1-161**. Design: §11.2, §14, §16. Brief: `R1-161-console-look.md`. Plan and owner answers:
 `docs/design-system/samples/console-look/plan.md`.
 
-The lists and the dashboard (pull request 2) and the detail pages and forms (pull request 3) are not in
-this file.
+TC-R1-161-01 to -16 are for pull request 1 (the frame). TC-R1-161-17 to -28 are for pull request 2 (the
+lists and the dashboard). The detail pages and forms (pull request 3) are not in this file.
 
 ## How to read this file
 
@@ -39,9 +39,31 @@ this file.
 | TC-R1-161-15 | The page with no JavaScript                                                 | The menu, the display settings and the 2 size buttons work as forms and links     |
 | TC-R1-161-16 | Sign in, make the menu small, open an other page                            | The menu stays small; a half-filled form of the page stays                        |
 
+## Lists and dashboard
+
+"Each list page" is: drives, drafts, seat matrix, duplicates, holds, helpdesk search, contact changes,
+contact change requests, messages, staff accounts, audit log and 1 list of the master data.
+
+| ID           | Case                                                        | Result                                                                                                           |
+| ------------ | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| TC-R1-161-17 | A table of a list (Q7)                                      | A named box that takes the focus; the heading stays when the box scrolls; the last column of actions stays       |
+| TC-R1-161-18 | A table of a list on a phone (Q7)                           | Each row is a card, each value has the name of its column, and the table keeps its roles                         |
+| TC-R1-161-19 | The link of a row                                           | A short visible text; the full name for a screen reader. A text that does not fit the full name throws           |
+| TC-R1-161-20 | A state of a row                                            | A badge with a word and a tone: the colour is never the only sign                                                |
+| TC-R1-161-21 | The filters on a desktop (Q5)                               | All filters show, the 9 filters of the audit log in 2 rows at 1440 px; no button "Filters"                       |
+| TC-R1-161-22 | The filters on a phone (Q5)                                 | They are behind the button "Filters", which shows how many are in use; a filter with an error stays open         |
+| TC-R1-161-23 | The filters with no JavaScript, at 1440 px and at 390 px    | The filters show and work, and a filter in use shows its value                                                   |
+| TC-R1-161-24 | Each list page at 1440 x 900                                | The table starts on the first screen                                                                             |
+| TC-R1-161-25 | Each list page at 1440, 1024, 768, 390, 320 px, also "A+"   | No sideways scroll of the page                                                                                   |
+| TC-R1-161-26 | The dashboard with the names of the drives                  | The name shows beside the code, with `lang="bn"` for the Bengali name                                            |
+| TC-R1-161-27 | The dashboard: no name, an error, or no right to the drives | The code shows as before. With no right, the console does not ask                                                |
+| TC-R1-161-28 | The tables of the dashboard                                 | A bar for each count, hidden for a screen reader, with no `style` attribute; with 0 applications there is no bar |
+
 ## Tests of earlier items that change
 
 - TC-R1-38-68 to TC-R1-38-71, TC-R1-38-75, TC-R1-38-76, TC-R1-38-88: the frame, the drawer and the font.
 - TC-R1-58-09, TC-R1-58-10, TC-R1-96-34, TC-R1-96-39, TC-R1-96-41: the sizes and the colours.
 - TC-R1-24-32, TC-R1-24-76, TC-R1-24-78 and the tests of the menu order: "Master data" is now in the
   group "Recruitment", after "Seat matrix".
+- The helpers `eventLinks`, `queueRows` and `resultRows`: a row link now has a hidden part, so the helpers
+  read the text with single spaces.
