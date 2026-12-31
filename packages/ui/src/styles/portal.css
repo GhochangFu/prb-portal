@@ -4882,6 +4882,18 @@ html[lang='bn'] .rb-portal .rb-ad-note {
   }
 }
 
+/* R1-160: the rules of the recruitment, in groups */
+.rb-portal .rb-rule-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+  gap: 1rem 2rem;
+}
+.rb-portal .rb-rule-groups h3 {
+  margin: 0.5rem 0 0.25rem;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
 /* R1-144: the guide "How to apply" of a drive */
 /* ---------- The guide (/drives/<code>/how-to-apply) ----------
  * The root is .rb-home.rb-ad, so the banner is that of the advertisement. Each screen has 1 card: the

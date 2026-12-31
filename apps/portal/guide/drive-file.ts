@@ -2,7 +2,7 @@
 // the form of 1 drive, and the sentences for this drive only. The file of a real drive is not in
 // git. The labels, the help texts and the options come from the pages, never from this file.
 import { z } from 'zod';
-import { isGuideDriveCode } from '../lib/guide-format.ts';
+import { guideRules, isGuideDriveCode } from '../lib/guide-format.ts';
 
 const text = z.union([
   z.string().trim().min(1).max(1000),
@@ -40,6 +40,8 @@ const driveFile = z.strictObject({
   answers,
   /** The place of the declaration. */
   place: z.string().trim().min(1).max(50),
+  /** The rules of the recruitment in clear words (R1-160). */
+  rules: guideRules.exactOptional(),
   texts: z.record(z.string(), stepTexts).default({}),
 });
 

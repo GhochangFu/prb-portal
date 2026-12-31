@@ -437,6 +437,7 @@ export async function walk(options: WalkOptions): Promise<WalkResult> {
       driveCode: drive.driveCode,
       configVersion: view.configVersion,
       madeOn: options.madeOn,
+      ...(drive.rules === undefined ? {} : { rules: drive.rules }),
       steps,
     },
     pictures,

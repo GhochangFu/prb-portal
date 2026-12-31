@@ -53,12 +53,19 @@ const step = z.strictObject({
   shots: z.strictObject({ desktop: shot, phone: shot.optional() }),
   fields: z.array(field).max(40),
 });
+/** The rules of the recruitment in clear words (R1-160), in groups. */
+export const guideRules = z
+  .array(z.strictObject({ title: localText, items: z.array(localText).min(1).max(20) }))
+  .min(1)
+  .max(20);
 const guide = z.strictObject({
   formatVersion: z.literal(GUIDE_FORMAT_VERSION),
   driveCode: z.string().regex(DRIVE_CODE),
   /** The version of the drive file that the pictures show. */
   configVersion: z.int().positive(),
   madeOn: z.iso.date(),
+  /** No value: a guide made before R1-160. */
+  rules: guideRules.exactOptional(),
   steps: z.array(step).min(1).max(60),
 });
 

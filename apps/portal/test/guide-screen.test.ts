@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { adAt, testAd } from './advertisement-fixtures.js';
 import { driveItem } from './apply-fixtures.js';
 import { GUIDE_CODE, guideJson } from './guide-fixtures.js';
+import { parseGuide } from '../lib/guide-format.js';
 import { C1 } from './public-drives-fixtures.js';
 
 vi.mock('next/headers', () => ({ cookies: () => Promise.resolve({ get: () => undefined }) }));
@@ -50,6 +51,82 @@ const textOf = (element: Element | null | undefined): string =>
 beforeEach(() => {
   published(1);
   loadGuide.mockResolvedValue(guideJson());
+});
+
+const RULES = [
+  {
+    title: { en: 'Who can apply', bn: 'কে আবেদন করতে পারেন' },
+    items: [{ en: 'Only 1 horizontal category.' }],
+  },
+  { title: { en: 'Age' }, items: [{ en: '18 to 35 years.' }, { en: 'OBC: 18 to 38 years.' }] },
+];
+
+describe('the rules of the recruitment (R1-160)', () => {
+  const card = (root: Element) => root.querySelector('#recruitment-rules')?.closest('section');
+
+  it('TC-R1-160-01 the guide shows the rules before the steps, with the language of each text', async () => {
+    loadGuide.mockResolvedValue({ ...guideJson(), rules: RULES });
+    const root = await show('en');
+    expect(textOf(root.querySelector('#recruitment-rules'))).toBe('Rules of this recruitment');
+    expect(all(root, '.rb-rule-groups h3').map(textOf)).toEqual(['Who can apply', 'Age']);
+    expect(all(root, '.rb-rule-groups li').map(textOf)).toEqual([
+      'Only 1 horizontal category.',
+      '18 to 35 years.',
+      'OBC: 18 to 38 years.',
+    ]);
+    const order = all(root, '#recruitment-rules, #guide-steps').map(({ id }) => id);
+    expect(order).toEqual(['recruitment-rules', 'guide-steps']);
+    const bn = await show('bn');
+    expect(all(bn, '.rb-rule-groups h3').map((h) => h.innerHTML)).toEqual([
+      'কে আবেদন করতে পারেন',
+      '<span lang="en">Age</span>',
+    ]);
+  });
+
+  it('TC-R1-160-02 no rules in the guide, or a guide of another version: no card', async () => {
+    expect(card(await show('en'))).toBeUndefined();
+    loadGuide.mockResolvedValue({ ...guideJson(), rules: RULES });
+    published(2);
+    expect(card(await show('en'))).toBeUndefined();
+  });
+
+  it('TC-R1-160-03 the advertisement shows them in place of the list of the rules', async () => {
+    const advert = async (): Promise<HTMLElement> => {
+      const root = document.createElement('div');
+      root.innerHTML = renderToStaticMarkup(await advertPage(props(), 'en'));
+      return root;
+    };
+    const rule = { en: 'If A is Yes, then B is No', bn: 'ক' };
+    const publish = (configVersion: number): void => {
+      const ad = testAd({ driveCode: GUIDE_CODE, names: NAMES, configVersion });
+      loadAdvertisement.mockResolvedValue({
+        status: 'ok',
+        advertisement: { ...adAt(ad, C1), rules: [rule], moreRules: true },
+        nowMs: Date.parse(C1),
+      });
+    };
+    publish(1);
+    expect(textOf(await advert())).toContain(rule.en);
+    loadGuide.mockResolvedValue({ ...guideJson(), rules: RULES });
+    const root = await advert();
+    expect(textOf(card(root))).toContain('Only 1 horizontal category.');
+    expect(textOf(card(root))).toContain('This page does not show every rule.');
+    expect(textOf(root)).not.toContain(rule.en);
+    // The rules of an old version do not show: the list of the published version does.
+    publish(2);
+    const later = await advert();
+    expect(card(later)).toBeUndefined();
+    expect(textOf(later)).toContain(rule.en);
+  });
+
+  it('TC-R1-160-04 the form of the rules is checked', () => {
+    const parse = (rules: unknown) => parseGuide({ ...guideJson(), rules });
+    expect(parse(RULES)?.rules).toEqual(RULES);
+    expect(parseGuide(guideJson())).not.toBeNull();
+    for (const wrong of [[], [{ title: { en: 'A' }, items: [] }], [{ title: { en: 'A' } }], 'x']) {
+      expect(parse(wrong)).toBeNull();
+    }
+  });
 });
 
 describe('the page of a guide', () => {

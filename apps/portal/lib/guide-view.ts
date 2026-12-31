@@ -41,6 +41,21 @@ export function viewText(text: GuideText, lang: Lang): ViewText {
   return text.bn === undefined ? { text: text.en, lang: 'en' } : { text: text.bn };
 }
 
+export type ViewRules = { title: ViewText; items: ViewText[] }[];
+
+/** The rules of the guide (R1-160). `null`: it has none, or it is for another version of the drive. */
+export function viewRules(
+  guide: Guide,
+  publishedVersion: number | null,
+  lang: Lang,
+): ViewRules | null {
+  if (guide.rules === undefined || isOtherVersion(guide, publishedVersion)) return null;
+  return guide.rules.map(({ title, items }) => ({
+    title: viewText(title, lang),
+    items: items.map((item) => viewText(item, lang)),
+  }));
+}
+
 export function viewSteps(guide: Guide, lang: Lang): ViewStep[] {
   return guide.steps.map(({ id, title, lead, shots, fields }) => {
     const shotOf = (

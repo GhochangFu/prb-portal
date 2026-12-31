@@ -9,6 +9,7 @@ import type { ReactElement } from 'react';
 import { homeSessionUser } from '../../lib/account-api.server';
 import { SESSION_COOKIE } from '../../lib/candidate-api.server';
 import { PDF_FAILED } from '../../lib/drive-paths';
+import { viewRules } from '../../lib/guide-view';
 import { loadGuide } from '../../lib/guides.server';
 import { loadOwnApplications } from '../../lib/own-applications.server';
 import { loadAdvertisement } from '../../lib/public-drives.server';
@@ -33,7 +34,8 @@ export async function advertPage(
   ]);
   if (view.status === 'not_found') notFound();
   if (view.status === 'unavailable') return <Unavailable lang={lang} />;
-  const { driveCode } = view.advertisement;
+  const { driveCode, configVersion } = view.advertisement;
+  const guide = await loadGuide(driveCode);
   const application =
     user === undefined || applications === 'unauthorized'
       ? undefined
@@ -46,7 +48,8 @@ export async function advertPage(
       application={application}
       now={new Date(view.nowMs)}
       pdfFailed={pdfFailed}
-      hasGuide={(await loadGuide(driveCode)) !== null}
+      hasGuide={guide !== null}
+      clearRules={guide === null ? null : viewRules(guide, configVersion, lang)}
     />
   );
 }
