@@ -84,9 +84,17 @@ describe('the rows of the lists', () => {
   });
 
   it('TC-R1-161-19 the held applications', () => {
-    const party = { applicationNo: 'KS26000001', name: 'A', registrationNo: 'R26-000001' };
+    const party = {
+      applicationNo: 'KS26000001',
+      name: 'A',
+      registrationNo: 'R26-000001',
+      submittedAt: AT,
+    };
     const html = renderToStaticMarkup(
-      <HoldTable drive="kpsi26" items={[{ id: ID, heldAt: AT, held: party, valid: party }]} />,
+      <HoldTable
+        drive="kpsi26"
+        items={[{ id: ID, heldAt: AT, trigger: 'x', held: party, valid: party }]}
+      />,
     );
     expect(shown(html)).toEqual(['View']);
     expect(html).toContain('View<span class="rb-sr"> the hold of KS26000001</span>');
@@ -101,7 +109,15 @@ describe('the rows of the lists', () => {
   });
 
   it('TC-R1-161-19 and -20 the master data', () => {
-    const row = { nameEn: 'A', nameBn: 'ক', parent: null, district: null, commissionerate: null };
+    const row = {
+      list: 'states' as const,
+      version: '1',
+      nameEn: 'A',
+      nameBn: 'ক',
+      parent: null,
+      district: null,
+      commissionerate: null,
+    };
     const html = renderToStaticMarkup(
       <MasterTable
         list="states"
@@ -136,7 +152,7 @@ describe('the rows of the lists', () => {
       <RequestTable
         caption="Requests"
         items={
-          [...states.map((s) => row(s)), row('invalid', 'replaced')] as Parameters<
+          [...states.map((s) => row(s)), row('invalid', 'replaced')] as unknown as Parameters<
             typeof RequestTable
           >[0]['items']
         }
@@ -172,9 +188,10 @@ describe('the rows of the lists', () => {
     const html = renderToStaticMarkup(
       <MessageResults
         answer={
-          { items: ['sent', 'failed', 'expired', 'zz'].map(item), more: false } as Parameters<
-            typeof MessageResults
-          >[0]['answer']
+          {
+            items: ['sent', 'failed', 'expired', 'zz'].map(item),
+            more: false,
+          } as unknown as Parameters<typeof MessageResults>[0]['answer']
         }
       />,
     );

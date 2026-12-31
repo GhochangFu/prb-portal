@@ -108,6 +108,8 @@ export const CONSOLE_TEXT = {
   footerSignedIn: 'Every action is written to the audit log',
   footerSignedOut: 'For staff of the Board only',
   today: 'today',
+  filters: 'Filters',
+  filtersInUse: (count: number) => `${String(count)} in use`,
 } as const;
 
 /**

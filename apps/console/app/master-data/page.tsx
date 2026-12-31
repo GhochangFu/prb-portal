@@ -44,7 +44,7 @@ export default async function MasterDataPage({
       ) : null}
       <h2>{MASTER_TEXT.listsHeading}</h2>
       <nav aria-label={MASTER_TEXT.listsHeading}>
-        <ul>
+        <ul className="rb-console-links">
           {MASTER_LIST_KEYS.map((key) => (
             <li key={key}>
               <a href={`${PAGE}/${key}`}>{MASTER_LIST_META[key].label}</a>

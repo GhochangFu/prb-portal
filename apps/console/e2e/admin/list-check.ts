@@ -42,7 +42,10 @@ export async function checkList(page: Page, name: string): Promise<void> {
   const first = page.locator('main .rb-console-table tbody tr').first();
   await expect(first, `${name}: a row`).toBeVisible();
   const row = await first.boundingBox();
-  expect((row?.y ?? Infinity) + Math.min(row?.height ?? 0, 40), `${name}: the first screen`).toBeLessThan(SCREEN.height);
+  expect(
+    (row?.y ?? Infinity) + Math.min(row?.height ?? 0, 40),
+    `${name}: the first screen`,
+  ).toBeLessThan(SCREEN.height);
 
   const wide: string[] = [];
   for (const size of ['100', '120']) {
@@ -51,6 +54,12 @@ export async function checkList(page: Page, name: string): Promise<void> {
       await page.setViewportSize({ width, height: 800 });
       const extra = await sideways(page);
       if (extra > 0) wide.push(`${String(width)} px, ${size} %: ${String(extra)} px`);
+      // On a phone the rows are cards: nothing in the box is wider than the box.
+      const cards = page.locator('main .rb-console-cards').first();
+      if (width < 768 && (await cards.count()) > 0) {
+        const cut = await cards.evaluate((box) => box.scrollWidth - box.clientWidth);
+        if (cut > 0) wide.push(`${String(width)} px, ${size} %, cards: ${String(cut)} px`);
+      }
     }
   }
   expect(wide, `${name}: sideways scroll`).toEqual([]);

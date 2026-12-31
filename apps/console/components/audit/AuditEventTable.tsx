@@ -1,7 +1,7 @@
 // The table of the audit log list (R1-28): the events (source event) or the database changes
 // (source change), newest first, with a link to the detail of each row. Each value is text (React
 // escapes it); a null value shows "None"; a Bengali text has lang="bn".
-import { DataTable } from '@prb/ui';
+import { ConsoleTable, RowLink } from '@prb/ui';
 import type { ReactElement, ReactNode } from 'react';
 import type { AuditItem } from '../../lib/admin-api.server';
 import { actorRoleLabel, formatIst } from '../../lib/audit-view';
@@ -37,13 +37,16 @@ export function AuditEventTable({
   db: string;
 }): ReactElement {
   const details = (item: AuditItem): ReactNode => (
-    <a href={detailHref(db, item.id, source)}>
-      {source === 'change' ? AUDIT_TEXT.viewChange(item.id) : AUDIT_TEXT.viewEvent(item.id)}
-    </a>
+    <RowLink
+      href={detailHref(db, item.id, source)}
+      text={source === 'change' ? AUDIT_TEXT.viewChange(item.id) : AUDIT_TEXT.viewEvent(item.id)}
+      show={AUDIT_TEXT.view}
+    />
   );
   if (source === 'change') {
     return (
-      <DataTable
+      <ConsoleTable
+        captionHidden
         caption={AUDIT_TEXT.changesCaption}
         columns={[
           { key: 'time', label: AUDIT_TEXT.time },
@@ -52,7 +55,7 @@ export function AuditEventTable({
           { key: 'table', label: AUDIT_TEXT.table },
           { key: 'operation', label: AUDIT_TEXT.operation },
           { key: 'rowKey', label: AUDIT_TEXT.rowKey },
-          { key: 'details', label: AUDIT_TEXT.details },
+          { key: 'details', label: AUDIT_TEXT.details, action: true },
         ]}
         rows={items.map((item) => ({
           time: formatIst(item.recordedAt),
@@ -67,7 +70,8 @@ export function AuditEventTable({
     );
   }
   return (
-    <DataTable
+    <ConsoleTable
+      captionHidden
       caption={AUDIT_TEXT.eventsCaption}
       columns={[
         { key: 'time', label: AUDIT_TEXT.time },
@@ -77,7 +81,7 @@ export function AuditEventTable({
         { key: 'object', label: AUDIT_TEXT.object },
         { key: 'ip', label: AUDIT_TEXT.ip },
         { key: 'reason', label: AUDIT_TEXT.reason },
-        { key: 'details', label: AUDIT_TEXT.details },
+        { key: 'details', label: AUDIT_TEXT.details, action: true },
       ]}
       rows={items.map((item) => ({
         time: formatIst(item.recordedAt),

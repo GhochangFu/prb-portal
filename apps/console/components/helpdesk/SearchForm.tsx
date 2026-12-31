@@ -106,11 +106,12 @@ export function SearchForm({ token }: { token: string }): ReactElement {
   const dobError = errors.errorOf(DOB_ID);
   return (
     <>
-      <section aria-labelledby="helpdesk-search-heading">
+      <section aria-labelledby="helpdesk-search-heading" className="rb-console-filter">
         <h2 id="helpdesk-search-heading">{HELPDESK_TEXT.searchHeading}</h2>
         <ErrorSummary key={errors.attempt} errors={errors.summary} />
         <form
           role="search"
+          className="rb-console-filters rb-console-cols-search"
           aria-labelledby="helpdesk-search-heading"
           method="post"
           action={ROUTE}
@@ -144,7 +145,7 @@ export function SearchForm({ token }: { token: string }): ReactElement {
               {HELPDESK_TEXT.dobLabel}
             </label>
             <input
-              className="rb-input rb-w-sm helpdesk-date"
+              className="rb-input helpdesk-date"
               id={DOB_ID}
               name="dateOfBirth"
               type="date"
@@ -159,15 +160,17 @@ export function SearchForm({ token }: { token: string }): ReactElement {
               </p>
             )}
           </div>
-          <Button
-            variant="primary"
-            type="submit"
-            disabled={!hydrated}
-            busy={errors.busy}
-            inactive={errors.busy}
-          >
-            {HELPDESK_TEXT.searchButton}
-          </Button>
+          <div className="rb-actions">
+            <Button
+              variant="primary"
+              type="submit"
+              disabled={!hydrated}
+              busy={errors.busy}
+              inactive={errors.busy}
+            >
+              {HELPDESK_TEXT.searchButton}
+            </Button>
+          </div>
         </form>
       </section>
       {shown === null ? null : (

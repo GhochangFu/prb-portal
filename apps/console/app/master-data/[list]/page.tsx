@@ -3,7 +3,7 @@
 // ErrorSummary (status 200) and makes no call to the admin group; a 400 of the admin group shows
 // the same. A super admin also has the link to the add form. The admin group checks each call again
 // and writes the audit event of each read.
-import { EmptyState, ErrorSummary, PageStrip } from '@prb/ui';
+import { Button, EmptyState, ErrorSummary, PageStrip } from '@prb/ui';
 import type { Metadata } from 'next';
 import { cache, type ReactElement } from 'react';
 import { FocusHeading } from '../../../components/audit/FocusHeading';
@@ -99,22 +99,34 @@ function Results({
   const { items, nextCursor, total } = answer;
   return (
     <section aria-labelledby="results">
-      <FocusHeading id="results">{MASTER_TEXT.resultsHeading}</FocusHeading>
-      <p role="status">{masterCountText(list, total)}</p>
+      <div className="rb-console-results-head">
+        <FocusHeading id="results">{MASTER_TEXT.resultsHeading}</FocusHeading>
+        <p role="status">{masterCountText(list, total)}</p>
+      </div>
       {items.length === 0 ? (
         <EmptyState title={MASTER_TEXT.emptyTitle} body={MASTER_TEXT.emptyBody} />
       ) : (
         <MasterTable list={list} items={items} />
       )}
       {nextCursor === null && query.cursor === '' ? null : (
-        <nav aria-label={MASTER_TEXT.paging} className="rb-actions">
+        <nav aria-label={MASTER_TEXT.paging} className="rb-actions rb-console-pages">
           {query.cursor === '' ? null : (
-            <a href={masterListHref(list, { ...query, cursor: '' })}>{MASTER_TEXT.firstPage}</a>
+            <Button
+              variant="secondary"
+              size="sm"
+              href={masterListHref(list, { ...query, cursor: '' })}
+            >
+              {MASTER_TEXT.firstPage}
+            </Button>
           )}
           {nextCursor === null ? null : (
-            <a href={masterListHref(list, { ...query, cursor: nextCursor })}>
+            <Button
+              variant="secondary"
+              size="sm"
+              href={masterListHref(list, { ...query, cursor: nextCursor })}
+            >
               {MASTER_TEXT.nextPage}
-            </a>
+            </Button>
           )}
         </nav>
       )}
@@ -135,32 +147,28 @@ export default async function MasterListPage({
   const { query, read } = state;
   const canChange = canChangeMasters(await staffOfPage());
   const header = (
-    <>
-      <PageStrip
-        title={label}
-        actions={
-          canChange
-            ? [
-                {
-                  label: MASTER_TEXT.addLink(rowLabel),
-                  href: `/master-data/${list}/new`,
-                  variant: 'primary',
-                },
-              ]
-            : []
-        }
-      />
-      <p>
-        <a href="/master-data">{MASTER_TEXT.backToMasters}</a>
-      </p>
-    </>
+    <PageStrip
+      title={label}
+      actions={[
+        { label: MASTER_TEXT.backToMasters, href: '/master-data', variant: 'secondary' },
+        ...(canChange
+          ? [
+              {
+                label: MASTER_TEXT.addLink(rowLabel),
+                href: `/master-data/${list}/new`,
+                variant: 'primary' as const,
+              },
+            ]
+          : []),
+      ]}
+    />
   );
   if (read === undefined || read.loaded.status === 'bad_request') {
     return (
       <>
         {header}
         <ErrorSummary errors={[{ field: 'q', message: MASTER_TEXT.badFilter }]} />
-        <MasterFilterForm list={list} query={query} parents={null} />
+        <MasterFilterForm list={list} query={query} parents={null} keepOpen />
       </>
     );
   }

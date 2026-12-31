@@ -3,7 +3,7 @@
 // masked mobile number and e-mail address, the number of applications and the last activity (IST).
 // The link is a plain `a` element, never next/link: a prefetch would read the detail and write an
 // audit event with no action of a person. Each value is a React text child (no value is HTML).
-import { DataTable } from '@prb/ui';
+import { ConsoleTable, RowLink } from '@prb/ui';
 import type { ReactElement, ReactNode } from 'react';
 import type { HelpdeskItem } from '../../lib/admin-api.server';
 import {
@@ -25,13 +25,19 @@ function NameCell({ name }: { name: string }): ReactNode {
 function ViewLink({ item }: { item: HelpdeskItem }): ReactNode {
   const text = HELPDESK_TEXT.viewLink(item.registrationNo);
   if (!CANDIDATE_ID.test(item.candidateId)) return text;
-  return <a href={`/helpdesk/candidates/${item.candidateId.toLowerCase()}`}>{text}</a>;
+  return (
+    <RowLink
+      href={`/helpdesk/candidates/${item.candidateId.toLowerCase()}`}
+      text={text}
+      show={item.registrationNo}
+    />
+  );
 }
 
 export function ResultTable({ items }: { items: readonly HelpdeskItem[] }): ReactElement {
   const { columns } = HELPDESK_TEXT;
   return (
-    <DataTable
+    <ConsoleTable
       caption={countCaption(items.length)}
       columns={[
         { key: 'registrationNo', label: columns.registrationNo },

@@ -190,7 +190,8 @@ test('TC-R1-161-17 and -18 the heading of a table stays, and on a phone the rows
     expect(height).toBeLessThan(DESKTOP.height - 100);
 
     await page.setViewportSize(V390);
-    await expect(head).not.toBeInViewport();
+    // The heading stays only for a screen reader.
+    expect((await table.locator('thead').boundingBox())?.width).toBe(1);
     const size = await table.evaluate((element) => [element.scrollHeight, element.clientHeight]);
     expect(size[0]).toBe(size[1]);
     const first = table.locator('tbody tr').first();

@@ -126,8 +126,7 @@ export function DashboardLive({
       <p aria-live="polite" className="rb-sr">
         {announced}
       </p>
-      {updated === '' ? null : <p id="figures-updated">{updated}</p>}
-      <div className="rb-actions">
+      <div className="rb-console-live">
         {hydrated ? (
           <Button
             variant="secondary"
@@ -144,6 +143,7 @@ export function DashboardLive({
             Refresh
           </Button>
         )}
+        {updated === '' ? null : <p id="figures-updated">{updated}</p>}
       </div>
       <DashboardFigures state={view} now={shownAt} />
     </>

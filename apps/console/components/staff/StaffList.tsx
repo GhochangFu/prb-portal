@@ -4,11 +4,10 @@
 // never goes into a URL. The box shows only after the hydration; with no JavaScript the full list
 // shows. The links are plain `a` elements, never next/link: a prefetch would read an account and
 // write an audit event with no action of a person.
-import { DataTable, EmptyState } from '@prb/ui';
+import { ConsoleTable, EmptyState, StateBadge } from '@prb/ui';
 import { useId, useState, useSyncExternalStore, type ReactElement } from 'react';
 import { STAFF_TEXT } from '../../lib/staff-text';
 import { searchStaff, type StaffRow } from '../../lib/staff-view';
-import './staff-list.css';
 
 function subscribeNothing(): () => void {
   return () => undefined;
@@ -21,11 +20,6 @@ function useHydrated(): boolean {
     () => true,
     () => false,
   );
-}
-
-function StateBadge({ state }: { state: string }): ReactElement {
-  const tone = state === STAFF_TEXT.stateWords.active ? 'success' : 'neutral';
-  return <span className={`rb-badge rb-badge-${tone}`}>{state}</span>;
 }
 
 export function StaffList({
@@ -55,7 +49,7 @@ export function StaffList({
   return (
     <>
       {hydrated ? (
-        <>
+        <div className="rb-console-results-head">
           <div className="rb-field">
             <label className="rb-label" htmlFor={searchId}>
               {STAFF_TEXT.searchLabel}
@@ -72,11 +66,11 @@ export function StaffList({
             />
           </div>
           <p role="status">{STAFF_TEXT.searchCount(shown.length, total)}</p>
-        </>
+        </div>
       ) : null}
-      <DataTable
+      <ConsoleTable
         caption={STAFF_TEXT.heading}
-        stackOnPhone
+        captionHidden
         columns={[
           { key: 'name', label: fields.name },
           { key: 'email', label: fields.email },
@@ -87,13 +81,17 @@ export function StaffList({
         ]}
         rows={shown.map((row) => ({
           name: (
-            <a className="staff-list-text" href={row.href} lang={row.nameLang}>
+            <a href={row.href} lang={row.nameLang}>
               {row.name}
             </a>
           ),
-          email: <span className="staff-list-text">{row.email}</span>,
+          email: row.email,
           role: row.role,
-          state: <StateBadge state={row.state} />,
+          state: (
+            <StateBadge tone={row.state === STAFF_TEXT.stateWords.active ? 'success' : 'neutral'}>
+              {row.state}
+            </StateBadge>
+          ),
           secondFactor: row.secondFactor,
           firstPassword: row.firstPassword,
         }))}

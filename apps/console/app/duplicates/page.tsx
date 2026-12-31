@@ -4,7 +4,7 @@
 // bad form) shows the form with the ErrorSummary (status 200) and makes no call to the admin
 // group; a 400 of the admin group shows the same. proxy.ts checked the session and
 // duplicate.read; the admin group checks each call again and writes the audit event of the read.
-import { EmptyState, ErrorSummary, Notice, PageStrip } from '@prb/ui';
+import { Button, EmptyState, ErrorSummary, Notice, PageStrip } from '@prb/ui';
 import type { Metadata } from 'next';
 import { forbidden, redirect } from 'next/navigation';
 import { cache, type ReactElement } from 'react';
@@ -86,20 +86,26 @@ function Results({
   const { items, nextCursor } = answer;
   return (
     <section aria-labelledby="results">
-      <FocusHeading id="results">{DUPLICATE_TEXT.resultsHeading}</FocusHeading>
-      <p role="status">{countText(answer.total)}</p>
+      <div className="rb-console-results-head">
+        <FocusHeading id="results">{DUPLICATE_TEXT.resultsHeading}</FocusHeading>
+        <p role="status">{countText(answer.total)}</p>
+      </div>
       {items.length === 0 ? (
         <EmptyState title={DUPLICATE_TEXT.emptyTitle} body={DUPLICATE_TEXT.emptyBody} />
       ) : (
         <QueueTable items={items} />
       )}
       {nextCursor === null && page.cursor === null ? null : (
-        <nav aria-label={DUPLICATE_TEXT.paging} className="rb-actions">
+        <nav aria-label={DUPLICATE_TEXT.paging} className="rb-actions rb-console-pages">
           {page.cursor === null ? null : (
-            <a href={queueHref(page, null)}>{DUPLICATE_TEXT.firstPage}</a>
+            <Button variant="secondary" size="sm" href={queueHref(page, null)}>
+              {DUPLICATE_TEXT.firstPage}
+            </Button>
           )}
           {nextCursor === null ? null : (
-            <a href={queueHref(page, nextCursor)}>{DUPLICATE_TEXT.nextPage}</a>
+            <Button variant="secondary" size="sm" href={queueHref(page, nextCursor)}>
+              {DUPLICATE_TEXT.nextPage}
+            </Button>
           )}
         </nav>
       )}

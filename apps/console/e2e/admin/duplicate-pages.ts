@@ -51,7 +51,9 @@ export async function queueRows(page: Page): Promise<string[][]> {
   const table = page.getByRole('table', { name: 'Duplicate pairs', exact: true });
   const rows: string[][] = [];
   for (const row of await table.locator('tbody tr').all()) {
-    rows.push((await row.locator('th, td').allInnerTexts()).map((text) => text.trim()));
+    rows.push(
+      (await row.locator('th, td').allInnerTexts()).map((text) => text.replace(/\s+/g, ' ').trim()),
+    );
   }
   return rows;
 }

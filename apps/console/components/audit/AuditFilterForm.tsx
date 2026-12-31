@@ -3,10 +3,11 @@
 // "Source". Each field is optional (a filter), so no field has the mark "(optional)": the classes
 // of the design system fields with native controls (TextField of @prb/ui has no datetime-local).
 // The error of a field shows under its control; the page shows the ErrorSummary.
-import { Button, Icon } from '@prb/ui';
+import { Button, FilterBar, Icon } from '@prb/ui';
 import type { ReactElement, ReactNode } from 'react';
 import {
   AUDIT_ROLES,
+  EMPTY_FORM,
   actorRoleLabel,
   databaseLabel,
   type AuditFormValues,
@@ -20,17 +21,17 @@ type FieldName = keyof AuditFormValues;
 function Field({
   name,
   label,
-  hint,
+  hintId,
   error,
   children,
 }: {
   name: FieldName;
   label: string;
-  hint?: string;
+  /** The id of a hint below the filters. */
+  hintId?: string | undefined;
   error: string | undefined;
   children: (describedBy: string | undefined) => ReactNode;
 }): ReactElement {
-  const hintId = hint === undefined ? undefined : `${name}-hint`;
   const errorId = error === undefined ? undefined : `${name}-error`;
   const describedBy = [hintId, errorId].filter((id) => id !== undefined).join(' ') || undefined;
   return (
@@ -38,11 +39,6 @@ function Field({
       <label className="rb-label" htmlFor={name}>
         {label}
       </label>
-      {hint === undefined ? null : (
-        <p className="rb-hint" id={hintId}>
-          {hint}
-        </p>
-      )}
       {children(describedBy)}
       {error === undefined ? null : (
         <p className="rb-error-msg" id={errorId}>
@@ -63,6 +59,7 @@ export function AuditFilterForm({
   databases,
   errors,
   exportHref,
+  timeInUse = false,
 }: {
   values: AuditFormValues;
   /** 'central' and the ready drive codes (the answer of the admin group). */
@@ -70,6 +67,8 @@ export function AuditFilterForm({
   errors: { field: string; message: string }[];
   /** The URL of "Export CSV" (Task 12); undefined: no control (no audit.export, or no list). */
   exportHref?: string | undefined;
+  /** The query has a time. Without it, the 2 times are the default of the last 24 hours. */
+  timeInUse?: boolean;
 }): ReactElement {
   const errorOf = (name: FieldName): string | undefined =>
     errors.find((error) => error.field === name)?.message;
@@ -96,7 +95,7 @@ export function AuditFilterForm({
     <Field name={name} label={label} error={errorOf(name)}>
       {(describedBy) => (
         <input
-          className="rb-input rb-w-md audit-time"
+          className="rb-input audit-time"
           id={name}
           name={name}
           type="datetime-local"
@@ -111,14 +110,9 @@ export function AuditFilterForm({
     name: FieldName,
     label: string,
     options: { value: string; label: string }[],
-    hint?: string,
+    hintId?: string,
   ): ReactElement => (
-    <Field
-      name={name}
-      label={label}
-      error={errorOf(name)}
-      {...(hint === undefined ? {} : { hint })}
-    >
+    <Field name={name} label={label} error={errorOf(name)} hintId={hintId}>
       {(describedBy) => (
         <select
           className="rb-select"
@@ -138,51 +132,64 @@ export function AuditFilterForm({
     </Field>
   );
 
+  const { db, source, actorId, actorRole, action, objectType, objectId } = values;
+  const active = [
+    db !== EMPTY_FORM.db,
+    timeInUse,
+    source !== EMPTY_FORM.source,
+    ...[actorId, actorRole, action, objectType, objectId].map((value) => value !== ''),
+  ].filter(Boolean).length;
+
   return (
     <>
-      <form
-        method="get"
-        action="/audit-log"
-        className="rb-form"
-        aria-label={AUDIT_TEXT.filtersHeading}
-      >
-        {select(
-          'db',
-          AUDIT_TEXT.database,
-          dbOptions.map((db) => ({ value: db, label: databaseLabel(db) })),
-        )}
-        {time('fromIst', AUDIT_TEXT.fromIst)}
-        {time('toIst', AUDIT_TEXT.toIst)}
-        {text('actorId', AUDIT_TEXT.actorId)}
-        {select('actorRole', AUDIT_TEXT.actorRole, [
-          { value: '', label: AUDIT_TEXT.anyRole },
-          ...AUDIT_ROLES.map((role) => ({ value: role, label: actorRoleLabel(role) })),
-        ])}
-        {text('action', AUDIT_TEXT.action)}
-        {text('objectType', AUDIT_TEXT.objectType)}
-        {text('objectId', AUDIT_TEXT.objectId)}
-        {select(
-          'source',
-          AUDIT_TEXT.source,
-          [
-            { value: 'event', label: AUDIT_TEXT.events },
-            { value: 'change', label: AUDIT_TEXT.changes },
-          ],
-          AUDIT_TEXT.sourceHint,
-        )}
-        <div className="rb-actions">
-          <Button type="submit" variant="primary">
-            {AUDIT_TEXT.apply}
-          </Button>
-          <Button href="/audit-log" variant="secondary">
-            {AUDIT_TEXT.clear}
-          </Button>
-          {exportHref === undefined ? null : <ExportLink href={exportHref} />}
-        </div>
-      </form>
-      <p>
+      <FilterBar active={active} keepOpen={errors.length > 0}>
+        <form
+          method="get"
+          action="/audit-log"
+          className="rb-console-filters rb-console-cols-5"
+          aria-label={AUDIT_TEXT.filtersHeading}
+        >
+          {select(
+            'db',
+            AUDIT_TEXT.database,
+            dbOptions.map((db) => ({ value: db, label: databaseLabel(db) })),
+          )}
+          {time('fromIst', AUDIT_TEXT.fromIst)}
+          {time('toIst', AUDIT_TEXT.toIst)}
+          {text('actorId', AUDIT_TEXT.actorId)}
+          {select('actorRole', AUDIT_TEXT.actorRole, [
+            { value: '', label: AUDIT_TEXT.anyRole },
+            ...AUDIT_ROLES.map((role) => ({ value: role, label: actorRoleLabel(role) })),
+          ])}
+          {text('action', AUDIT_TEXT.action)}
+          {text('objectType', AUDIT_TEXT.objectType)}
+          {text('objectId', AUDIT_TEXT.objectId)}
+          {select(
+            'source',
+            AUDIT_TEXT.source,
+            [
+              { value: 'event', label: AUDIT_TEXT.events },
+              { value: 'change', label: AUDIT_TEXT.changes },
+            ],
+            'source-hint',
+          )}
+          <div className="rb-actions">
+            <Button type="submit" variant="primary">
+              {AUDIT_TEXT.apply}
+            </Button>
+            <Button href="/audit-log" variant="secondary">
+              {AUDIT_TEXT.clear}
+            </Button>
+          </div>
+          <p className="rb-hint" id="source-hint">
+            {AUDIT_TEXT.sourceHint}
+          </p>
+        </form>
+      </FilterBar>
+      <div className="rb-console-tools">
+        {exportHref === undefined ? null : <ExportLink href={exportHref} />}
         <a href="/audit-log/chains">{AUDIT_TEXT.chainStatus}</a>
-      </p>
+      </div>
     </>
   );
 }

@@ -104,7 +104,9 @@ export function resultTable(page: Page): Locator {
 export async function resultRows(page: Page): Promise<string[][]> {
   const rows: string[][] = [];
   for (const row of await resultTable(page).locator('tbody tr').all()) {
-    rows.push((await row.locator('th, td').allInnerTexts()).map((text) => text.trim()));
+    rows.push(
+      (await row.locator('th, td').allInnerTexts()).map((text) => text.replace(/\s+/g, ' ').trim()),
+    );
   }
   return rows;
 }

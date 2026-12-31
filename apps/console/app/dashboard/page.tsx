@@ -2,6 +2,8 @@
 // ready drive of the scope of the staff member. proxy.ts checked the session and the function;
 // the admin group checks each call again (the drive list and the statistics). The page works with
 // no JavaScript: the select "Drive" is a GET form and "Refresh" is a link.
+// R1-161: the name of the drive comes from the drive list of the drive configuration. The page asks
+// for it only when the staff member can open that list; with no name the page shows the code only.
 import { Notice, PageStrip } from '@prb/ui';
 import type { Metadata } from 'next';
 import { cookies, headers } from 'next/headers';
@@ -10,12 +12,13 @@ import type { ReactElement } from 'react';
 import { DashboardFigures, type DashboardState } from '../../components/dashboard/DashboardFigures';
 import { DashboardLive } from '../../components/dashboard/DashboardLive';
 import { DriveForm } from '../../components/dashboard/DriveForm';
-import { getDashboardDrives, getDriveStatistics } from '../../lib/admin-api.server';
+import { getDashboardDrives, getDrives, getDriveStatistics } from '../../lib/admin-api.server';
 import { TEXT } from '../../lib/messages';
 import { consoleTrustProxyHops } from '../../lib/console-env';
 import { clientIpOf, STAFF_COOKIE, TOKEN_PATTERN, type Forward } from '../../lib/request-info';
 import { endedPath } from '../../lib/session-ended';
-import { requestIdOfRequest } from '../../lib/staff-context';
+import { consoleNavigation } from '../../lib/navigation';
+import { requestIdOfRequest, staffOfRequest } from '../../lib/staff-context';
 
 export const metadata: Metadata = {
   title: 'Dashboard – WBPRB Admin Console',
@@ -32,6 +35,25 @@ function pathOf(drive: string | undefined): string {
 // clears the cookie (a page cannot set a cookie) and gives 303 to the sign-in page.
 function sessionEnded(drive: string | undefined): never {
   redirect(endedPath(pathOf(drive)));
+}
+
+interface DriveName {
+  en: string;
+  bn: string;
+}
+
+// The name of the drive; undefined for no right to the drive list, no recorded version or an error.
+async function driveNameOf(
+  code: string,
+  token: string,
+  forward: Forward,
+  get: (name: string) => string | null,
+): Promise<DriveName | undefined> {
+  const me = staffOfRequest(get);
+  if (me === undefined || consoleNavigation(me, ['drives']).length === 0) return undefined;
+  const loaded = await getDrives(token, forward);
+  if (loaded.status !== 'ok') return undefined;
+  return loaded.value.drives.find((drive) => drive.driveCode === code)?.names ?? undefined;
 }
 
 export default async function DashboardPage({
@@ -86,7 +108,10 @@ export default async function DashboardPage({
   }
   const code = askedDrive ?? first;
 
-  const loaded = await getDriveStatistics(token, code, forward);
+  const [loaded, name] = await Promise.all([
+    getDriveStatistics(token, code, forward),
+    driveNameOf(code, token, forward, get),
+  ]);
   if (loaded.status === 'not_found') notFound();
   if (loaded.status === 'unauthorized') sessionEnded(askedDrive);
   const state: DashboardState =
@@ -96,7 +121,14 @@ export default async function DashboardPage({
     <>
       <PageStrip title="Dashboard" />
       <DriveForm drives={drives} current={code} />
-      <h2>Drive {code}</h2>
+      <div className="rb-console-drive-head">
+        <h2>Drive {code}</h2>
+        {name === undefined ? null : (
+          <p className="rb-console-drive-name">
+            <span>{name.en}</span> <span lang="bn">{name.bn}</span>
+          </p>
+        )}
+      </div>
       <DashboardLive key={code} driveCode={code} initial={state} now={new Date().toISOString()} />
     </>
   );

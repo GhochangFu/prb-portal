@@ -68,8 +68,8 @@ async function openPanels(page: Page): Promise<number> {
   return opened;
 }
 
-test('TC-R1-58-43 the gallery has 51 fixtures (R1-60 adds the 4 samples, R1-96 the buttons)', () => {
-  expect(Object.keys(fixtures)).toHaveLength(51);
+test('TC-R1-58-43 the gallery has 52 fixtures (R1-60 adds the 4 samples, R1-96 the buttons, R1-161 a list)', () => {
+  expect(Object.keys(fixtures)).toHaveLength(52);
 });
 
 for (const variant of VARIANTS) {

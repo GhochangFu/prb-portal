@@ -4,7 +4,7 @@
 // the newest anchored run row of the chain, with the words of the late warning when it is more
 // than 2 hours old; "Not recorded" only when the chain has no anchored run row. R1-43: a check
 // that started above seq 1 (a windowed check) shows the words of the rows it did not check.
-import { DataTable, t } from '@prb/ui';
+import { ConsoleTable, t } from '@prb/ui';
 import type { ReactElement } from 'react';
 import type { AuditChainAnswer } from '../../lib/admin-api.server';
 import { chainStatusLabel, formatIst } from '../../lib/audit-view';
@@ -64,7 +64,8 @@ export function AuditChainTable({ chains }: { chains: readonly Chain[] }): React
   const first = chains[0];
   const central = first?.driveCode === null ? first.database : undefined;
   return (
-    <DataTable
+    <ConsoleTable
+      captionHidden
       caption={AUDIT_TEXT.chainsCaption}
       columns={[
         { key: 'database', label: AUDIT_TEXT.database },

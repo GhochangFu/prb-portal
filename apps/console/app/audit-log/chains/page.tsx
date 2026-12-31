@@ -24,14 +24,12 @@ export default async function AuditChainsPage(): Promise<ReactElement> {
   const loaded = await getAuditChains(call.token, call.forward);
   if (loaded.status === 'unauthorized') redirect(endedPath(PATH));
   if (loaded.status === 'forbidden') forbidden();
-  const back = (
-    <p>
-      <a href="/audit-log">{AUDIT_TEXT.backToLog}</a>
-    </p>
-  );
   return (
     <>
-      <PageStrip title={AUDIT_TEXT.chainsHeading} />
+      <PageStrip
+        title={AUDIT_TEXT.chainsHeading}
+        actions={[{ label: AUDIT_TEXT.backToLog, href: '/audit-log', variant: 'secondary' }]}
+      />
       {loaded.status === 'ok' ? (
         <AuditChainTable chains={loaded.value.chains} />
       ) : (
@@ -40,7 +38,6 @@ export default async function AuditChainsPage(): Promise<ReactElement> {
           <p>{AUDIT_TEXT.requestId(call.forward.requestId)}</p>
         </Notice>
       )}
-      {back}
     </>
   );
 }

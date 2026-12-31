@@ -2,7 +2,7 @@
 // time of the hold (IST), the held application and the valid application (the number, the name,
 // the registration number), and the link to the hold page. Each value is a React text child (React
 // escapes it, no value is used as HTML); a Bengali name has lang="bn".
-import { DataTable } from '@prb/ui';
+import { ConsoleTable, RowLink } from '@prb/ui';
 import type { ReactElement, ReactNode } from 'react';
 import { formatIst } from '../../lib/audit-view';
 import { holdHref, type HoldItemView, type HoldPartyView } from '../../lib/hold-view';
@@ -30,19 +30,26 @@ export function HoldTable({
   items: readonly HoldItemView[];
 }): ReactElement {
   return (
-    <DataTable
+    <ConsoleTable
+      captionHidden
       caption={HOLD_TEXT.listCaption}
       columns={[
         { key: 'heldAt', label: HOLD_TEXT.heldAt },
         { key: 'held', label: HOLD_TEXT.heldApplication },
         { key: 'valid', label: HOLD_TEXT.validApplication },
-        { key: 'hold', label: HOLD_TEXT.hold },
+        { key: 'hold', label: HOLD_TEXT.hold, action: true },
       ]}
       rows={items.map((item) => ({
         heldAt: formatIst(item.heldAt),
         held: <Party party={item.held} />,
         valid: <Party party={item.valid} />,
-        hold: <a href={holdHref(drive, item.id)}>{HOLD_TEXT.viewLink(item.held.applicationNo)}</a>,
+        hold: (
+          <RowLink
+            href={holdHref(drive, item.id)}
+            text={HOLD_TEXT.viewLink(item.held.applicationNo)}
+            show={HOLD_TEXT.view}
+          />
+        ),
       }))}
     />
   );
