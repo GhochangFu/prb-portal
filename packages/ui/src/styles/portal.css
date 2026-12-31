@@ -2041,6 +2041,13 @@ html[lang='bn'] .rb-portal .rb-drive-card h2 {
 
 /* The boxes of the account pages, and the 6 boxes of a code (R1-96): 42 px wide, and on a phone they
  * share the line. */
+/* A message with no field keeps a space to the form, and the help line to the button (R1-159). */
+.rb-portal .rb-account-card .rb-form-alert {
+  margin-bottom: 20px;
+}
+.rb-portal .rb-account-card .rb-help-line {
+  margin-top: 20px;
+}
 .rb-portal .rb-account-card :is(.rb-input, .rb-select) {
   height: var(--control-h);
   padding-top: 0;

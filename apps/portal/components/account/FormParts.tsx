@@ -40,7 +40,7 @@ export function FormAlert(props: {
   if (fieldErrors.length > 0) return <ErrorSummary lang={lang} errors={fieldErrors} />;
   if (text === '') return null;
   return (
-    <div tabIndex={-1} ref={box}>
+    <div className="rb-form-alert" tabIndex={-1} ref={box}>
       <Notice tone="danger" announce>
         <p>{text}</p>
         {links.length === 0 ? null : (
@@ -77,7 +77,7 @@ export function HelpLine({
   helpline: string;
 }): ReactElement {
   return (
-    <p className="rb-hint">
+    <p className="rb-hint rb-help-line">
       {text} {helpline === '' ? null : `${t(lang, 'frame.helpline', { number: helpline })} `}
       <a href={languageHref('/help', lang)}>{t(lang, 'frame.helpLink')}</a>
     </p>
