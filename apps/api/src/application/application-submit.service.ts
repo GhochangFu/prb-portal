@@ -33,6 +33,9 @@
 // The payment state of the row is paymentStateOf of the fee of the engine (R1-69): 'not_required'
 // for an online fee total of 0, else 'pending'. The audit event records it; no log line has it.
 //
+// After the commit the submit adds the job of the application PDF (R1-155). An add that fails does
+// not stop the submit: the sweep of the worker adds the job.
+//
 // The log lines: application_submitted, application_submit_repeated, application_submit_refused
 // (the code), and the lines of the common error path of the draft service. No line has a value
 // of the form, of the profile, the place, a declaration or the checklist digest.
@@ -64,7 +67,7 @@ import {
   type SubmitBody,
 } from '@prb/application';
 import type { CandidateAccount } from '@prb/accounts';
-import { withAudit } from '@prb/audit';
+import { errorFields, withAudit } from '@prb/audit';
 import { latestDraftPdf } from '@prb/documents/draft';
 import { DRIVE_CODE_PATTERN, latestDayOf } from '@prb/drives';
 import { windowOf } from '@prb/eligibility';
@@ -89,6 +92,7 @@ import {
   submitFactsOf,
   type Drive,
 } from './application-draft.service.js';
+import { ApplicationPdfQueueHolder } from './application-pdf-queue.provider.js';
 import {
   insertApplication,
   nextApplicationSeq,
@@ -157,6 +161,7 @@ export class ApplicationSubmitService {
     @Inject(ACCOUNT_RUNTIME) private readonly runtime: AccountRuntime,
     @Inject(LOGGER) private readonly logger: Logger,
     @Inject(DECLARATION_TEXT_VERSIONS) private readonly texts: DeclarationTextsHolder,
+    @Inject(ApplicationPdfQueueHolder) private readonly pdfQueue: ApplicationPdfQueueHolder,
   ) {}
 
   /** POST submit: 200 with the submitted view. */
@@ -215,6 +220,19 @@ export class ApplicationSubmitService {
               requestId: requestIdOf(req),
             },
             'application held',
+          );
+        }
+        try {
+          await this.pdfQueue.add({ driveCode, applicationId: done.applicationId });
+        } catch (error) {
+          this.logger.warn(
+            {
+              event: 'application_pdf_not_queued',
+              driveCode,
+              ...errorFields(error),
+              requestId: requestIdOf(req),
+            },
+            'application pdf not queued',
           );
         }
         return await this.drafts.submittedView(req, current, db, done.account, done.draftVersion);

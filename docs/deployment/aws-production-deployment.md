@@ -265,9 +265,11 @@ which can pin its connections.
 
 ### 4.4 PDFs
 
-Each worker process renders two PDFs at a time. The submission itself does not wait: the PDF normally
-arrives about a minute later. If each PDF takes 1 second (an assumption), two workers make about 4 each
-second, against 41.7 submissions. A backlog would then build during the peak hour and clear afterwards.
+Each worker process renders two PDFs at a time, and a waiting draft PDF goes before a final PDF (R1-155).
+The submission itself does not wait: with no backlog, the final PDF arrives some seconds later. The test
+server (t3a.large, 2 vCPU) made about 1 PDF each second in total (2026-12-31). At that speed, two workers
+of that size make about 2 each second, against 41.7 submissions, and each application also has at least one
+draft PDF. A backlog would then build during the peak hour and clear afterwards.
 Measure the real time in the load test, then set the number of workers.
 
 The same process also sends OTPs, so heavy PDF work could slow them. In the load test, check OTP delay

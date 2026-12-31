@@ -31,7 +31,7 @@ function heldRenderer() {
     ends.get(html)?.[how]();
     await settle();
   };
-  return { renderer, started, end, closedCount: () => closed };
+  return { renderer, started, settle, end, closedCount: () => closed };
 }
 
 describe('the turns of the PDF renders', () => {
@@ -40,6 +40,7 @@ describe('the turns of the PDF renders', () => {
     const turns = createRenderTurns(h.renderer, { slots: 2, draftsInRow: 3 });
     const all = [turns.final.render('f1'), turns.final.render('f2'), turns.final.render('f3')];
     all.push(turns.draft.render('d1'));
+    await h.settle();
     expect(h.started).toEqual(['f1', 'f2']);
     await h.end('f1');
     expect(h.started).toEqual(['f1', 'f2', 'd1']);
@@ -56,6 +57,7 @@ describe('the turns of the PDF renders', () => {
     const turns = createRenderTurns(h.renderer, { slots: 1, draftsInRow: 3 });
     const all = ['d0', 'd1', 'd2', 'd3', 'd4'].map((name) => turns.draft.render(name));
     all.push(turns.final.render('f1'));
+    await h.settle();
     for (const name of ['d0', 'd1', 'd2', 'd3']) await h.end(name);
     expect(h.started).toEqual(['d0', 'd1', 'd2', 'd3', 'f1']);
     await h.end('f1');
@@ -70,6 +72,7 @@ describe('the turns of the PDF renders', () => {
     const bad = turns.final.render('f1');
     const good = turns.draft.render('d1');
     const seen = expect(bad).rejects.toMatchObject({ code: 'render_failed' });
+    await h.settle();
     await h.end('f1', 'fail');
     await seen;
     expect(h.started).toEqual(['f1', 'd1']);

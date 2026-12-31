@@ -4,7 +4,12 @@ import { NOTIFICATION_QUEUE } from '@prb/notify';
 // queue: a long chain check or daily copy of the queue `audit` must not stop the link. Each
 // summary job has its own queue too: a long rebuild must not stop the copy or the statistics. The
 // queue `notification` has the name of @prb/notify: the API adds its jobs (plan change P8).
-import { DRAFT_PDF_JOB, DRAFT_PDF_QUEUE } from '@prb/documents/jobs';
+import {
+  APPLICATION_PDF_JOB,
+  DOCUMENTS_QUEUE,
+  DRAFT_PDF_JOB,
+  DRAFT_PDF_QUEUE,
+} from '@prb/documents/jobs';
 
 export const QUEUES = {
   system: 'system',
@@ -18,7 +23,7 @@ export const QUEUES = {
   holdCheck: 'hold-check',
   filePrint: 'file-print',
   filePrintSweep: 'file-print-sweep',
-  documents: 'documents',
+  documents: DOCUMENTS_QUEUE,
   documentsSweep: 'documents-sweep',
   draftDocuments: DRAFT_PDF_QUEUE,
   driveAlert: 'drive-alert',
@@ -58,10 +63,11 @@ export const FILE_PRINT_SWEEP_INTERVAL_MS = 60_000;
 
 // The document jobs (R1-17 lead decision L6): application-pdf and confirmation on the queue
 // `documents`, and the sweep on the queue `documents-sweep`. The name of the sweep is also the ID
-// of its job scheduler. The sweep is the only trigger of the document jobs. R1-22 (item plan P19):
+// of its job scheduler. The submit in the API also adds application-pdf (R1-155); the
+// sweep adds each lost job and is the only trigger of the others. R1-22 (item plan P19):
 // edit-notice, the SMS and the e-mail after an edit.
 export const DOCUMENT_JOBS = {
-  applicationPdf: 'application-pdf',
+  applicationPdf: APPLICATION_PDF_JOB,
   confirmation: 'confirmation',
   editNotice: 'edit-notice',
   sweep: 'documents-sweep',

@@ -2841,16 +2841,17 @@ not agree`; it changes no row.
 ### The application number
 
 The number is the prefix of the drive, then the 2-digit year of the drive, then the value of
-`application_no_seq` padded with `0` to 6 digits: `wbp_cons_2024` gives `WC24000001`
+`application_no_seq` padded with `0` to 7 digits: `wbp_cons_2024` gives `WC240000001`
 (`applicationNumberOf` of `@prb/application`, the only place of the format; owner decision of
 2026-12-15, OQ1 (c)). The prefix is the first letter of each of the first 2 parts of the drive
 code that start with a letter: `WC`, `WS`, `KC`, `KS`. The year is the year of `opensAt` of the
 drive file, as written in IST (`driveYearOf`); the clock is never used. The number is unique in 1
 drive only.
 
-**Large drives:** a value up to 999,999 gives 10 characters. A larger value makes a longer number
-(`WC241000000`): the function never cuts a digit and never fails for a large value (design §9.5
-has more than 1,000,000 applications in 1 drive).
+**Large drives:** a value up to 9,999,999 gives 11 characters (R1-155, owner decision of 2026-12-30;
+design §9.5 has more than 1,000,000 applications in 1 drive). A larger value makes a longer number:
+the function never cuts a digit and never fails for a large value. Before R1-155 the value had 6
+digits. A stored number does not change, and the staff search finds both lengths.
 
 ### Zero-fee applications (R1-69)
 
@@ -2956,10 +2957,12 @@ variables and never shows a value.
 | ----------------- | ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `documents`       | `application-pdf`, `confirmation`                | 2 jobs at a time. Job IDs `pdf-<drive code>-<application id>` and `confirmation-<drive code>-<application id>`, data `{ driveCode, applicationId }`, 5 attempts, exponential backoff from 5 s.      |
 | `documents-sweep` | `documents-sweep` (scheduler, 60 s)              | For each drive: adds a job `application-pdf` for each submitted application with no document row, and a job `confirmation` for each complete application with fewer than 2 message rows.            |
-| `draft-documents` | `draft-pdf`, `draft-pdf-sweep` (scheduler, 30 s) | The draft PDF before the final submit (R1-153). 2 jobs at a time, 5 attempts, 5 s between them. The sweep adds a lost job again and deletes old files. See "The draft PDF before the final submit". |
+| `draft-documents` | `draft-pdf`, `draft-pdf-sweep` (scheduler, 30 s) | The draft PDF before the final submit (R1-153). 4 jobs at a time, 5 attempts, 5 s between them. The sweep adds a lost job again and deletes old files. See "The draft PDF before the final submit". |
 
-The submit of R1-16 adds no job: the PDF comes about 1 minute after the submit (the next sweep and
-the render). The sweep retries a failed job of the same ID with all its attempts, and replaces a
+After the commit, the submit adds the job `application-pdf` (R1-155), so the PDF normally comes some
+seconds after the submit. When the add fails (the log line `application_pdf_not_queued`), the submit
+succeeds and the next sweep adds the job. Only the sweep adds the jobs of the messages and the PDF
+after an edit: these come up to about 1 minute later. The sweep retries a failed job of the same ID with all its attempts, and replaces a
 completed job (for example a confirmation job that ran before the payment was complete).
 
 The confirmation goes out only for a complete application: `state = 'submitted'` and
@@ -2996,8 +2999,12 @@ draft". The submit needs both; the server checks it. The setting is `DRAFT_PDF` 
 - **The limit.** 20 new drafts in 1 hour for 1 account and drive. After that a request gives the way out.
 - **The files** are `draft-documents/<public ID>...` in the files bucket. The sweep deletes them after the
   submit, after a new draft, or after 24 hours. Only the worker needs the right to delete.
-- **The load.** 1 PDF takes about 0.2 s (95 of 100: 0.25 s) on the build computer. 1 worker makes 2 at a
-  time: 40 PDFs in 4.3 s. 1,000 candidates in 1 hour need about 2 minutes of 1 worker.
+- **The load.** 1 PDF takes about 0.2 s on the build computer, but the test server (t3a.large, 2 vCPU)
+  made only about 1 PDF each second (measured on 2026-12-31 with a synthetic page). Size the workers of
+  production from a load test on the real server.
+- **The turns (R1-155).** 1 worker renders 2 PDFs at a time, drafts and final PDFs together. A waiting
+  draft goes first, because its candidate waits on the page. After 3 drafts in a row a waiting final PDF
+  has its turn (`apps/worker/src/render-turns.ts`).
 - Audit events: `application.draft_pdf_requested`, `_made`, `_failed`, `_opened`, `_confirmed` and
   `_removed`. The log lines of the worker start with `draft_pdf_`.
 
