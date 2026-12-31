@@ -42,10 +42,13 @@ function Select({
 export function QueueFilterForm({
   page,
   drives,
+  hasError = false,
 }: {
   page: Pick<QueuePageQuery, 'status' | 'drive' | 'age'>;
   /** The codes of the ready drives (the answer of the admin group). */
   drives: readonly string[];
+  /** The page shows an error of a filter: the filters stay open on a phone. */
+  hasError?: boolean;
 }): ReactElement {
   // A drive of the query that is not in the list (an error page) still shows as chosen.
   const driveCodes =
@@ -58,7 +61,7 @@ export function QueueFilterForm({
       <h2 id="filters" className="rb-sr">
         {DUPLICATE_TEXT.filtersHeading}
       </h2>
-      <FilterBar active={active}>
+      <FilterBar active={active} keepOpen={hasError}>
         <form
           method="get"
           action="/duplicates#results"

@@ -126,7 +126,7 @@ export default async function DuplicateQueuePage({
       <>
         {header}
         <ErrorSummary errors={badFilter} />
-        <QueueFilterForm page={DEFAULT_PAGE} drives={[]} />
+        <QueueFilterForm page={DEFAULT_PAGE} drives={[]} hasError />
       </>
     );
   }
@@ -139,7 +139,7 @@ export default async function DuplicateQueuePage({
       <>
         {header}
         <ErrorSummary errors={badFilter} />
-        <QueueFilterForm page={page} drives={[]} />
+        <QueueFilterForm page={page} drives={[]} hasError />
       </>
     );
   }

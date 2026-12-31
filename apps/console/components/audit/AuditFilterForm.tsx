@@ -60,6 +60,7 @@ export function AuditFilterForm({
   errors,
   exportHref,
   timeInUse = false,
+  hasError = errors.length > 0,
 }: {
   values: AuditFormValues;
   /** 'central' and the ready drive codes (the answer of the admin group). */
@@ -69,6 +70,8 @@ export function AuditFilterForm({
   exportHref?: string | undefined;
   /** The query has a time. Without it, the 2 times are the default of the last 24 hours. */
   timeInUse?: boolean;
+  /** The page shows an error, also one with no field here: the filters stay open on a phone. */
+  hasError?: boolean;
 }): ReactElement {
   const errorOf = (name: FieldName): string | undefined =>
     errors.find((error) => error.field === name)?.message;
@@ -142,7 +145,7 @@ export function AuditFilterForm({
 
   return (
     <>
-      <FilterBar active={active} keepOpen={errors.length > 0}>
+      <FilterBar active={active} keepOpen={hasError}>
         <form
           method="get"
           action="/audit-log"

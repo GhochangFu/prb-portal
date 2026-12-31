@@ -10,14 +10,17 @@ import { STAFF_TEXT } from '../../lib/staff-text';
 export function StaffFilterForm({
   role,
   state,
+  hasError = false,
 }: {
   /** The role of the query, or null. */
   role: string | null;
   /** The state of the query, or null. */
   state: string | null;
+  /** The page shows an error of a filter: the filters stay open on a phone. */
+  hasError?: boolean;
 }): ReactElement {
   return (
-    <FilterBar active={[role, state].filter((value) => value !== null).length}>
+    <FilterBar active={[role, state].filter((value) => value !== null).length} keepOpen={hasError}>
       <form method="get" action="/staff" className="rb-console-filters rb-console-cols-3">
         <SelectField
           id="role"

@@ -117,6 +117,11 @@ export async function generateMetadata({
   return { title: `${isError(state) ? AUDIT_TEXT.errorPrefix : ''}${AUDIT_TEXT.listTitle}` };
 }
 
+// The query has a time: a filter in use.
+function hasTime(values: AuditFormValues): boolean {
+  return values.fromIst !== '' || values.toIst !== '';
+}
+
 // The databases of the select when the admin group gave no list.
 function knownDatabases(values: AuditFormValues): string[] {
   return values.db === 'central' ? ['central'] : ['central', values.db];
@@ -200,6 +205,8 @@ export default async function AuditLogPage({
           values={state.values}
           databases={knownDatabases(state.values)}
           errors={bad.form}
+          hasError
+          timeInUse={hasTime(state.values)}
         />
       </>
     );
@@ -235,6 +242,8 @@ export default async function AuditLogPage({
           values={values}
           databases={knownDatabases(values)}
           errors={bad?.form ?? []}
+          hasError={bad !== undefined}
+          timeInUse={hasTime(page.values)}
         />
       </>
     );
@@ -256,7 +265,7 @@ export default async function AuditLogPage({
         databases={answer.databases}
         errors={[]}
         exportHref={exportHref}
-        timeInUse={page.values.fromIst !== '' || page.values.toIst !== ''}
+        timeInUse={hasTime(page.values)}
       />
       <Results page={page} answer={answer} />
     </>

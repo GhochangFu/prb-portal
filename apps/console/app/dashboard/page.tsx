@@ -37,12 +37,16 @@ function sessionEnded(drive: string | undefined): never {
   redirect(endedPath(pathOf(drive)));
 }
 
+// The figures do not wait longer than this for the name of the drive.
+const NAME_WAIT_MS = 1500;
+
 interface DriveName {
   en: string;
   bn: string;
 }
 
-// The name of the drive; undefined for no right to the drive list, no recorded version or an error.
+// The name of the drive; undefined for no right to the drive list, no recorded version, an error
+// or a slow answer.
 async function driveNameOf(
   code: string,
   token: string,
@@ -51,8 +55,15 @@ async function driveNameOf(
 ): Promise<DriveName | undefined> {
   const me = staffOfRequest(get);
   if (me === undefined || consoleNavigation(me, ['drives']).length === 0) return undefined;
-  const loaded = await getDrives(token, forward);
-  if (loaded.status !== 'ok') return undefined;
+  let timer: NodeJS.Timeout | undefined;
+  const late = new Promise<undefined>((resolve) => {
+    timer = setTimeout(() => {
+      resolve(undefined);
+    }, NAME_WAIT_MS);
+  });
+  const loaded = await Promise.race([getDrives(token, forward), late]);
+  clearTimeout(timer);
+  if (loaded?.status !== 'ok') return undefined;
   return loaded.value.drives.find((drive) => drive.driveCode === code)?.names ?? undefined;
 }
 

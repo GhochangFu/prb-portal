@@ -16,7 +16,7 @@ export function ChangedResults({
   selectable: boolean;
 }): ReactElement {
   return (
-    <div className="draft-list-text draft-results">
+    <div className="draft-results">
       <DataTable
         caption={DRAFT_TEXT.resultsHeading}
         columns={[

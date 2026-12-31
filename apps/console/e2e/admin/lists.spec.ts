@@ -271,13 +271,13 @@ test('TC-R1-161-22 on a phone the link of a filter error goes to its field', asy
     for (const [path, id] of [
       ['/duplicates?status=x', 'status'],
       ['/staff?role=x', 'role'],
-      ['/audit-log?zz=1', 'db'],
+      ['/audit-log?limit=x', 'db'],
       ['/audit-log?actorRole=x', 'actorRole'],
       ['/master-data/police-stations?active=x', 'q'],
     ] as const) {
       await page.goto(path);
       await page.locator('.rb-console[data-ready]').waitFor({ state: 'attached' });
-      await page.locator('.rb-errsum a').first().click();
+      await page.locator('.rb-errsum a').first().click({ timeout: 5000 });
       await expect(page.locator(`main #${id}`), path).toBeFocused();
     }
   } finally {

@@ -21,6 +21,11 @@ const DRAFT: Readonly<Record<string, StateTone>> = {
   sent: 'warning',
   recorded: 'success',
 };
+const CHAIN: Readonly<Record<string, StateTone>> = {
+  ok: 'success',
+  broken: 'danger',
+  unavailable: 'danger',
+};
 
 const toneIn =
   (tones: Readonly<Record<string, StateTone>>) =>
@@ -31,3 +36,4 @@ export const pairTone = toneIn(PAIR);
 export const contactRequestTone = toneIn(CONTACT_REQUEST);
 export const messageTone = toneIn(MESSAGE);
 export const draftTone = toneIn(DRAFT);
+export const chainTone = toneIn(CHAIN);

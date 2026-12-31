@@ -55,7 +55,7 @@ export default async function StaffListPage({
       <>
         {header}
         <ErrorSummary errors={[{ field: 'role', message: STAFF_TEXT.badQuery }]} />
-        <StaffFilterForm role={null} state={null} />
+        <StaffFilterForm role={null} state={null} hasError />
       </>
     );
   }
