@@ -25,7 +25,7 @@ import {
   UNKNOWN_NUMBER,
   type Lang,
 } from './contact-request-world';
-import { logInOnPage, otpBoxes, summary, typeOtp } from './flows';
+import { fillBirthDate, logInOnPage, otpBoxes, summary, typeOtp } from './flows';
 import { record } from './recorder';
 import { codeFor, expect, NEWPW, wrongCode } from './support';
 
@@ -108,6 +108,7 @@ test('TC-R1-105-83 a candidate confirms the new mobile number, then sets a new p
   // The same steps end on the link of the end page: the password reset with the new number.
   await page.goto('/reset-password');
   await page.locator('#login').fill(N1);
+  await fillBirthDate(page, A1.dateOfBirth);
   const sent = (await world.messages()).length;
   await mainButton(page, textOf('en', 'account.action.sendOtp')).click();
   await expect(otpBoxes(page)).toHaveCount(6);
