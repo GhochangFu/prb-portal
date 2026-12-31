@@ -1,7 +1,7 @@
 // The open configuration drafts (R1-108), the newest change first. The admin group checks the role
 // again and writes the audit event of the read. The notice (a discarded draft) comes from the query
 // (a closed list).
-import { DataTable, EmptyState, PageHeader } from '@prb/ui';
+import { DataTable, EmptyState, PageStrip } from '@prb/ui';
 import type { Metadata } from 'next';
 import type { ReactElement, ReactNode } from 'react';
 import '../../../components/drive-drafts/drive-drafts.css';
@@ -49,7 +49,7 @@ export default async function DraftsPage({
   const help = canWriteDrafts(call.me) ? DRAFT_TEXT.startHelp : DRAFT_TEXT.readHelp;
   return (
     <>
-      <PageHeader title={DRAFT_TEXT.listHeading} />
+      <PageStrip title={DRAFT_TEXT.listHeading} />
       {notice === undefined ? null : <DraftNotice notice={notice} />}
       <p>
         <a href="/drives">{DRIVE_TEXT.driveLink}</a>

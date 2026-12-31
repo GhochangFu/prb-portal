@@ -3,7 +3,7 @@
 // ErrorSummary (status 200) and makes no call to the admin group; a 400 of the admin group shows
 // the same. A super admin also has the link to the add form. The admin group checks each call again
 // and writes the audit event of each read.
-import { EmptyState, ErrorSummary, PageHeader } from '@prb/ui';
+import { EmptyState, ErrorSummary, PageStrip } from '@prb/ui';
 import type { Metadata } from 'next';
 import { cache, type ReactElement } from 'react';
 import { FocusHeading } from '../../../components/audit/FocusHeading';
@@ -136,7 +136,7 @@ export default async function MasterListPage({
   const canChange = canChangeMasters(await staffOfPage());
   const header = (
     <>
-      <PageHeader
+      <PageStrip
         title={label}
         actions={
           canChange

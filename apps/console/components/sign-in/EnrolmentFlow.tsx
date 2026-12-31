@@ -3,7 +3,7 @@
 // the first code, then the 10 recovery codes. The secret and the codes come from the admin group
 // to this page only: they are in React state, never in a URL, a cookie or the storage of the
 // browser, and the QR code is made in the browser (planner decision D5).
-import { Button, ErrorSummary, Notice, PageHeader, TextField } from '@prb/ui';
+import { Button, ErrorSummary, Notice, PageStrip, TextField } from '@prb/ui';
 import QRCode from 'qrcode';
 import { useEffect, useRef, useState, type ReactElement, type SyntheticEvent } from 'react';
 import { flushSync } from 'react-dom';
@@ -141,7 +141,8 @@ export function EnrolmentFlow({ returnTo }: { returnTo: string }): ReactElement 
   if (phase.kind === 'codes' || phase.kind === 'left') {
     return (
       <>
-        <PageHeader
+        <PageStrip
+          icon="shield"
           title="Save your recovery codes"
           lead="Use a recovery code when you cannot use the authenticator app. Each code works 1 time."
         />
@@ -164,7 +165,8 @@ export function EnrolmentFlow({ returnTo }: { returnTo: string }): ReactElement 
 
   return (
     <>
-      <PageHeader
+      <PageStrip
+        icon="shield"
         title="Set up the authenticator app"
         lead="Your account needs a code from an authenticator app at each sign-in."
       />

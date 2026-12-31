@@ -3,7 +3,7 @@
 // and helpdesk.search; the form sends each search to POST /helpdesk/search with the form token of
 // the session, and the admin group checks each search again and writes its audit event. The search
 // text is never in the URL of this page.
-import { PageHeader } from '@prb/ui';
+import { PageStrip } from '@prb/ui';
 import type { Metadata } from 'next';
 import type { ReactElement } from 'react';
 import { SearchForm } from '../../components/helpdesk/SearchForm';
@@ -17,7 +17,7 @@ export default async function HelpdeskPage(): Promise<ReactElement> {
   const call = await pageCall('/helpdesk');
   return (
     <>
-      <PageHeader title={HELPDESK_TEXT.heading} lead={HELPDESK_TEXT.lead} />
+      <PageStrip title={HELPDESK_TEXT.heading} lead={HELPDESK_TEXT.lead} />
       <SearchForm token={helpdeskTokenOf(call.token)} />
     </>
   );

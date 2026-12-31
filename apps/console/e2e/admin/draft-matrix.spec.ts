@@ -54,7 +54,7 @@ for (const javaScriptEnabled of [true, false]) {
       await page.goto(five);
       await page.getByRole('link', { name: 'Open the seat matrix', exact: true }).click();
       await expect(page).toHaveURL(/\/seat-matrix/);
-      await expect(page.locator('details')).toHaveCount(0);
+      await expect(page.locator('main details')).toHaveCount(0);
       for (let post = 0; post < 5; post += 1) {
         await expect(tableOf(page, `Seats of ${nameOf(post)} by category`)).toBeVisible();
       }
@@ -62,7 +62,7 @@ for (const javaScriptEnabled of [true, false]) {
       const six = `${DRAFTS}/${await drafts.startDraft(page, R, 'kp_six_2027')}`;
       await saveByApi(page, six, { revision: 1, part: 'posts', posts: postsOf(6) });
       await page.goto(`${six}/seat-matrix`);
-      const folds = page.locator('details');
+      const folds = page.locator('main details');
       await expect(folds).toHaveCount(6);
       for (let post = 0; post < 6; post += 1) {
         const summary = folds.nth(post).locator('summary');

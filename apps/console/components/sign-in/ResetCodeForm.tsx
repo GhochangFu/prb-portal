@@ -5,7 +5,7 @@
 // password error the next submit sends only the complete. The answer gives no session: the page
 // goes to /sign-in, and the sign-in asks the password and the code of the authenticator app. No
 // code or password is kept in a field after a code error.
-import { Button, ErrorSummary, PageHeader, TextField } from '@prb/ui';
+import { Button, ErrorSummary, PageStrip, TextField } from '@prb/ui';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, type ReactElement, type SyntheticEvent } from 'react';
 import { completePasswordReset, verifyPasswordReset } from '../../lib/admin-api.client';
@@ -92,7 +92,7 @@ export function ResetCodeForm(): ReactElement | null {
 
   return (
     <>
-      <PageHeader title={TEXT.resetCodeTitle} lead={TEXT.resetCodeSent} />
+      <PageStrip icon="shield" title={TEXT.resetCodeTitle} lead={TEXT.resetCodeSent} />
       <form ref={form} method="post" noValidate onSubmit={onSubmit}>
         <ErrorSummary key={errors.attempt} errors={errors.summary} />
         <TextField

@@ -8,23 +8,24 @@ import {
   displayCookies,
   expectedTokenValues,
   expectNoAxeViolations,
+  openDisplaySettings,
   THEMES,
   BASE_URL,
   V1280,
   V320,
 } from './helpers';
 
-test('TC-R1-38-29 (console) with no JavaScript at 320 px the display buttons show', async ({
+test('TC-R1-38-29 (console) with no JavaScript at 320 px the display settings open', async ({
   browser,
 }) => {
   const context = await browser.newContext({ javaScriptEnabled: false, viewport: V320 });
   const page = await context.newPage();
   await page.goto(`${BASE_URL}/sign-in`);
-  await expect(page.locator('.rb-display-toggle')).toBeHidden();
+  await openDisplaySettings(page);
   await expect(page.getByRole('button', { name: 'A+ Larger text', exact: true })).toBeVisible();
   // Signed out, the console has no side nav (TC-R1-38-70); the unit and CSS tests cover the
   // side nav with no JavaScript.
-  await expect(page.locator('.rb-menu-btn')).toHaveCount(0);
+  await expect(page.locator('.rb-console-burger')).toHaveCount(0);
   await context.close();
 });
 
@@ -50,7 +51,7 @@ test.describe('console shell, signed out', () => {
       'href',
       '#main',
     );
-    await expect(page.getByRole('group', { name: 'Text size' })).toBeVisible();
+    await openDisplaySettings(page);
     await expect(page.getByRole('group', { name: 'Colour theme' })).toBeVisible();
     await expect(page.getByRole('contentinfo')).toContainText('For staff of the Board only');
 
@@ -119,6 +120,7 @@ test.describe('console shell, signed out', () => {
     await page.waitForLoadState('networkidle');
     // Each display button posts the form; the page loads again after the 303.
     for (const name of ['A+ Larger text', 'High contrast']) {
+      await openDisplaySettings(page);
       await Promise.all([
         page.waitForResponse(
           (response) =>
@@ -176,10 +178,11 @@ test.describe('console shell, signed out', () => {
       );
 
       const bodyFont = await page.evaluate(() => getComputedStyle(document.body).fontFamily);
-      expect(bodyFont.startsWith('"Public Sans"'), bodyFont).toBe(true);
+      // R1-161: the console has its own font; the tokens above are the shared ones.
+      expect(bodyFont.startsWith('"IBM Plex Sans"'), bodyFont).toBe(true);
       const origin = new URL(page.url()).origin;
       expect(fontResponses).toContainEqual({
-        url: `${origin}/fonts/public-sans-latin-400-normal.woff2`,
+        url: `${origin}/fonts/ibm-plex-sans-latin-400-normal.woff2`,
         status: 200,
       });
       await context.close();
@@ -200,8 +203,7 @@ test.describe('console shell at 320 px', () => {
     await page.evaluate(() => document.fonts.ready.then(() => undefined));
     expect(await page.evaluate(findReflowProblems, 320)).toEqual([]);
     // With the display settings open.
-    await page.getByRole('button', { name: 'Text size and contrast' }).click();
-    await expect(page.getByRole('group', { name: 'Text size' })).toBeVisible();
+    await openDisplaySettings(page);
     expect(await page.evaluate(findReflowProblems, 320)).toEqual([]);
   });
 });
@@ -224,9 +226,7 @@ test.describe('TC-R1-38-75 (console) axe on the console shell', () => {
       await expectNoAxeViolations(page);
       // The signed-out console has no Menu button: only the display settings open at 320 px.
       await expect(page.getByRole('button', { name: 'Menu' })).toHaveCount(0);
-      const toggle = page.getByRole('button', { name: 'Text size and contrast' });
-      await toggle.click();
-      await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+      await openDisplaySettings(page);
       await expect(page.getByRole('group', { name: 'Colour theme' })).toBeVisible();
       await expectNoAxeViolations(page);
     });

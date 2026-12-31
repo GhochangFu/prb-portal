@@ -1,13 +1,24 @@
 import { createHash } from 'node:crypto';
 import { expect, test } from '@playwright/test';
-import { assetPath, FONT_FILES, LICENSE_FILES, sha256 } from '@prb/ui/testing';
+import {
+  assetPath,
+  CONSOLE_FONT_FILES,
+  CONSOLE_LICENSE_FILES,
+  FONT_FILES,
+  LICENSE_FILES,
+  sha256,
+} from '@prb/ui/testing';
 import { V1280, V390 } from './helpers';
 
-test('TC-R1-38-09 (console) serves the 8 font files and 3 licenses of the package, and nothing else', async ({
+// R1-161: the console also serves its own font, IBM Plex.
+const FONTS = [...FONT_FILES, ...CONSOLE_FONT_FILES];
+const LICENSES = [...LICENSE_FILES, ...CONSOLE_LICENSE_FILES];
+
+test('TC-R1-38-09 (console) serves the 12 font files and 5 licenses of the package, and nothing else', async ({
   request,
 }) => {
   // The request context of Playwright has no cookie: no file needs a login.
-  for (const name of FONT_FILES) {
+  for (const name of FONTS) {
     const res = await request.get(`/fonts/${name}`);
     expect(res.status(), name).toBe(200);
     expect(res.headers()['content-type'], name).toBe('font/woff2');
@@ -16,7 +27,7 @@ test('TC-R1-38-09 (console) serves the 8 font files and 3 licenses of the packag
       .digest('hex');
     expect(hash, name).toBe(sha256(assetPath('fonts', name)));
   }
-  for (const name of LICENSE_FILES) {
+  for (const name of LICENSES) {
     const res = await request.get(`/fonts/${name}`);
     expect(res.status(), name).toBe(200);
     expect(res.headers()['content-type'] ?? '', name).toMatch(/^text\/plain/);
@@ -39,7 +50,7 @@ test('TC-R1-38-09 (console) serves the 8 font files and 3 licenses of the packag
     }
     // The 404 page names the requested path, but no file of the folder and no file content.
     const body = await res.text();
-    for (const name of [...FONT_FILES, ...LICENSE_FILES]) expect(body, path).not.toContain(name);
+    for (const name of [...FONTS, ...LICENSES]) expect(body, path).not.toContain(name);
     expect(body, path).not.toContain('SIL OPEN FONT LICENSE');
     expect(body, path).not.toMatch(/"dependencies"|"devDependencies"|"scripts"/);
   }

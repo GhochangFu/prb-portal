@@ -4,7 +4,7 @@
 // admin (corrigendum.approve) gets the forms "Approve the re-check" (an optional reason) and
 // "Refuse the re-check" (a reason) while the list waits for the approval. The admin group decides
 // what is allowed.
-import { PageHeader, formatNumber } from '@prb/ui';
+import { PageStrip, formatNumber } from '@prb/ui';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import type { ReactElement } from 'react';
@@ -72,7 +72,7 @@ export default async function RecheckPage({
   const url = `${versionPath}/act`;
   return (
     <>
-      <PageHeader
+      <PageStrip
         title={DRIVE_TEXT.recheckPageHeading(recheck.toVersion)}
         meta={DRIVE_TEXT.recheckMeta(code, recheck.fromVersion, recheck.toVersion)}
       />

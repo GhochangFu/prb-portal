@@ -37,8 +37,8 @@ describe('console shell values', () => {
         <h1>Dashboard</h1>
       </ConsoleShell>,
     );
-    expect(html).toMatch(/<a href="\/dashboard" aria-current="page">Dashboard<\/a>/);
-    expect(html.match(/aria-current/g)).toHaveLength(1);
+    expect(html).toMatch(/<a href="\/dashboard" aria-current="page">.*?Dashboard<\/span><\/a>/);
+    expect(html.match(/aria-current="page"/g)).toHaveLength(1);
     expect(html).toContain('PRB admin');
   });
 });

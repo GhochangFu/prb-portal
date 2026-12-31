@@ -4,7 +4,7 @@
 // gives 404 with no call to the admin group. The admin group checks hold.decide for the drive and
 // writes the audit event of each read. The notice and the form errors come from the query (closed
 // lists).
-import { PageHeader } from '@prb/ui';
+import { PageStrip } from '@prb/ui';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { cache, type ReactElement } from 'react';
@@ -79,7 +79,7 @@ export default async function HoldPage({
   const notice = formErrors.length === 0 ? readHoldNotice(query) : undefined;
   return (
     <>
-      <PageHeader title={HOLD_TEXT.holdHeading} />
+      <PageStrip title={HOLD_TEXT.holdHeading} />
       {notice === undefined ? null : <HoldNotice notice={notice} />}
       <p>
         <a href={holdListHref(drive, null)}>{HOLD_TEXT.backToList}</a>

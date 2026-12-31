@@ -2,7 +2,7 @@
 // the cancel form of a waiting request. An ID of a bad form gives 404 with no call. The admin group
 // checks candidate.contact_change_review and writes the audit event of each read. The notice comes
 // from the query (a closed list).
-import { PageHeader } from '@prb/ui';
+import { PageStrip } from '@prb/ui';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { cache, type ReactElement } from 'react';
@@ -53,7 +53,7 @@ export default async function ContactRequestPage({
   const notice = readContactNotice(await searchParams);
   return (
     <>
-      <PageHeader title={CONTACT_TEXT.requestHeading} />
+      <PageStrip title={CONTACT_TEXT.requestHeading} />
       {notice === undefined ? null : <ContactNotice notice={notice} />}
       <p>
         <a href={REQUESTS_PATH}>{CONTACT_TEXT.backToList}</a>

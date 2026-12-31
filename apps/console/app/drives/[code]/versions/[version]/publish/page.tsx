@@ -4,7 +4,7 @@
 // which makes a new list (after recheck_stale, planner decision P1). The form shows only to a staff
 // member with config.publish; the admin group decides what is allowed. A drive code or a version
 // that does not have its form gives 404 with no call to the admin group.
-import { PageHeader } from '@prb/ui';
+import { PageStrip } from '@prb/ui';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import type { ReactElement } from 'react';
@@ -45,7 +45,7 @@ export default async function PublishPage({ params }: { params: Params }): Promi
     allowsInDrive(call.me, 'config.publish', code);
   return (
     <>
-      <PageHeader
+      <PageStrip
         title={DRIVE_TEXT.publishQuestion(view.version, view.names?.en ?? code)}
         meta={DRIVE_TEXT.driveMeta(code)}
       />

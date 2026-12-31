@@ -46,9 +46,11 @@ export function htmlDisplayAttributes(d: DisplaySettings): {
   };
 }
 
-function cookieLine(name: string, value: string, secure: boolean): string {
-  // Written by hand, so that `SameSite=Lax` has this exact case. A session cookie: no Expires.
-  return `${name}=${value}; Path=/; HttpOnly; SameSite=Lax${secure ? '; Secure' : ''}`;
+/** With no `maxAge` (in seconds) it is a session cookie. */
+export function cookieLine(name: string, value: string, secure: boolean, maxAge?: number): string {
+  // Written by hand, so that `SameSite=Lax` has this exact case.
+  const age = maxAge === undefined ? '' : `; Max-Age=${String(maxAge)}`;
+  return `${name}=${value}; Path=/; HttpOnly; SameSite=Lax${secure ? '; Secure' : ''}${age}`;
 }
 
 /** The answer to `POST /display`: where to go back (on this site only) and the cookies to set. */

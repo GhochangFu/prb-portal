@@ -1,7 +1,7 @@
 // The page that adds a row to a list of the master data (R1-107): only for a super admin (the admin
 // group checks master.manage again). After an error of the server the query has the error codes and
 // the typed values, but not the reason (planner decision P16).
-import { PageHeader } from '@prb/ui';
+import { PageStrip } from '@prb/ui';
 import type { Metadata } from 'next';
 import { forbidden } from 'next/navigation';
 import type { ReactElement } from 'react';
@@ -52,7 +52,7 @@ export default async function MasterAddPage({
   const query = await searchParams;
   return (
     <>
-      <PageHeader title={MASTER_TEXT.addLink(rowLabel)} />
+      <PageStrip title={MASTER_TEXT.addLink(rowLabel)} />
       <p>
         <a href={`/master-data/${list}`}>{MASTER_TEXT.backToList(label.toLowerCase())}</a>
       </p>

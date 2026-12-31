@@ -1,9 +1,11 @@
 // The gallery fixtures of the console (Task 8). The query `theme` and `size` set the pressed
-// display buttons; `signedOut=1` gives the signed-out form. The console is English only (owner
+// display buttons; `signedOut=1` gives the signed-out form; `menu` the size of the side menu. The console is English only (owner
 // answer 9), so the fixtures ignore `lang`.
 import type { ReactElement } from 'react';
 import { ConsoleShell } from '../console/ConsoleShell.js';
 import { FigureRow } from '../console/FigureRow.js';
+import { parseMenuSize } from '../console/menuSize.js';
+import { PageStrip } from '../console/PageStrip.js';
 import { CONSOLE_FUNCTIONS } from '../console/text.js';
 import { parseDisplaySettings, TEXT_SIZE_COOKIE, THEME_COOKIE } from '../text/display.js';
 import { S } from './sample.js';
@@ -25,8 +27,7 @@ function consoleShell({ params }: FixtureQuery): ReactElement {
   if (params.signedOut === '1') {
     return (
       <ConsoleShell path="/" display={display}>
-        <h1>Sign in</h1>
-        <p>Sign in with your staff account.</p>
+        <PageStrip title="Sign in" lead="Sign in with your staff account." icon="lock" />
       </ConsoleShell>
     );
   }
@@ -39,8 +40,9 @@ function consoleShell({ params }: FixtureQuery): ReactElement {
       currentDrive={S.drives[0].id}
       items={CONSOLE_FUNCTIONS.map((f) => f.key)}
       current="dashboard"
+      menuSize={parseMenuSize(params.menu)}
     >
-      <h1>Dashboard</h1>
+      <PageStrip title="Dashboard" />
       <FigureRow items={FIGURES} />
     </ConsoleShell>
   );

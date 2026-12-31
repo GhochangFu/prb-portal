@@ -6,6 +6,7 @@
 // no signed link. An ID that is not a candidate ID gives 404 with no call; the admin group checks
 // the session and helpdesk.search again, writes the audit event of the read, and answers 404 for a
 // candidate that the staff member cannot see.
+import { PageStrip } from '@prb/ui';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { cache, type ReactElement } from 'react';
@@ -52,14 +53,7 @@ export default async function HelpdeskCandidatePage({
   const name = candidateName(candidate.profile) ?? candidate.registrationNo;
   return (
     <>
-      <div className="rb-pagehead helpdesk-detail-head">
-        <div>
-          <h1 lang={langOf(name)}>{name}</h1>
-          <p className="rb-pagehead-meta">
-            <span className="rb-badge rb-badge-neutral">{HELPDESK_TEXT.readOnly}</span>
-          </p>
-        </div>
-      </div>
+      <PageStrip title={name} titleLang={langOf(name)} badge={HELPDESK_TEXT.readOnly} />
       <p>
         <a href="/helpdesk">{HELPDESK_TEXT.newSearch}</a>
       </p>

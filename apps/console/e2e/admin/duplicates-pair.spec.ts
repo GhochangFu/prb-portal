@@ -251,11 +251,11 @@ test('TC-R1-26-64 a PRB admin sees no decision form and unlinks a confirmed pair
   await expect(navLinks(page)).toHaveText([
     'Dashboard',
     'Drive configuration',
+    'Master data',
     'Duplicate check',
     'Held applications',
     'Contact changes',
     'Messages',
-    'Master data',
     'Audit log',
   ]);
   const menu = navLinks(page).filter({ hasText: 'Duplicate check' });

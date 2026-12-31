@@ -2,7 +2,7 @@
 // soon, and the form of the lock or of the unlock. An ID of a bad form gives 404 with no call. The
 // admin group checks candidate.account_lock (403 for each other person) and writes the audit event
 // of each read. The title has no name and no number. The notice comes from the query (a closed list).
-import { PageHeader, ReviewList } from '@prb/ui';
+import { PageStrip, ReviewList } from '@prb/ui';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { cache, type ReactElement } from 'react';
@@ -52,7 +52,7 @@ export default async function LockPage({
   const action = account.lock === null ? 'lock' : 'unlock';
   return (
     <>
-      <PageHeader title={LOCK_TEXT.heading} />
+      <PageStrip title={LOCK_TEXT.heading} />
       {notice === undefined ? null : (
         <FocusNotice
           key={notice}

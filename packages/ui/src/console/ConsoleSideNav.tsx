@@ -1,33 +1,47 @@
-// The side navigation of the console: the functions that the host gives (the server decides them
-// from the role), then a note. Under 60rem the CSS hides it until `open` is true (the Menu button).
+// The menu of the console: the functions that the host gives (the server decides them from the
+// role) in their groups (R1-161), then a note. An icon comes before each text. In a small menu the
+// CSS shows the text beside the icon on hover and on focus; the text stays the name of the link.
 // No client directive: it has no state.
 import type { ReactElement } from 'react';
-import { CONSOLE_FUNCTIONS, CONSOLE_TEXT, type ConsoleFunctionKey } from './text.js';
+import { Icon } from '../primitives/Icon.js';
+import { CONSOLE_TEXT, type ConsoleFunctionKey, consoleGroups } from './text.js';
 
 export interface ConsoleSideNavProps {
-  id: string;
-  /** Undefined before hydration: no data-open, so the side nav shows with no JavaScript. */
-  open?: boolean | undefined;
   items: readonly ConsoleFunctionKey[];
   current?: ConsoleFunctionKey | undefined;
+  /** False on a page below the current function. Default true. */
+  exact?: boolean | undefined;
 }
 
-export function ConsoleSideNav({ id, open, items, current }: ConsoleSideNavProps): ReactElement {
-  const shown = CONSOLE_FUNCTIONS.filter((f) => items.includes(f.key));
+export function ConsoleSideNav({
+  items,
+  current,
+  exact = true,
+}: ConsoleSideNavProps): ReactElement {
   return (
-    <nav className="rb-console-side" id={id} aria-label={CONSOLE_TEXT.navLabel} data-open={open}>
-      {shown.length === 0 ? null : (
-        <ul>
-          {shown.map((f) => (
-            <li key={f.key}>
-              <a href={f.href} aria-current={current === f.key ? 'page' : undefined}>
-                {f.label}
-              </a>
-            </li>
-          ))}
-        </ul>
-      )}
-      <p className="rb-small rb-muted rb-console-side-note">{CONSOLE_TEXT.sideNote}</p>
+    <nav className="rb-console-nav" aria-label={CONSOLE_TEXT.navLabel}>
+      {consoleGroups(items).map((group) => (
+        <div className="rb-console-nav-group" key={group.key}>
+          {/* Not a heading: the menu comes before the h1 of the page. */}
+          <div className="rb-console-nav-title" id={`rb-console-group-${group.key}`}>
+            {group.label}
+          </div>
+          <ul aria-labelledby={`rb-console-group-${group.key}`}>
+            {group.functions.map((f) => (
+              <li key={f.key}>
+                <a
+                  href={f.href}
+                  aria-current={current !== f.key ? undefined : exact ? 'page' : 'true'}
+                >
+                  <Icon name={f.icon} />
+                  <span>{f.label}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+      <p className="rb-console-side-note">{CONSOLE_TEXT.sideNote}</p>
     </nav>
   );
 }

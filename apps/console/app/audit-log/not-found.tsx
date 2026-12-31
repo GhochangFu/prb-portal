@@ -1,6 +1,6 @@
 // A database in the URL of the audit log that is not central and not a ready drive (404
 // drive_not_found of the admin group): status 404. The page never shows the value of the URL.
-import { PageHeader } from '@prb/ui';
+import { PageStrip } from '@prb/ui';
 import type { Metadata } from 'next';
 import { AUDIT_TEXT } from '../../lib/messages';
 
@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 export default function AuditNotFound() {
   return (
     <>
-      <PageHeader title={AUDIT_TEXT.driveNotFound} />
+      <PageStrip title={AUDIT_TEXT.driveNotFound} />
       <p>
         <a href="/audit-log">{AUDIT_TEXT.heading}</a>
       </p>

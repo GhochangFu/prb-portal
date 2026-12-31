@@ -2,7 +2,7 @@
 // allows for the staff member, with its published version and its version in progress. proxy.ts
 // checked the session and the function; the admin group checks the call again and gives only the
 // drives of the scope.
-import { DataTable, PageHeader } from '@prb/ui';
+import { DataTable, PageStrip } from '@prb/ui';
 import type { Metadata } from 'next';
 import type { ReactElement, ReactNode } from 'react';
 import { LangText } from '../../components/drives/VersionTable';
@@ -43,7 +43,7 @@ export default async function DrivesPage(): Promise<ReactElement> {
   const list = loadedValue(await getDrives(call.token, call.forward), PATH);
   return (
     <>
-      <PageHeader title={DRIVE_TEXT.listHeading} />
+      <PageStrip title={DRIVE_TEXT.listHeading} />
       <p>
         <a href="/drives/config-drafts">{DRAFT_TEXT.listHeading}</a>
       </p>

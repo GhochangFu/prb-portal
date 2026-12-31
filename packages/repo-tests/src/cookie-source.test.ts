@@ -65,6 +65,11 @@ const COOKIE_FILES: Record<string, Decision & { reason: string }> = {
     from: 'resolveDisplayPost',
     reason: 'the display cookies of @prb/ui',
   },
+  'apps/console/app/menu-size/route.ts': {
+    kind: 'passes',
+    from: 'resolveMenuSizePost',
+    reason: 'the size of the side menu of the console',
+  },
 };
 
 const HOW_TO =

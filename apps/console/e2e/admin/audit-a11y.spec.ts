@@ -4,7 +4,14 @@
 // too (audit-world.ts).
 import type { Page } from '@playwright/test';
 import { findReflowProblems } from '@prb/ui/testing';
-import { displayCookies, expectNoAxeViolations, THEMES, V1280, V320 } from '../helpers';
+import {
+  displayCookies,
+  expectConsoleNavigation,
+  expectNoAxeViolations,
+  THEMES,
+  V1280,
+  V320,
+} from '../helpers';
 import { auditWorld } from './audit-world';
 import { CHECKS_58, valuesTable } from './audit-pages';
 import { expect, test } from './fixtures';
@@ -248,9 +255,10 @@ test('TC-R1-28-84: the structure of the list page and the detail page', async ({
     await page.goto(path);
     await expect(page, path).toHaveTitle(title);
     await expect(page.locator('h1'), path).toHaveCount(1);
-    for (const role of ['banner', 'navigation', 'main', 'contentinfo'] as const) {
+    for (const role of ['banner', 'main', 'contentinfo'] as const) {
       await expect(page.getByRole(role), `${path} ${role}`).toHaveCount(1);
     }
+    await expectConsoleNavigation(page, path);
     expect(await structureProblems(page), path).toEqual([]);
   }
   const values = valuesTable(page);

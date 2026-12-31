@@ -4,7 +4,7 @@
 // the source of its draft and its files for git (R1-108), and the action controls. A drive code or a version that does not have its form gives 404 with no
 // call to the admin group. The console decides only which controls it shows (allows() of
 // @prb/staff); the admin group decides what is allowed. The notice of an action comes from the query (a closed list).
-import { Button, Notice, PageHeader, ReviewList } from '@prb/ui';
+import { Button, Notice, PageStrip, ReviewList } from '@prb/ui';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import type { ReactElement, ReactNode } from 'react';
@@ -288,7 +288,7 @@ export default async function VersionPage({
   const { recheck } = view;
   return (
     <>
-      <PageHeader title={DRIVE_TEXT.version(view.version)} meta={view.names?.en ?? code} />
+      <PageStrip title={DRIVE_TEXT.version(view.version)} meta={view.names?.en ?? code} />
       {shown === undefined || formError !== undefined ? null : (
         <StatusMessage notice={shown.notice} version={shown.version} />
       )}

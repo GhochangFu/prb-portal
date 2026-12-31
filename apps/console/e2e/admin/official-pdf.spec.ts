@@ -44,7 +44,7 @@ async function shoot(page: Page, name: string): Promise<void> {
     for (const width of [1366, 375]) {
       await page.setViewportSize({ width, height: 800 });
       await page.goto(PAGE);
-      await page.locator('.rb-display[data-open]').waitFor({ state: 'attached' });
+      await page.locator('.rb-console[data-ready]').waitFor({ state: 'attached' });
       await page.evaluate(() => document.fonts.ready.then(() => undefined));
       await page.screenshot({
         path: join(OUT, `console-${name}-${theme}-${String(width)}.png`),

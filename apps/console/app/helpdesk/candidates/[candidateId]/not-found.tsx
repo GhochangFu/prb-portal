@@ -1,6 +1,6 @@
 // A candidate in the URL that the admin group does not show to the staff member, or a text that is
 // not a candidate ID: status 404. The page never shows the value of the URL.
-import { PageHeader } from '@prb/ui';
+import { PageStrip } from '@prb/ui';
 import type { Metadata } from 'next';
 import { HELPDESK_TEXT } from '../../../../lib/messages';
 
@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 export default function HelpdeskCandidateNotFound() {
   return (
     <>
-      <PageHeader title={HELPDESK_TEXT.notFound} />
+      <PageStrip title={HELPDESK_TEXT.notFound} />
       <p>
         <a href="/helpdesk">{HELPDESK_TEXT.newSearch}</a>
       </p>

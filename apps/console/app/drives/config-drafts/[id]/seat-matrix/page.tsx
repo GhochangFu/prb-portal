@@ -3,7 +3,7 @@
 // as it is stored, also when the check refuses it. The admin group checks the role again and writes
 // the audit event of the read. With check=1 the page also runs the check of the present state and
 // shows the errors of the matrix at their fields. `rows` is only a number of empty rows.
-import { Button, DataTable, Notice, PageHeader } from '@prb/ui';
+import { Button, DataTable, Notice, PageStrip } from '@prb/ui';
 import type { Metadata } from 'next';
 import type { ReactElement } from 'react';
 import '../../../../../components/drive-drafts/drive-drafts.css';
@@ -169,7 +169,7 @@ export default async function SeatMatrixPage(props: Props): Promise<ReactElement
   const { matrix } = view;
   return (
     <>
-      <PageHeader title={DRAFT_TEXT.seatMatrix} meta={DRAFT_TEXT.draftHeading(draft.driveCode)} />
+      <PageStrip title={DRAFT_TEXT.seatMatrix} meta={DRAFT_TEXT.draftHeading(draft.driveCode)} />
       {notice === undefined || editable ? null : <DraftNotice notice={notice} />}
       <p>
         <a href={`/drives/config-drafts/${id}`}>{DRAFT_TEXT.backToDraftPage}</a>

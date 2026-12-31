@@ -72,19 +72,12 @@ test('TC-R1-24-76 PA1 signs in, changes the drive, refreshes and signs out with 
   expect(order[0]).toBe('Skip to main content');
   const email = order.indexOf('E-mail address');
   expect(order.slice(email)).toEqual(['E-mail address', 'Password', 'Sign in']);
-  // Between them: the display controls, then the brand link of the header (to /).
+  // Between them: the brand link of the header (to /), then the menu of the display settings. It is
+  // closed, so its buttons are not in the Tab order (R1-161).
   const between = order.slice(1, email);
-  const displayNames = await page
-    .getByRole('banner')
-    .locator('form button')
-    .evaluateAll((buttons) =>
-      buttons.map((b) =>
-        (b.getAttribute('aria-label') ?? b.textContent).replace(/\s+/g, ' ').trim(),
-      ),
-    );
-  expect(displayNames.length).toBeGreaterThan(0);
-  expect(between.slice(0, -1)).toEqual(displayNames);
-  expect(between.at(-1)).toMatch(/Admin console$/);
+  expect(between).toHaveLength(2);
+  expect(between[0]).toMatch(/Admin console$/);
+  expect(between[1]).toBe('Display settings');
   // R1-45: the link "Forgot your password?" comes next, after the form; Shift+Tab goes back.
   expect(await pressTo(page, 'Tab', 'Forgot your password?')).toEqual(['Forgot your password?']);
   expect(await pressTo(page, 'Shift+Tab', 'Sign in')).toEqual(['Sign in']);

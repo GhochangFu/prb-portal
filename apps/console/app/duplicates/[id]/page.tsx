@@ -5,7 +5,7 @@
 // gives 404 with no call to the admin group. The console decides only which forms it shows: the
 // admin group checks each action again, and writes the audit event of each read. The notice and
 // the form errors come from the query (closed lists).
-import { PageHeader } from '@prb/ui';
+import { PageStrip } from '@prb/ui';
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
@@ -249,7 +249,7 @@ export default async function DuplicatePairPage({
   const back = queue === null ? '/duplicates' : queueHref(queue, queue.cursor);
   return (
     <>
-      <PageHeader title={DUPLICATE_TEXT.pairHeading} />
+      <PageStrip title={DUPLICATE_TEXT.pairHeading} />
       {notice === undefined ? null : <DuplicateNotice notice={notice} />}
       <p>
         <a href={back}>{DUPLICATE_TEXT.backToQueue}</a>

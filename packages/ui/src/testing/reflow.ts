@@ -16,6 +16,9 @@ export function findReflowProblems(maxWidth: number): string[] {
   for (const element of Array.from(document.body.querySelectorAll('*'))) {
     // An element inside a scroll region can be wider: the region scrolls (a wide table).
     if (element.parentElement?.closest('[role="region"][tabindex="0"]')) continue;
+    // The bar with the groups of the console slides sideways on a phone (R1-161, owner answer Q2).
+    // Each group is also in the menu, and the focus brings a link of the bar on the screen.
+    if (element.parentElement?.closest('.rb-console-groups ul')) continue;
     const box = element.getBoundingClientRect();
     // Not visible, or visually hidden text for a screen reader (1 x 1 px).
     if (box.width <= 1 || box.height <= 1) continue;

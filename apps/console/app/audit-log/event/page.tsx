@@ -4,7 +4,7 @@
 // goes to the list of the Referer when it is the list page of the console, with the known
 // parameters only (planner decision D13). proxy.ts checked the session and audit.read; the admin
 // group checks each call again and writes the read event.
-import { Notice, PageHeader, ReviewList } from '@prb/ui';
+import { Notice, PageStrip, ReviewList } from '@prb/ui';
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import { forbidden, notFound, redirect } from 'next/navigation';
@@ -182,7 +182,7 @@ export default async function AuditEventPage({
       <a href={await backHref()}>{AUDIT_TEXT.backToList}</a>
     </p>
   );
-  const header = <PageHeader title={AUDIT_TEXT.eventHeading(target.id)} />;
+  const header = <PageStrip title={AUDIT_TEXT.eventHeading(target.id)} />;
   if (loaded.status !== 'ok') {
     return (
       <>

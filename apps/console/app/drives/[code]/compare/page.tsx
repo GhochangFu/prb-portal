@@ -2,7 +2,7 @@
 // then the 5 sections of the readable changes, each with a table or "No change". The same version
 // 2 times gives the form with the error (status 200) and no call of the compare. A missing or bad
 // value of `from` or `to`, or a version that the drive does not have, gives the form with no table.
-import { PageHeader } from '@prb/ui';
+import { PageStrip } from '@prb/ui';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import type { ReactElement } from 'react';
@@ -99,7 +99,7 @@ export default async function ComparePage({
   const name = list.names?.en ?? code;
   return (
     <>
-      <PageHeader
+      <PageStrip
         title={
           compare === undefined
             ? DRIVE_TEXT.compareHeading

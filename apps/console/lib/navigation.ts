@@ -3,7 +3,7 @@
 // permission alone: the admin group checks each call again. No 'server-only': the sign-in forms
 // use firstPath in the browser.
 import { allows, type GrantView, type Target } from '@prb/staff/catalogue';
-import { CONSOLE_FUNCTIONS, type ConsoleFunctionKey } from '@prb/ui';
+import { CONSOLE_FUNCTIONS, type ConsoleFunctionKey, consoleFunctionOf } from '@prb/ui';
 
 /** The functions that have a page. Later items add their keys. */
 export const BUILT_FUNCTIONS: readonly ConsoleFunctionKey[] = [
@@ -89,6 +89,18 @@ export function consoleNavigation(
     if (typeof rule !== 'string') return me.role === rule.role;
     return targets.some((target) => allows(me.role, grants, rule, target));
   });
+}
+
+/**
+ * The key of the menu item of a page (R1-161): the function whose page holds the path, when the
+ * staff member has it. /drives/<code> selects "Drive configuration".
+ */
+export function currentFunction(
+  path: string,
+  items: readonly ConsoleFunctionKey[] | undefined,
+): ConsoleFunctionKey | undefined {
+  const key = consoleFunctionOf(path)?.key;
+  return key !== undefined && items?.includes(key) === true ? key : undefined;
 }
 
 /**

@@ -228,7 +228,7 @@ test('TC-R1-108-52 and -53 the warnings of the dates, and the corrigendum of ver
     await expect(page.locator(`main input[value="${R.code}"]`)).toHaveCount(0);
     expect(Number(await valueOf(page, 'Version').textContent())).toBeGreaterThan(1);
     await expect(main).toContainText(R154);
-    await expect(main.locator('ol li')).toHaveCount(5);
+    await expect(main.locator('ol:not(.rb-console-trail) li')).toHaveCount(5);
   } finally {
     await page.context().close();
   }

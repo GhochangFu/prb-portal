@@ -5,7 +5,7 @@
 // (decision P5). The admin group checks the role again and writes the audit event of the read. The
 // notice of an action comes from the query (a closed list). With check=1 the page also runs the
 // check of the present state.
-import { PageHeader, ReviewList } from '@prb/ui';
+import { PageStrip, ReviewList } from '@prb/ui';
 import type { Metadata } from 'next';
 import type { ReactElement, ReactNode } from 'react';
 import { CheckResult, type ShownCheck } from '../../../../components/drive-drafts/CheckResult';
@@ -108,7 +108,7 @@ export default async function DraftPage({
   const inForm = editable && Object.keys(tokens).some((part) => notice === `${part}-saved`);
   return (
     <>
-      <PageHeader title={DRAFT_TEXT.draftHeading(draft.driveCode)} />
+      <PageStrip title={DRAFT_TEXT.draftHeading(draft.driveCode)} />
       {notice === undefined || inForm ? null : <DraftNotice notice={notice} />}
       <p>
         <a href="/drives/config-drafts">{DRAFT_TEXT.backToList}</a>

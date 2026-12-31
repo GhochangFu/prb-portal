@@ -1,6 +1,6 @@
 // The second step of the sign-in (proxy.ts: only with a pending cookie): the code of the
 // authenticator app or a recovery code.
-import { PageHeader } from '@prb/ui';
+import { PageStrip } from '@prb/ui';
 import type { Metadata } from 'next';
 import { CodeForm } from '../../../components/sign-in/CodeForm';
 import { readReturnTo } from '../../../lib/return-to';
@@ -12,7 +12,8 @@ export default async function CodePage({ searchParams }: { searchParams: SearchP
   const params = await searchParams;
   return (
     <>
-      <PageHeader
+      <PageStrip
+        icon="shield"
         title="Enter the code"
         lead="Open the authenticator app on your phone and type the 6-digit code for the console."
       />

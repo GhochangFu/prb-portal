@@ -16,19 +16,26 @@ import { CONSOLE9, S } from '../src/fixtures/sample.js';
 
 const DISPLAY = { theme: 'light', textSize: 100 } as const;
 
-// The labels of the side navigation: the 9 functions of CONSOLE9 (design §11.2) and, after the
-// duplicate check, the held applications of R1-68 (design §7, owner answer OQ10) and the 2
-// functions of the contact changes of R1-105, and the messages of R1-114; after the templates, the master data of R1-107.
+// The labels of the side navigation (R1-161): the 9 functions of CONSOLE9 (design §11.2), the held
+// applications (R1-68), the contact changes (R1-105), the master data (R1-107) and the messages
+// (R1-114), in the order of the groups of the menu.
 const LABELS = [
-  ...CONSOLE9.slice(0, 6),
+  'Dashboard',
+  'Drive configuration',
+  'Seat matrix',
+  'Master data',
+  'Helpdesk search',
+  'Duplicate check',
   'Held applications',
+  'Payment reconciliation',
   'Contact changes',
   'Contact change requests',
   'Messages',
-  ...CONSOLE9.slice(6, 7),
-  'Master data',
-  ...CONSOLE9.slice(7),
+  'Templates',
+  'Staff accounts',
+  'Audit log',
 ];
+const GROUPS = ['Overview', 'Recruitment', 'Applications', 'Candidate contact', 'Administration'];
 
 const STATS = [
   { label: 'Registrations', count: 184233, today: 2140 },
@@ -89,19 +96,20 @@ function signedOut(): ReactElement {
 describe('CONSOLE_FUNCTIONS', () => {
   it('TC-R1-38-68 has the 9 functions of CONSOLE9, Held applications, the contact changes and Master data in order, with their paths', () => {
     expect(CONSOLE_FUNCTIONS.map((f) => f.label)).toEqual(LABELS);
+    for (const label of CONSOLE9) expect(LABELS).toContain(label);
     expect(CONSOLE_FUNCTIONS.map((f) => f.key)).toEqual([
       'dashboard',
       'drives',
       'seats',
+      'masters',
       'helpdesk',
-      'payments',
       'duplicates',
       'holds',
+      'payments',
       'contact-changes',
       'contact-requests',
       'messages',
       'templates',
-      'masters',
       'staff',
       'audit',
     ]);
@@ -109,15 +117,15 @@ describe('CONSOLE_FUNCTIONS', () => {
       '/dashboard',
       '/drives',
       '/seat-matrix',
+      '/master-data',
       '/helpdesk',
-      '/payments',
       '/duplicates',
       '/holds',
+      '/payments',
       '/contact-changes',
       '/contact-changes/requests',
       '/messages',
       '/templates',
-      '/master-data',
       '/staff',
       '/audit-log',
     ]);
@@ -167,32 +175,33 @@ describe('ConsoleShell', () => {
     const user = one(host, '.rb-header-user');
     expect(one(user, '.rb-header-user-name').textContent).toBe('Sourav Pal');
     expect(one(user, '.rb-header-user-id').textContent).toBe('PRB admin');
-    const signOut = one(user, 'a');
+    const signOut = one(host, 'header a.rb-console-signout');
     expect(signOut.textContent).toBe('Sign out');
     expect(signOut.getAttribute('href')).toBe('/sign-out');
 
     // The Menu button controls the side navigation.
-    const menu = one(host, 'button.rb-menu-btn');
+    const menu = one(host, 'button.rb-console-burger');
     expect(menu.textContent).toBe('Menu');
     expect(menu.getAttribute('aria-expanded')).toBe('false');
 
-    // The side navigation: 11 links in the order of LABELS, only Dashboard is current.
-    const nav = one(host, 'nav');
-    expect(nav.className).toBe('rb-console-side');
-    expect(nav.getAttribute('aria-label')).toBe('Console');
+    // The side navigation: the links in the order of LABELS, only Dashboard is current.
+    const nav = one(host, 'nav[aria-label="Console"]');
+    const side = one(host, '.rb-console-side');
+    expect(side.contains(nav)).toBe(true);
     // Server markup: no data-open and a hidden Menu button (no JavaScript: the side nav shows).
-    expect(nav.hasAttribute('data-open')).toBe(false);
+    expect(side.hasAttribute('data-open')).toBe(false);
     expect(menu.hasAttribute('hidden')).toBe(true);
-    expect(menu.getAttribute('aria-controls')).toBe(nav.id);
-    expect(nav.parentElement?.className).toBe('rb-console-layout');
+    expect(menu.getAttribute('aria-controls')).toBe(side.id);
+    expect(side.parentElement?.className).toBe('rb-console-layout');
     const links = [...nav.querySelectorAll('ul > li > a')];
     expect(texts(links)).toEqual(LABELS);
     expect(links.map((a) => a.getAttribute('href'))).toEqual(CONSOLE_FUNCTIONS.map((f) => f.href));
-    expect(texts(host.querySelectorAll('[aria-current]'))).toEqual(['Dashboard']);
-    expect(one(host, '[aria-current]').getAttribute('aria-current')).toBe('page');
+    expect(texts(nav.querySelectorAll('.rb-console-nav-title'))).toEqual(GROUPS);
+    expect(texts(nav.querySelectorAll('[aria-current]'))).toEqual(['Dashboard']);
+    expect(one(nav, '[aria-current]').getAttribute('aria-current')).toBe('page');
     const note = one(nav, 'p');
     expect(note.textContent).toBe('You see only the functions of your role.');
-    expect(note.className).toBe('rb-small rb-muted rb-console-side-note');
+    expect(note.className).toBe('rb-console-side-note');
 
     // One main, the target of the skip link.
     const main = one(host, 'main');
@@ -209,9 +218,11 @@ describe('ConsoleShell', () => {
       'Every action is written to the audit log',
     ]);
 
-    // The utility bar: the skip link and the display settings, no language switch.
-    const utility = one(host, 'header .rb-utility');
-    expect(one(utility, 'a[href="#main"]').textContent).toBe('Skip to main content');
+    // The skip link is the first link; the display settings have no language switch.
+    expect(host.querySelector('a')?.getAttribute('href')).toBe('#main');
+    const utility = one(host, 'header .rb-console-display');
+    expect(one(utility, 'summary').textContent).toBe('Display settings');
+    expect(one(host, 'header a[href="#main"]').textContent).toBe('Skip to main content');
     expect(one(utility, '[role="group"][aria-label="Text size"]')).toBeTruthy();
     expect(one(utility, '[role="group"][aria-label="Colour theme"]')).toBeTruthy();
     expect(host.querySelectorAll('[aria-label="Language"]')).toHaveLength(0);
@@ -221,10 +232,13 @@ describe('ConsoleShell', () => {
   });
 
   it('TC-R1-38-68 renders the side navigation and the drive switch alone', () => {
-    const nav = dom(<ConsoleSideNav id="side" open items={['helpdesk', 'audit']} />);
+    const nav = dom(<ConsoleSideNav items={['helpdesk', 'audit']} />);
     const side = one(nav, 'nav');
-    expect(side.id).toBe('side');
-    expect(side.getAttribute('data-open')).toBe('true');
+    // A group with no function has no title.
+    expect(texts(side.querySelectorAll('.rb-console-nav-title'))).toEqual([
+      'Applications',
+      'Administration',
+    ]);
     expect(texts(side.querySelectorAll('a'))).toEqual(['Helpdesk search', 'Audit log']);
     expect(side.querySelectorAll('[aria-current]')).toHaveLength(0);
 
@@ -244,13 +258,17 @@ describe('ConsoleShell', () => {
     }
   });
 
-  it('TC-R1-38-69 (b) with no function has no list and no Menu button', () => {
+  it('TC-R1-38-69 (b) with no function has no list and no group; Menu stays for "Sign out" on a phone', () => {
     const host = dom(signedIn([]));
     const nav = one(host, 'nav[aria-label="Console"]');
     expect(nav.querySelectorAll('ul')).toHaveLength(0);
     expect(nav.querySelectorAll('a')).toHaveLength(0);
-    expect(host.querySelectorAll('button.rb-menu-btn')).toHaveLength(0);
-    expect(texts(host.querySelectorAll('button'))).not.toContain('Menu');
+    expect(nav.querySelectorAll('.rb-console-nav-title')).toHaveLength(0);
+    expect(host.querySelectorAll('nav')).toHaveLength(1);
+    const menu = one(host, 'button.rb-console-burger');
+    const side = one(host, '.rb-console-side');
+    expect(menu.getAttribute('aria-controls')).toBe(side.id);
+    expect(one(side, '.rb-console-account a').getAttribute('href')).toBe('/sign-out');
   });
 
   it('TC-R1-38-69 (c) throws for a key outside the closed list', () => {
@@ -269,7 +287,7 @@ describe('ConsoleShell', () => {
     expect(host.querySelectorAll('nav')).toHaveLength(0);
     expect(host.querySelectorAll('select')).toHaveLength(0);
     expect(host.querySelectorAll('.rb-console-drive')).toHaveLength(0);
-    expect(host.querySelectorAll('button.rb-menu-btn')).toHaveLength(0);
+    expect(host.querySelectorAll('.rb-console-burger, .rb-console-side')).toHaveLength(0);
     for (const label of LABELS) {
       expect(count(host.textContent, label), label).toBe(0);
     }
@@ -286,7 +304,7 @@ describe('ConsoleShell', () => {
 
     const main = one(host, 'main');
     expect(main.id).toBe('main');
-    expect(main.className).toBe('rb-page rb-narrow');
+    expect(main.className).toBe('rb-console-auth');
     expect(main.getAttribute('tabindex')).toBe('-1');
     expect(texts(host.querySelectorAll('footer .rb-footer-base > span'))).toEqual([
       'West Bengal Police Recruitment Board: admin console',
@@ -320,7 +338,7 @@ describe('FigureRow', () => {
 
     expect(html).not.toContain(' style="');
     const dl = one(host, 'dl');
-    // `.rb-console-stats dd` sets `font-variant-numeric: tabular-nums` (additions.css).
+    // `.rb-console-stats dd` sets `font-variant-numeric: tabular-nums` (console.css).
     expect(dl.className).toBe('rb-console-stats');
     const rows = [...dl.children];
     expect(rows.map((r) => r.tagName.toLowerCase())).toEqual(['div', 'div', 'div', 'div']);

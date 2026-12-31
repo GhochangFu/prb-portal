@@ -4,7 +4,7 @@
 // that is already there keeps its form: a second send ends the sessions when the first one failed
 // after the change was saved. A new permission has 2 steps: the permission, then its scope. The
 // admin group checks each change again. The form errors come from the query (a closed list).
-import { Notice, PageHeader } from '@prb/ui';
+import { Notice, PageStrip } from '@prb/ui';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import type { ReactElement } from 'react';
@@ -145,7 +145,7 @@ export default async function StaffActionPage({
   const { call, loaded } = await readStaffAccount(id);
   const account = loadedValue(loaded, staffHref(id));
   const view = viewOf(call.me, account, action, await searchParams);
-  const header = <PageHeader title={STAFF_TEXT.actions[action].heading} />;
+  const header = <PageStrip title={STAFF_TEXT.actions[action].heading} />;
   if (view.kind !== 'form') {
     return (
       <>

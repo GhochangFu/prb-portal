@@ -120,7 +120,7 @@ if ((process.env.R1_108_SCREENS ?? '') !== '') {
               await open(page, paths, second.page);
               await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
               if (!PLAIN.includes(name)) {
-                await page.locator('.rb-display[data-open]').waitFor({ state: 'attached' });
+                await page.locator('.rb-console[data-ready]').waitFor({ state: 'attached' });
               }
               await page.evaluate(() => document.fonts.ready.then(() => undefined));
               const file = `${name}-${theme}-${String(viewport.width)}.png`;

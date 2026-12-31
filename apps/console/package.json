@@ -4,8 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "node ../../packages/ui/scripts/copy-assets.mjs public && next build",
-    "dev": "node ../../packages/ui/scripts/copy-assets.mjs public && next dev",
+    "build": "node ../../packages/ui/scripts/copy-assets.mjs public --console && next build",
+    "dev": "node ../../packages/ui/scripts/copy-assets.mjs public --console && next dev",
     "start": "next start",
     "lint": "next typegen && eslint .",
     "typecheck": "next typegen && tsc -p tsconfig.json --noEmit",

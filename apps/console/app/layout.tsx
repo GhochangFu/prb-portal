@@ -1,10 +1,18 @@
 import '@prb/ui/styles.css';
 import '@prb/ui/fonts.css';
-import { CONSOLE_FUNCTIONS, ConsoleShell, htmlDisplayAttributes } from '@prb/ui';
+import '@prb/ui/console.css';
+import { htmlDisplayAttributes } from '@prb/ui';
 import type { Metadata } from 'next';
 import { cookies, headers } from 'next/headers';
 import type { ReactNode } from 'react';
-import { BUILT_FUNCTIONS, consoleNavigation, langOf, roleLabel } from '../lib/navigation';
+import {
+  BUILT_FUNCTIONS,
+  consoleNavigation,
+  currentFunction,
+  langOf,
+  roleLabel,
+} from '../lib/navigation';
+import { ConsoleFrame } from '../components/ConsoleFrame';
 import { RequestIdProvider } from '../components/RequestId';
 import { SessionWarning } from '../components/session/SessionWarning';
 import { sessionWarningSeconds } from '../lib/console-env';
@@ -22,27 +30,24 @@ export const metadata: Metadata = {
 
 // The console shell. On a session page proxy.ts gives the staff member of the admin group
 // (GET /admin/v1/me) in the header x-prb-staff: the shell then shows the name, the role and the
-// functions of the role. With no staff member: the signed-out form. English only (owner answer 9).
+// functions of the role, and the item of the page is selected. With no staff member: the signed-out form. English only (owner answer 9).
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const requestHeaders = await headers();
   const requestCookies = await cookies();
-  const { path, display } = readShellContext(
+  const { path, display, menuSize } = readShellContext(
     (name) => requestHeaders.get(name),
     (name) => requestCookies.get(name)?.value,
   );
   const me = staffOfRequest((name) => requestHeaders.get(name));
   const requestId = requestIdOfRequest((name) => requestHeaders.get(name));
   const items = me === undefined ? undefined : consoleNavigation(me, BUILT_FUNCTIONS);
-  const pathname = path.split(/[?#]/, 1)[0];
-  const current = CONSOLE_FUNCTIONS.find(
-    (f) => items?.includes(f.key) === true && f.href === pathname,
-  )?.key;
   return (
     <html lang="en" {...htmlDisplayAttributes(display)}>
-      <body data-request-id={requestId}>
-        <ConsoleShell
+      <body className="rb-console" data-request-id={requestId}>
+        <ConsoleFrame
           path={path}
           display={display}
+          menuSize={menuSize}
           staff={
             me === undefined
               ? undefined
@@ -55,10 +60,10 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
                 }
           }
           items={items}
-          current={current}
+          current={currentFunction(path, items)}
         >
           <RequestIdProvider value={requestId}>{children}</RequestIdProvider>
-        </ConsoleShell>
+        </ConsoleFrame>
         {/* R1-52: the warning before the end of the session, only on a page with a session. */}
         {me === undefined ? null : <SessionWarning warningSeconds={sessionWarningSeconds()} />}
       </body>

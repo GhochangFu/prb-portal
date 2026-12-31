@@ -130,7 +130,11 @@ for (const { fixture, params, menu } of REFLOW) {
     if (menu) {
       const button = page.getByRole('button', { name: 'Menu' });
       await button.click();
-      await expect(button).toHaveAttribute('aria-expanded', 'true');
+      // The page behind the drawer of the console is inert, so its button has no role (R1-161).
+      if (fixture === 'console-shell') {
+        expect(await page.evaluate(findReflowProblems, 320)).toEqual([]);
+        await page.getByRole('button', { name: 'Close the menu' }).click();
+      } else await expect(button).toHaveAttribute('aria-expanded', 'true');
     }
     expect(await page.evaluate(findReflowProblems, 320)).toEqual([]);
   });

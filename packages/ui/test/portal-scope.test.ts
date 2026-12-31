@@ -145,7 +145,12 @@ describe('the portal scope', () => {
     for (const app of ['console', 'portal']) {
       const layout = readText(join(repoDir, `apps/${app}/app/layout.tsx`));
       const cssImports = [...layout.matchAll(/import\s+'([^']+\.css)';/g)].map((m) => m[1]);
-      expect(cssImports, app).toEqual(['@prb/ui/styles.css', '@prb/ui/fonts.css']);
+      expect(cssImports, app).toEqual([
+        '@prb/ui/styles.css',
+        '@prb/ui/fonts.css',
+        // R1-161: the look of the console. The portal does not load it.
+        ...(app === 'console' ? ['@prb/ui/console.css'] : []),
+      ]);
     }
 
     const portalClass = rootClassOf(

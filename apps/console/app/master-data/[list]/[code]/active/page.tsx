@@ -2,7 +2,7 @@
 // a super admin. It shows where the row is in use before the confirm button. A row that must stay
 // active (West Bengal, a commissionerate that a police station names) has the reason and no form.
 // The admin group checks the permission and the rules again below its lock.
-import { Notice, PageHeader } from '@prb/ui';
+import { Notice, PageStrip } from '@prb/ui';
 import type { Metadata } from 'next';
 import { forbidden } from 'next/navigation';
 import type { ReactElement } from 'react';
@@ -79,7 +79,7 @@ export default async function MasterActivePage({
   if (detail === undefined) {
     return (
       <>
-        <PageHeader title={masterWordOf(list)} />
+        <PageStrip title={masterWordOf(list)} />
         <MasterUnavailable requestId={call.forward.requestId} />
         {back}
       </>
@@ -89,7 +89,7 @@ export default async function MasterActivePage({
   const inVersions = (use.driveVersions ?? []).length > 0;
   return (
     <>
-      <PageHeader
+      <PageStrip
         title={MASTER_TEXT.statusTitle(actionOf(row.active), masterRefText(row))}
         meta={masterWordOf(list)}
         {...(inactiveBlock === null ? { lead: leadOf(list, row.active, parentInactive) } : {})}

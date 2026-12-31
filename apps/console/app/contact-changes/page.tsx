@@ -2,7 +2,7 @@
 // finder has its own page and shows only the data of the task. The page makes no call: proxy.ts
 // checked the session and candidate.contact_change; the form sends each search to
 // POST /contact-changes/find, and the admin group checks it again and writes the audit event.
-import { PageHeader } from '@prb/ui';
+import { PageStrip } from '@prb/ui';
 import type { Metadata } from 'next';
 import type { ReactElement } from 'react';
 import { FindForm } from '../../components/contact/FindForm';
@@ -17,7 +17,7 @@ export default async function ContactChangesPage(): Promise<ReactElement> {
   const call = await pageCall(FIND_PATH);
   return (
     <>
-      <PageHeader title={CONTACT_TEXT.findHeading} lead={CONTACT_TEXT.findLead} />
+      <PageStrip title={CONTACT_TEXT.findHeading} lead={CONTACT_TEXT.findLead} />
       <FindForm token={contactFindTokenOf(call.token)} />
     </>
   );

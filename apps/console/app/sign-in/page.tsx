@@ -2,7 +2,7 @@
 // query notice shows a notice of a closed list (planner decision D3); the query returnTo is the
 // page after the sign-in (only a path of the console). R1-45: the link to the password reset comes
 // after the form.
-import { Notice, PageHeader } from '@prb/ui';
+import { Notice, PageStrip } from '@prb/ui';
 import type { Metadata } from 'next';
 import { SignInForm } from '../../components/sign-in/SignInForm';
 import { noticeText, TEXT } from '../../lib/messages';
@@ -17,7 +17,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Searc
   const notice = noticeText(key);
   return (
     <>
-      <PageHeader title="Sign in" lead="Sign in with your staff account." />
+      <PageStrip icon="lock" title="Sign in" lead="Sign in with your staff account." />
       {notice === undefined ? null : key === 'password-reset' ? (
         // R1-45: the end of the password reset is announced (role="status").
         <Notice tone="success" announce>

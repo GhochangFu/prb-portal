@@ -2,7 +2,7 @@
 // does not contain, the check of the present state, the state of the drive database with the step
 // of the operator, and for a super admin the form. The admin group checks all of it again. After a
 // missing reason the query has a code of a closed list, never the typed text.
-import { Notice, PageHeader } from '@prb/ui';
+import { Notice, PageStrip } from '@prb/ui';
 import type { Metadata } from 'next';
 import type { ReactElement } from 'react';
 import '../../../../../components/drive-drafts/drive-drafts.css';
@@ -63,7 +63,7 @@ export default async function DraftSendPage({
     draftTokenOf(call.token, id, action);
   return (
     <>
-      <PageHeader
+      <PageStrip
         title={DRAFT_TEXT.sendHeading}
         meta={DRAFT_TEXT.draftHeading(draft.driveCode)}
         {...(open ? { lead: DRAFT_TEXT.sendLead(draft.driveCode, draft.version) } : {})}

@@ -15,10 +15,10 @@ export interface ShellSizes {
   rootClass: string;
   /** The number of .rb-portal elements. */
   portalCount: number;
-  /** The box height of the first .rb-header. */
+  /** The box height of the first header bar. */
   headerHeight: number;
   headerPaddingBottom: string;
-  /** The box height of header.rb-banner. */
+  /** The box height of the banner. */
   bannerHeight: number;
   /** Top, right, bottom, left padding of main#main. */
   mainPadding: string[];
@@ -37,8 +37,8 @@ export function readShellSizes(): ShellSizes {
   const root = document.querySelector('.rb-root');
   if (root === null) throw new Error('no .rb-root');
   const rootStyle = getComputedStyle(root);
-  const header = document.querySelector('.rb-header');
-  const banner = document.querySelector('header.rb-banner');
+  const header = document.querySelector('.rb-header, .rb-console-head');
+  const banner = document.querySelector('header.rb-banner, header.rb-console-head');
   const main = document.querySelector('main#main');
   const mainStyle = main === null ? undefined : getComputedStyle(main);
   const visible = (element: Element): boolean => {

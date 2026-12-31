@@ -136,39 +136,81 @@ test('TC-R1-38-65 the session warning is a modal dialog that keeps and returns t
   await expect(opener).toBeFocused();
 });
 
-test('TC-R1-38-71 the console side navigation goes behind Menu under 960 px', async ({ page }) => {
-  const side = page.getByRole('navigation', { name: 'Console' });
-  const menu = page.getByRole('button', { name: 'Menu' });
+test('TC-R1-38-71 the side menu is full, small or behind Menu by the width of the screen', async ({
+  page,
+}) => {
+  const side = page.locator('.rb-console-side');
+  const nav = page.getByRole('navigation', { name: 'Console' });
+  const menu = page.getByRole('button', { name: 'Menu', exact: true });
 
-  for (const width of [1280, 960]) {
+  // R1-161, owner answer Q3.
+  for (const [width, size] of [
+    [1280, 240],
+    [1200, 240],
+    [1199, 64],
+    [768, 64],
+  ] as const) {
     await page.setViewportSize({ width, height: 800 });
     await open(page, 'console-shell');
-    await expect(side, String(width)).toBeVisible();
-    const box = await side.boundingBox();
-    expect(box?.x, String(width)).toBe(0);
-    expect(box?.width, String(width)).toBe(256);
+    await expect(nav, String(width)).toBeVisible();
+    expect((await side.boundingBox())?.width, String(width)).toBe(size);
     await expect(menu, String(width)).toBeHidden();
   }
 
-  await page.setViewportSize({ width: 959, height: 800 });
+  await page.setViewportSize({ width: 767, height: 800 });
   await open(page, 'console-shell');
   await expect(side).toBeHidden();
   await expect(menu).toBeVisible();
   await expect(menu).toHaveAttribute('aria-expanded', 'false');
-  const drive = await page.locator('.rb-console-drive').boundingBox();
-  const content = await page.locator('.rb-console-header-in').evaluate((element) => {
-    const box = element.getBoundingClientRect();
-    const style = getComputedStyle(element);
-    return box.width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-  });
-  expect(Math.abs((drive?.width ?? 0) - content)).toBeLessThanOrEqual(1);
 
   await menu.click();
-  await expect(menu).toHaveAttribute('aria-expanded', 'true');
-  const links = side.getByRole('link');
+  const links = nav.getByRole('link');
   // R1-68: + Held applications; R1-105: + 2 of the contact changes; R1-107: + Master data; R1-114: + Messages
   await expect(links).toHaveCount(14);
   for (const link of await links.all()) await expect(link).toBeVisible();
+  const close = page.getByRole('button', { name: 'Close the menu' });
+  await expect(close).toBeFocused();
+  // The page behind the drawer does not take the focus.
+  for (let i = 0; i < 20; i += 1) {
+    await page.keyboard.press('Tab');
+    const out = await page.evaluate(
+      () => document.activeElement?.closest('header, main, footer, .rb-console-groups') != null,
+    );
+    expect(out, `Tab ${String(i + 1)}`).toBe(false);
+  }
+  await page.keyboard.press('Escape');
+  await expect(side).toBeHidden();
+  await expect(menu).toBeFocused();
+});
+
+test('TC-R1-161-10 the small menu shows the name of an icon for the pointer and the keyboard', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await open(page, 'console-shell');
+  const link = page.getByRole('link', { name: 'Audit log' });
+  const name = link.locator('span');
+  const shown = async (): Promise<boolean> => ((await name.boundingBox())?.width ?? 0) > 20;
+  expect(await shown()).toBe(false);
+  await link.hover();
+  await expect.poll(shown).toBe(true);
+  // The name is on the screen and nothing covers it.
+  const box = await name.boundingBox();
+  expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(1024);
+  const top = await name.evaluate((element) => {
+    const { x, y, width, height } = element.getBoundingClientRect();
+    return document.elementFromPoint(x + width / 2, y + height / 2) === element;
+  });
+  expect(top).toBe(true);
+  // WCAG 1.4.13: Escape hides it, and the pointer can go on it.
+  await page.keyboard.press('Escape');
+  await expect.poll(shown).toBe(false);
+  await page.mouse.move(600, 400);
+  await page.keyboard.press('Tab');
+  for (let i = 0; i < 60 && !(await link.evaluate((e) => e === document.activeElement)); i += 1) {
+    await page.keyboard.press('Tab');
+  }
+  await expect.poll(shown).toBe(true);
 });
 
 test('TC-R1-38-79 reduced motion stops the spinner, the skeleton and the transitions', async ({
@@ -327,7 +369,7 @@ test('TC-R1-38-81 the recipe corrections hold in the browser', async ({ page }) 
   );
 });
 
-test('R1-96 header: no wave band; the console has an orange line, High contrast a plain header', async ({
+test('R1-96 header: no wave band; the console has a plain header, High contrast an edge', async ({
   page,
 }) => {
   for (const viewport of [V1280, V390]) {
@@ -338,7 +380,7 @@ test('R1-96 header: no wave band; the console has an orange line, High contrast 
       await expect(page.locator('.rb-wave'), label).toHaveCount(0);
 
       await open(page, 'console-shell', { theme });
-      const header = await page.locator('.rb-header').evaluate((element) => {
+      const header = await page.locator('.rb-console-head').evaluate((element) => {
         const style = getComputedStyle(element);
         return {
           image: style.backgroundImage,
@@ -351,7 +393,7 @@ test('R1-96 header: no wave band; the console has an orange line, High contrast 
         image: 'none',
         paddingBottom: '0px',
         border: theme === 'contrast' ? '1px' : '0px',
-        shadow: theme === 'contrast' ? 'none' : 'rgb(181, 68, 12) 0px -4px 0px 0px inset',
+        shadow: 'none',
       });
     }
   }

@@ -73,11 +73,11 @@ describe('the functions of the audit log pages', () => {
     const all = [
       'dashboard',
       'drives',
+      'masters',
       'duplicates',
       'holds',
       'contact-changes',
       'messages',
-      'masters',
       'audit',
     ];
     // R1-25 adds the helpdesk search (helpdesk.search: super_admin, and prb_user with a grant),
@@ -86,13 +86,13 @@ describe('the functions of the audit log pages', () => {
       'dashboard',
       'drives',
       'seats',
+      'masters',
       'helpdesk',
       'duplicates',
       'holds',
       'contact-changes',
       'contact-requests',
       'messages',
-      'masters',
       'staff',
       'audit',
     ]);

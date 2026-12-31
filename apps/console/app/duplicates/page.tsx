@@ -4,7 +4,7 @@
 // bad form) shows the form with the ErrorSummary (status 200) and makes no call to the admin
 // group; a 400 of the admin group shows the same. proxy.ts checked the session and
 // duplicate.read; the admin group checks each call again and writes the audit event of the read.
-import { EmptyState, ErrorSummary, Notice, PageHeader } from '@prb/ui';
+import { EmptyState, ErrorSummary, Notice, PageStrip } from '@prb/ui';
 import type { Metadata } from 'next';
 import { forbidden, redirect } from 'next/navigation';
 import { cache, type ReactElement } from 'react';
@@ -113,7 +113,7 @@ export default async function DuplicateQueuePage({
   searchParams: SearchParams;
 }): Promise<ReactElement> {
   const state = await readState(keyOf(await searchParams));
-  const header = <PageHeader title={DUPLICATE_TEXT.heading} />;
+  const header = <PageStrip title={DUPLICATE_TEXT.heading} />;
   const badFilter = [{ field: 'status', message: DUPLICATE_TEXT.badFilter }];
   if (state.kind === 'bad-query') {
     return (

@@ -41,7 +41,7 @@ async function main(): Promise<void> {
   if (dev) {
     const copy = spawnSync(
       process.execPath,
-      ['../../packages/ui/scripts/copy-assets.mjs', 'public'],
+      ['../../packages/ui/scripts/copy-assets.mjs', 'public', '--console'],
       { cwd: appDir, stdio: 'inherit' },
     );
     if (copy.status !== 0) throw new Error('copy-assets failed');
