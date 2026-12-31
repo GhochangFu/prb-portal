@@ -54,7 +54,9 @@ export function checkTypedName(value: string, lang: Lang): Checked<string> {
 
 /** Bengali letters on the English page. The stored name (null: none) stays accepted. */
 export function isNewBengaliName(typed: string, stored: string | null, lang: Lang): boolean {
-  return lang === 'en' && BENGALI.test(typed) && typed.normalize('NFC') !== stored;
+  if (lang !== 'en' || !BENGALI.test(typed)) return false;
+  const name = checkName(typed);
+  return !name.ok || name.value !== stored;
 }
 
 // The date of birth rule of packages/accounts/src/rules/date-of-birth.ts.
