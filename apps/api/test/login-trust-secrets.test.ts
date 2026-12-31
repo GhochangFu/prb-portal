@@ -137,7 +137,7 @@ describe('no trust value in an output', () => {
       ).toBe(204);
       // TC-R1-70-31: the password reset of A2 on D3.
       w.at(300);
-      const reset = await resetOn(c, w, d3, '9876500002', '9876500002', P1, IPC);
+      const reset = await resetOn(c, w, d3, '9876500002', '9876500002', P1, IPC, '1999-01-31');
       answers.push(...reset);
 
       expect(values.length).toBeGreaterThanOrEqual(6);

@@ -198,9 +198,10 @@ function validBodies(): Record<string, unknown> {
     [`POST ${REG_COMPLETE}`]: { registrationId: randomToken(), password: P3 },
     [`POST ${SESSION}`]: { login: '9876500001', password: P1 },
     [`POST ${RESET_OTP}`]: { login: '9876500001' },
-    [`POST ${RESET_VERIFY}`]: { login: '9876500001', code: '482913' },
+    [`POST ${RESET_VERIFY}`]: { login: '9876500001', dateOfBirth: '2003-08-14', code: '482913' },
     [`POST ${RESET_COMPLETE}`]: {
       login: '9876500001',
+      dateOfBirth: '2003-08-14',
       verificationToken: token,
       newPassword: P3,
     },
@@ -489,11 +490,21 @@ describe('the routes of the candidate group', () => {
     expect(await otp.checkVerification({ ...target, token: t1 })).toBe(true);
     expect(await otp.checkVerification({ ...target, token: t1b })).toBe(true);
     const byOldMobile = await c.send('post', RESET_COMPLETE, {
-      body: { login: '9876500001', verificationToken: t1, newPassword: P3 },
+      body: {
+        login: '9876500001',
+        dateOfBirth: '2003-08-14',
+        verificationToken: t1,
+        newPassword: P3,
+      },
     });
     expectError(byOldMobile, 422, 'verification_invalid');
     const byNumber = await c.send('post', RESET_COMPLETE, {
-      body: { login: 'WBPRB26R0000001', verificationToken: t1b, newPassword: P3 },
+      body: {
+        login: 'WBPRB26R0000001',
+        dateOfBirth: '2003-08-14',
+        verificationToken: t1b,
+        newPassword: P3,
+      },
     });
     expectError(byNumber, 422, 'verification_invalid');
 

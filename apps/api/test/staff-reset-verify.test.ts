@@ -135,7 +135,7 @@ describe('POST /admin/v1/password-reset/verify', () => {
       const res = await request(candidate.getHttpServer() as Parameters<typeof request>[0])
         .post('/candidate/v1/password-reset/verify')
         .set('Origin', 'https://portal.prb.example.test')
-        .send({ login: PA1, code: c1 });
+        .send({ login: PA1, dateOfBirth: '2003-08-14', code: c1 });
       expectError(res, 400, 'bad_request');
       expect(JSON.stringify(res.body)).not.toContain('verificationToken');
     } finally {

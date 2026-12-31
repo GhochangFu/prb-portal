@@ -149,7 +149,12 @@ describe('no secret in the outputs of the login limit', () => {
       w.at(70);
       const token = await w.tok('password_reset', 'sms', '9876500001', { direct: true });
       const reset = await c.send('post', RESET_COMPLETE, {
-        body: { login: '9876500001', verificationToken: token, newPassword: P3 },
+        body: {
+          login: '9876500001',
+          dateOfBirth: '2003-08-14',
+          verificationToken: token,
+          newPassword: P3,
+        },
         ip: IPC,
       });
       expect(reset.status).toBe(204);

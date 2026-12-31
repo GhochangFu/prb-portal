@@ -229,6 +229,7 @@ export async function resetOn(
   mobile: string,
   newPassword: string,
   ip: string,
+  dateOfBirth = '2003-08-14',
 ): Promise<request.Response[]> {
   const before = w.fs.sent.length;
   const otp = await sendOn(app, device, 'post', RESET_OTP, { body: { login }, ip });
@@ -240,11 +241,14 @@ export async function resetOn(
     .at(-1);
   const code = message === undefined ? undefined : CODE_PATTERN.exec(message.text)?.[1];
   if (code === undefined) throw new Error('no OTP message for the recipient');
-  const verify = await sendOn(app, device, 'post', RESET_VERIFY, { body: { login, code }, ip });
+  const verify = await sendOn(app, device, 'post', RESET_VERIFY, {
+    body: { login, dateOfBirth, code },
+    ip,
+  });
   expect(verify.status).toBe(200);
   const { verificationToken } = verify.body as { verificationToken: string };
   const done = await sendOn(app, device, 'post', RESET_COMPLETE, {
-    body: { login, verificationToken, newPassword },
+    body: { login, dateOfBirth, verificationToken, newPassword },
     ip,
   });
   return [otp, verify, done];

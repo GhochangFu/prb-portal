@@ -59,7 +59,7 @@ async function storedHash(w: AccountWorld, id: string): Promise<string> {
 async function resetA1(w: AccountWorld, app: ApiApp, newPassword: string): Promise<void> {
   const token = await w.tok('password_reset', 'sms', '9876500001', { direct: true });
   const res = await app.send('post', RESET_COMPLETE, {
-    body: { login: '9876500001', verificationToken: token, newPassword },
+    body: { login: '9876500001', dateOfBirth: '2003-08-14', verificationToken: token, newPassword },
     ip: IPC,
   });
   expect(res.status).toBe(204);

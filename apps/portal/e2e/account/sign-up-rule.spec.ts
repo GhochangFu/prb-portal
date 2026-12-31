@@ -8,7 +8,7 @@ import en from '../../i18n/account.en.json' with { type: 'json' };
 import { expectLook } from '../look';
 import { PORTAL_LOG } from '../portal-server';
 import { ORIGIN } from '../profile/world';
-import { otpBoxes, signUpToStep3, typeOtp } from './flows';
+import { fillBirthDate, otpBoxes, signUpToStep3, typeOtp } from './flows';
 import { record } from './recorder';
 import { expect, N1, test } from './support';
 
@@ -91,6 +91,7 @@ async function answerReset(context: BrowserContext): Promise<void> {
 async function quickResetPassword(page: Page, lang: Lang): Promise<void> {
   const texts = textsOf(lang);
   await page.locator('#login').fill(N1.mobile);
+  await fillBirthDate(page, '2003-08-14');
   await mainButton(page, texts['account.action.sendOtp']).click();
   await expect(otpBoxes(page)).toHaveCount(6);
   await typeOtp(page, '123456');

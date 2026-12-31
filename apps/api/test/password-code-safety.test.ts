@@ -5,6 +5,7 @@ import type { AccountRuntime } from '../src/account/account.runtime.js';
 import { ACCOUNT_RUNTIME } from '../src/account/tokens.js';
 import { PASSWORD_DLT_ID } from './account-flows.js';
 import {
+  A1,
   ACC,
   P1,
   P2,
@@ -50,7 +51,12 @@ async function prepare(w: AccountWorld, app: ApiApp, flow: Flow) {
     return () => app.send('put', PASSWORD, { body, cookie });
   }
   const verificationToken = await w.tok('password_reset', 'sms', MOBILE, { direct: true });
-  const body = { login: MOBILE, verificationToken, newPassword: P3 };
+  const body = {
+    login: MOBILE,
+    dateOfBirth: A1.dateOfBirth,
+    verificationToken,
+    newPassword: P3,
+  };
   return () => app.send('post', RESET_COMPLETE, { body });
 }
 

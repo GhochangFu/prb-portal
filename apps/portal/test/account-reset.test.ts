@@ -78,8 +78,19 @@ function describedText(element: Element): string {
     .join(' ');
 }
 
+function typeBirthDate(container: HTMLElement): void {
+  for (const [part, value] of [
+    ['day', '14'],
+    ['month', '08'],
+    ['year', '2003'],
+  ] as const) {
+    fireEvent.change(input(container, `dob-${part}`), { target: { value } });
+  }
+}
+
 async function sendCode(container: HTMLElement, login = '9876500001'): Promise<void> {
   fireEvent.change(input(container, 'login'), { target: { value: login } });
+  typeBirthDate(container);
   await act(async () => {
     fireEvent.submit(formOf(input(container, 'login')));
     await Promise.resolve();
@@ -298,6 +309,7 @@ describe('the password reset screen', () => {
     expect(tokens).toEqual(['token-1', 'token-1']);
     expect(api.completeReset).toHaveBeenLastCalledWith({
       login: '9876500001',
+      dateOfBirth: '2003-08-14',
       verificationToken: 'token-1',
       newPassword: 'Monsoon-Window-88',
     });
@@ -314,7 +326,7 @@ describe('the password reset screen', () => {
     await submitPassword(container, 'Monsoon-Window-88');
     await waitFor(() => {
       expect(container.textContent).toContain(
-        'Your code check is no longer valid. Get a new code and try again.',
+        'These details do not match an account, or your code check is no longer valid. Check the number and the date of birth, wait 1 minute, get a new code and try again.',
       );
     });
     expect(container.querySelector('#password')).toBeNull();
@@ -354,6 +366,57 @@ describe('the password reset screen', () => {
       );
     });
     expect(api.completeReset).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('the password reset screen: the date of birth (R1-159)', () => {
+  it('TC-R1-159-04 the date of birth is required before the code goes out', async () => {
+    const container = open();
+    fireEvent.change(input(container, 'login'), { target: { value: '9876500001' } });
+    await act(async () => {
+      fireEvent.submit(formOf(input(container, 'login')));
+      await Promise.resolve();
+    });
+    expect(api.requestResetOtp).not.toHaveBeenCalled();
+    expect(input(container, 'dob-day').getAttribute('aria-invalid')).toBe('true');
+    expect(document.getElementById('dob-error')?.textContent).toContain('Enter your date of birth');
+    expect(input(container, 'login').getAttribute('aria-invalid')).toBeNull();
+  });
+
+  it('TC-R1-159-05 the 2 calls send the date of birth, and the code request does not', async () => {
+    const container = open();
+    await sendCode(container);
+    expect(api.requestResetOtp).toHaveBeenCalledWith({ login: '9876500001' });
+    expect(input(container, 'dob-year').readOnly).toBe(true);
+    await verifyCode(container);
+    expect(api.verifyResetOtp).toHaveBeenCalledWith({
+      login: '9876500001',
+      dateOfBirth: '2003-08-14',
+      code: '123456',
+    });
+  });
+
+  it('TC-R1-159-06 a refused date of birth keeps the details and lets the candidate change them', async () => {
+    api.verifyResetOtp.mockResolvedValueOnce(failure(422, 'verification_invalid'));
+    const container = open();
+    await sendCode(container);
+    boxes(container).forEach((box, index) => {
+      fireEvent.input(box, { target: { value: String(index + 1) } });
+    });
+    await act(async () => {
+      fireEvent.submit(formOf(boxes(container)[0] as HTMLInputElement));
+      await Promise.resolve();
+    });
+    await waitFor(() => {
+      expect(container.querySelector('[role="alert"]')?.textContent).toContain(
+        'These details do not match an account, or your code check is no longer valid. Check the number and the date of birth, wait 1 minute, get a new code and try again.',
+      );
+    });
+    expect(boxes(container)).toHaveLength(0);
+    expect(container.querySelector('#password')).toBeNull();
+    expect(input(container, 'login').value).toBe('9876500001');
+    expect(input(container, 'dob-day').value).toBe('14');
+    expect(input(container, 'dob-day').readOnly).toBe(false);
   });
 });
 

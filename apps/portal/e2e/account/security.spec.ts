@@ -7,7 +7,7 @@ import en from '../../i18n/account.en.json' with { type: 'json' };
 import { collectCspMessages } from '../helpers';
 import { PORTAL_LOG } from '../portal-server';
 import { A1, ORIGIN, type World } from '../profile/world';
-import { logInOnPage, otpBoxes, signUpToStep2, typeOtp } from './flows';
+import { fillBirthDate, logInOnPage, otpBoxes, signUpToStep2, typeOtp } from './flows';
 import { record } from './recorder';
 import { codeFor, expect, N1, NEWPW, test, wrongCode } from './support';
 
@@ -129,6 +129,7 @@ test.describe('the security of the account pages', () => {
     // The reset of TC-R1-44-55, with 1 wrong code.
     await page.goto('/reset-password');
     await main(page).locator('#login').fill(A1.mobile);
+    await fillBirthDate(page, A1.dateOfBirth);
     await sendWrongThenRight(page, world, A1_SMS, '/candidate/v1/password-reset/verify');
     await main(page).locator('#password').fill(NEWPW);
     await main(page).locator('#confirm').fill(NEWPW);

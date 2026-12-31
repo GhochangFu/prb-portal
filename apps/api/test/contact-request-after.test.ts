@@ -123,7 +123,11 @@ describe('the account after a completed contact change request', () => {
     await w.idle();
     expect(w.fs.sent.map((m) => m.to)).toEqual([`+91${A1.mobile}`]);
     const code = CODE_PATTERN.exec(w.fs.sent[0]?.text ?? '')?.[1] ?? '';
-    const verified = await post(RESET_VERIFY, { login: A1.mobile, code });
+    const verified = await post(RESET_VERIFY, {
+      login: A1.mobile,
+      dateOfBirth: A1.dateOfBirth,
+      code,
+    });
     expect(verified.status, verified.text).toBe(200);
     const { verificationToken } = verified.body as { verificationToken: string };
 
@@ -135,7 +139,7 @@ describe('the account after a completed contact change request', () => {
     expect((await loginFrom(c, registrationNo, P1, IP_LOGIN)).status).toBe(200);
 
     for (const login of [A1.mobile, registrationNo, N1]) {
-      const body = { login, verificationToken, newPassword: P4 };
+      const body = { login, dateOfBirth: A1.dateOfBirth, verificationToken, newPassword: P4 };
       expectError(await post(RESET_COMPLETE, body), 422, 'verification_invalid');
     }
 

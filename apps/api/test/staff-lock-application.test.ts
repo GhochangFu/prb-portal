@@ -150,7 +150,13 @@ describe('the applications of an account with a staff lock', () => {
     expectError(await readDraft(c, p1.cookie, DBW), 401, 'unauthorized');
     setClock(w, new Date(new Date(T1).getTime() + 60_000).toISOString());
     const { mobile } = await rowOf(w, p1.id);
-    const done = await completeReset(c, mobile, await resetToken(w, mobile), 'Monsoon-Window-88');
+    const done = await completeReset(
+      c,
+      mobile,
+      await resetToken(w, mobile),
+      'Monsoon-Window-88',
+      '1995-06-15',
+    );
     expect(done.status, done.text).toBe(204);
     const after = await readDraft(c, await forcedSession(c, p1.id), DBW);
     expect(after.status, after.text).toBe(200);

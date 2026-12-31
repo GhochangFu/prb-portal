@@ -14,7 +14,7 @@ import {
   test as requestTest,
   typeCodes,
 } from './contact-request-world';
-import { fillSignUpDetails, otpBoxes, typeOtp } from './flows';
+import { fillBirthDate, fillSignUpDetails, otpBoxes, typeOtp } from './flows';
 import { codeFor, expect, N1, test } from './support';
 
 function mainButton(page: Page, name: string) {
@@ -107,6 +107,7 @@ test('TC-R1-151-12 the OTP of the password reset; a new code is hidden again', a
   await world.seedAccount(A1);
   await page.goto('/reset-password');
   await page.locator('#login').fill(A1.mobile);
+  await fillBirthDate(page, A1.dateOfBirth);
   await page.clock.install();
   await mainButton(page, 'Send OTP').click();
   const boxes = otpBoxes(page);

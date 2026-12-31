@@ -50,7 +50,13 @@ describe('the password reset of an account with a staff lock', () => {
     await locks.lock(w, a1.id);
     const steps: [string, (login: string) => Promise<request.Response>][] = [
       ['otp', (login) => c.send('post', RESET_OTP, { body: { login } })],
-      ['verify', (login) => c.send('post', RESET_VERIFY, { body: { login, code: '000000' } })],
+      [
+        'verify',
+        (login) =>
+          c.send('post', RESET_VERIFY, {
+            body: { login, dateOfBirth: '2003-08-14', code: '000000' },
+          }),
+      ],
       ['complete', (login) => completeReset(c, login, randomToken(), P3)],
     ];
     // The first use of each script on the connection sends its text.
@@ -128,17 +134,17 @@ describe('the password reset of an account with a staff lock', () => {
           await locks.lock(w, account.id);
           return hash(password);
         });
-        res = await completeReset(c, mobile, token, P2);
+        res = await completeReset(c, mobile, token, P2, '2001-02-03');
         expectError(res, 422, 'verification_invalid');
       } else if (run === 1) {
         // The reset commits before the lock.
-        res = await completeReset(c, mobile, token, P2);
+        res = await completeReset(c, mobile, token, P2, '2001-02-03');
         expect(res.status, res.text).toBe(204);
         await locks.lock(w, account.id);
       } else {
         const wait = (run % 5) * 8;
         [res] = await Promise.all([
-          completeReset(c, mobile, token, P2),
+          completeReset(c, mobile, token, P2, '2001-02-03'),
           new Promise((resolve) => setTimeout(resolve, wait)).then(() => locks.lock(w, account.id)),
         ]);
       }
@@ -219,6 +225,8 @@ describe('the password reset of an account with a staff lock', () => {
     expect((await completeReset(c, A1, token, P2)).status).toBe(204);
     // An account with no lock before: a reset to the same password is as now.
     await w.seedA2();
-    expect((await completeReset(c, A2, await resetToken(w, A2), P2)).status).toBe(204);
+    expect((await completeReset(c, A2, await resetToken(w, A2), P2, '1999-01-31')).status).toBe(
+      204,
+    );
   });
 });
