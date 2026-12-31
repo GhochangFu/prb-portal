@@ -2,7 +2,10 @@
 // to the mobile number of the account. The answers do not show whether an account exists (Review
 // Focus 5): a mobile login with no account gets the decoy of the OTP service, a registration number
 // with no account gets a decoy mobile number and the decoy service, and a limit of R1-05 gives the
-// same answer as a request or a verify under the limit (owner answer Q17). The complete checks the
+// same answer as a request or a verify under the limit (owner answer Q17). The person also gives the
+// date of birth of the account (R1-159, owner decision of 2026-12-31): a mobile number can go to
+// another person. The verify compares it after a right code, and the complete compares it again,
+// because the OTP service (apps/otp) also gives a token of this purpose. The complete checks the
 // token before the rules with the data of the account, changes the hash 1 time for 1 token in
 // withAudit, then ends all sessions and all trusted devices (R1-70), clears the login limit of the
 // account and of its 2 login texts (R1-46, R1-72: 1 audit row account.login_unlock when a delay or
@@ -41,8 +44,15 @@ export interface ResetTarget {
   service: OtpService;
 }
 
+export interface VerifyInput {
+  login: LoginId;
+  dateOfBirth: string; // YYYY-MM-DD
+  code: string;
+}
+
 export interface CompleteInput {
   login: LoginId;
+  dateOfBirth: string; // YYYY-MM-DD
   verificationToken: string;
   newPassword: string;
 }
@@ -118,22 +128,29 @@ export class PasswordResetService {
   }
 
   // The verify. A limited verify gives the same 422 otp_invalid as a wrong code (owner answer
-  // Q17). Throws CodedHttpException (422 otp_invalid).
-  verifyOtp(login: LoginId, code: string, req: Request): Promise<ResetVerified> {
+  // Q17). A right code with no account or with another date of birth gives no token (R1-159): the
+  // code is used up, so 1 code permits 1 date. Throws CodedHttpException (422 otp_invalid, 422
+  // verification_invalid).
+  verifyOtp(input: VerifyInput, req: Request): Promise<ResetVerified> {
     const requestId = requestIdOf(req);
     return this.guarded(requestId, async () => {
-      const { mobile, service } = await this.resolve(login);
+      const { mobile, account, service } = await this.resolve(input.login);
       const ip = clientIpOf(req);
       const result = await service.verifyOtp({
         purpose: PURPOSE,
         channel: CHANNEL,
         recipient: mobile,
-        code,
+        code: input.code,
         ip,
       });
       if ('status' in result) this.logLimited(ip, requestId, 'verify');
       if (!('verified' in result) || !result.verified) {
         throw new CodedHttpException(422, 'otp_invalid');
+      }
+      if (account === undefined) throw verificationInvalid();
+      if (account.dateOfBirth !== input.dateOfBirth) {
+        this.logRefused(account.id, ip, requestId, 'verify');
+        throw verificationInvalid();
       }
       return { verified: true, verificationToken: result.verificationToken };
     });
@@ -145,7 +162,21 @@ export class PasswordResetService {
     this.logger.info({ event: 'password_reset_limited', ip, requestId, step }, 'reset limited');
   }
 
-  // The complete. The order: the length of the password; the token, without its use; the rules
+  // A person with the right code gave another date of birth (R1-159): a server log line with no date.
+  private logRefused(
+    accountId: string,
+    ip: string,
+    requestId: string | null,
+    step: 'verify' | 'complete',
+  ): void {
+    this.logger.info(
+      { event: 'password_reset_refused', reason: 'date_of_birth', accountId, ip, requestId, step },
+      'password reset refused',
+    );
+  }
+
+  // The complete. The order: the length of the password; the token, without its use; the date of
+  // birth (a wrong date uses up the token, so 1 token permits 1 date, R1-159); the rules
   // with the data of the account; the use of the token; the write. Thus a wrong token never shows
   // the data of an account (TC-R1-06-104), and a password that a rule refuses keeps the token.
   // Throws CodedHttpException: 422 password_too_short | password_too_long |
@@ -164,6 +195,11 @@ export class PasswordResetService {
         token: input.verificationToken,
       } as const;
       if (!(await service.checkVerification(target)) || account === undefined) {
+        throw verificationInvalid();
+      }
+      if (account.dateOfBirth !== input.dateOfBirth) {
+        await service.consumeVerification(target);
+        this.logRefused(account.id, clientIpOf(req), requestId, 'complete');
         throw verificationInvalid();
       }
       applyPasswordRules(() => {

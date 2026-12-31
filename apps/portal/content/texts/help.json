@@ -151,7 +151,7 @@
               },
               {
                 "question": "I forgot my password.",
-                "answer": "Select \"Forgot your password?\" on the log-in page. We send a code to your mobile number, and then you can set a new password."
+                "answer": "Select \"Forgot your password?\" on the log-in page. Enter your date of birth too. We send a code to your mobile number, and then you can set a new password."
               },
               {
                 "question": "Why can I not log in after some wrong tries?",

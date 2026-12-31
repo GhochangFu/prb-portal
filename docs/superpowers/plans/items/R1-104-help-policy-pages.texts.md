@@ -145,7 +145,7 @@ Check the mobile number or the e-mail address. For an e-mail, look also in the s
 
 ### I forgot my password.
 
-Select "Forgot your password?" on the log-in page. We send a code to your mobile number, and then you can set a new password.
+Select "Forgot your password?" on the log-in page. Enter your date of birth too. We send a code to your mobile number, and then you can set a new password.
 
 ### Why can I not log in after some wrong tries?
 

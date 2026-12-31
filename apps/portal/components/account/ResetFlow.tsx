@@ -1,12 +1,12 @@
 'use client';
-// The password reset screen (R1-44 Task 9, ux p22): a code step (the log-in text and the OTP to
-// the mobile number of the account) and a password step. The screen is the same with and without
-// an account (Review Focus 5): it never shows a recipient. The log-in text, the token and the
-// passwords are only in the memory of this component (never in a URL or a storage).
-import { Button, languageHref, PageHeader, TextField, type Lang } from '@prb/ui';
+// The password reset screen (R1-44 Task 9, ux p22): a code step (the log-in text, the date of birth
+// (R1-159) and the OTP to the mobile number of the account) and a password step. The screen is the same with and without
+// an account (Review Focus 5): it never shows a recipient. The log-in text, the date, the token
+// and the passwords are only in the memory of this component (never in a URL or a storage).
+import { Button, DateOfBirth, languageHref, PageHeader, TextField, type Lang } from '@prb/ui';
 import { type ReactElement, type SyntheticEvent, useEffect, useRef, useState } from 'react';
 import { completeReset, requestResetOtp, verifyResetOtp } from '../../lib/account-api.client';
-import { checkLogin, checkNewPassword } from '../../lib/account-rules';
+import { checkDateOfBirth, checkLogin, checkNewPassword } from '../../lib/account-rules';
 import { ACCOUNT_ROUTES, logInHrefFor } from '../../lib/account-paths';
 import { helpdeskContact } from '../../lib/helpdesk-contact';
 import { withBotCheck } from '../../lib/bot-check.client';
@@ -51,8 +51,12 @@ export function ResetFlow(props: { lang: Lang; maxTries: number; helpline: strin
   // The log-in text as typed: the 3 calls send the same text.
   const [login, setLogin] = useState('');
   const loginRef = useRef('');
+  // The date of birth as typed, and as YYYY-MM-DD for the verify and the complete.
+  const [birthDate, setBirthDate] = useState({ day: '', month: '', year: '' });
+  const birthDateRef = useRef('');
   const tokenRef = useRef<string | null>(null);
   const [loginError, setLoginError] = useState<string | null>(null);
+  const [dobError, setDobError] = useState<string | null>(null);
   // An error of a call with no field (for example the end of the token).
   const [alert, setAlert] = useState<string | null>(null);
   const [passwordErrors, setPasswordErrors] = useState<FieldError<PasswordField>[]>([]);
@@ -74,7 +78,8 @@ export function ResetFlow(props: { lang: Lang; maxTries: number; helpline: strin
         onSolving,
         unmountSignal(),
       ),
-    verify: (code) => verifyResetOtp({ login: loginRef.current, code }),
+    verify: (code) =>
+      verifyResetOtp({ login: loginRef.current, dateOfBirth: birthDateRef.current, code }),
     sendContext: 'resetOtp',
     verifyContext: 'resetVerify',
     onVerified: (token) => {
@@ -82,6 +87,11 @@ export function ResetFlow(props: { lang: Lang; maxTries: number; helpline: strin
       setAlert(null);
       setPasswordErrors([]);
       setStep('password');
+    },
+    // Another date of birth, or no account: the code is used up.
+    onVerificationInvalid: ({ key, params }) => {
+      control.reset();
+      setAlert(at(lang, key, params));
     },
   });
 
@@ -93,6 +103,7 @@ export function ResetFlow(props: { lang: Lang; maxTries: number; helpline: strin
       : null;
   const hasErrors =
     loginError !== null ||
+    dobError !== null ||
     alert !== null ||
     sendError !== null ||
     passwordErrors.length > 0 ||
@@ -113,15 +124,21 @@ export function ResetFlow(props: { lang: Lang; maxTries: number; helpline: strin
     event.preventDefault();
     if (sent || control.sending) return;
     const typed = valueOf(event.currentTarget, 'login');
+    const parts = {
+      day: valueOf(event.currentTarget, 'dob-day'),
+      month: valueOf(event.currentTarget, 'dob-month'),
+      year: valueOf(event.currentTarget, 'dob-year'),
+    };
     setLogin(typed);
+    setBirthDate(parts);
     setAlert(null);
     const checked = checkLogin(typed);
-    if (!checked.ok) {
-      setLoginError(at(lang, checked.key));
-      return;
-    }
-    setLoginError(null);
+    const date = checkDateOfBirth(parts, new Date());
+    setLoginError(checked.ok ? null : at(lang, checked.key));
+    setDobError(date.ok ? null : at(lang, date.key));
+    if (!checked.ok || !date.ok) return;
     loginRef.current = checked.value;
+    birthDateRef.current = date.value;
     void control.send();
   }
 
@@ -145,6 +162,7 @@ export function ResetFlow(props: { lang: Lang; maxTries: number; helpline: strin
       setAlert(null);
       const result = await completeReset({
         login: loginRef.current,
+        dateOfBirth: birthDateRef.current,
         verificationToken: token,
         newPassword: checked.value,
       });
@@ -165,7 +183,7 @@ export function ResetFlow(props: { lang: Lang; maxTries: number; helpline: strin
         tokenRef.current = null;
         setPasswordErrors([]);
         control.reset();
-        setAlert(at(lang, 'account.error.verificationInvalid'));
+        setAlert(accountErrorMessage(lang, 'resetComplete', result));
         setStep('code');
         return;
       }
@@ -194,6 +212,7 @@ export function ResetFlow(props: { lang: Lang; maxTries: number; helpline: strin
             lang={lang}
             errors={[
               ...(loginError === null ? [] : [{ field: 'login', message: loginError }]),
+              ...(dobError === null ? [] : [{ field: 'dob-day', message: dobError }]),
               ...(alert === null ? [] : [{ message: alert }]),
               ...(sendError === null ? [] : [{ message: sendError }]),
             ]}
@@ -212,6 +231,18 @@ export function ResetFlow(props: { lang: Lang; maxTries: number; helpline: strin
               required
               maxLength={30}
               defaultValue={login}
+              readOnly={sent}
+            />
+            <DateOfBirth
+              id="dob"
+              name="dob"
+              icon
+              lang={lang}
+              legend={at(lang, 'account.field.dateOfBirth')}
+              hint={at(lang, 'account.reset.dateOfBirth.hint')}
+              error={dobError ?? undefined}
+              required
+              defaultValue={birthDate}
               readOnly={sent}
             />
             {sent ? (

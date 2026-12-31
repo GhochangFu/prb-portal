@@ -123,7 +123,13 @@ export function accountErrorKey(
     case 'otp_invalid':
       return otpInvalid(lang, context, options?.triesLeft);
     case 'verification_invalid':
-      return { key: 'account.error.verificationInvalid' };
+      // The reset also compares the date of birth (R1-159): 1 answer for each cause.
+      return {
+        key:
+          context === 'resetVerify' || context === 'resetComplete'
+            ? 'account.error.resetDetails'
+            : 'account.error.verificationInvalid',
+      };
     case 'registration_expired':
       return { key: 'account.error.registrationExpired' };
     case 'registration_incomplete':

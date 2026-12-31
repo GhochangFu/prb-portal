@@ -53,7 +53,7 @@ export class PasswordResetController {
   @HttpCode(200)
   async verify(@Body() body: PasswordResetVerifyDto, @Req() req: Request): Promise<ResetVerified> {
     const login = parseLoginInput(body.login);
-    return this.resets.verifyOtp(login, body.code, req);
+    return this.resets.verifyOtp({ login, dateOfBirth: body.dateOfBirth, code: body.code }, req);
   }
 
   @Public()
@@ -62,7 +62,12 @@ export class PasswordResetController {
   async complete(@Body() body: PasswordResetCompleteDto, @Req() req: Request): Promise<void> {
     const login = parseLoginInput(body.login);
     await this.resets.complete(
-      { login, verificationToken: body.verificationToken, newPassword: body.newPassword },
+      {
+        login,
+        dateOfBirth: body.dateOfBirth,
+        verificationToken: body.verificationToken,
+        newPassword: body.newPassword,
+      },
       req,
     );
   }
