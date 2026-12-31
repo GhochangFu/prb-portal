@@ -18,8 +18,9 @@ allowBuilds:
   protobufjs: false
   ssh2: false
 # Security fixes for transitive dependencies (testcontainers > archiver > archiver-utils;
-# eslint > cross-spawn).
+# eslint > cross-spawn; vitest > @vitest/browser > ws).
 overrides:
-  'archiver-utils>glob': ^14.0.6
-  'minimatch@^11': ^11.0.10
+  'archiver-utils>glob': ^15.0.5
+  'minimatch@^11': ^11.0.12
   cross-spawn: ^7.1.1
+  'ws@^8': ^8.23.2
