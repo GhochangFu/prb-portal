@@ -154,6 +154,9 @@ test('TC-R1-107-64 the master-data pages have no axe violation, no horizontal sc
             await expect(page.getByRole('main').getByText(text).first()).toBeVisible();
             await expect(page.locator('h1')).toHaveCount(1);
             await expect(page.locator('main table')).toHaveCount(tables);
+            // On a phone the filters are behind a button (R1-161): open them for the check of the labels.
+            const filters = page.locator('main summary', { hasText: 'Filters' });
+            if (await filters.isVisible()) await filters.click();
             expect(await structureProblems(page)).toEqual([]);
             expect(
               await page.evaluate(

@@ -67,3 +67,6 @@ contact change requests, messages, staff accounts, audit log and 1 list of the m
   group "Recruitment", after "Seat matrix".
 - The helpers `eventLinks`, `queueRows` and `resultRows`: a row link now has a hidden part, so the helpers
   read the text with single spaces.
+- TC-R1-107-60 reads the link of a row with single spaces. TC-R1-107-64 opens the filters on a phone
+  before it checks the labels.
+- TC-R1-38-74 and TC-R1-58-43: the gallery has 1 more fixture (`console-list`).

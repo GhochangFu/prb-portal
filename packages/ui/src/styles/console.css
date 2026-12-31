@@ -1090,6 +1090,10 @@ html[data-theme='contrast'] .rb-console .rb-footer {
 .rb-console .rb-console-filters :is(.rb-input, .rb-select) {
   max-width: none;
 }
+/* The calendar button of the browser is black: on a dark field it must be light. */
+html:is([data-theme='dark'], [data-theme='contrast']) .rb-console-filters .rb-input {
+  color-scheme: dark;
+}
 .rb-console-filters > .rb-hint {
   grid-column: 1 / -1;
   max-width: none;
@@ -1119,10 +1123,6 @@ html[data-theme='contrast'] .rb-console .rb-footer {
   .rb-console-filters.rb-console-cols-4 {
     grid-template-columns: repeat(3, minmax(0, 22rem)) auto;
   }
-  /* The third field of a search has a long label. */
-  .rb-console-filters.rb-console-cols-search {
-    grid-template-columns: repeat(2, minmax(0, 20rem)) minmax(19rem, 22rem) auto;
-  }
   .rb-console-filters:not(.rb-console-cols-5) > .rb-actions {
     flex-wrap: nowrap;
     white-space: nowrap;
@@ -1132,6 +1132,13 @@ html[data-theme='contrast'] .rb-console .rb-footer {
   .rb-console-filters.rb-console-cols-5 {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
+  .rb-console-cols-5 > .rb-actions {
+    grid-column: span 2;
+  }
+  /* The third field of a search has a long label. */
+  .rb-console-filters.rb-console-cols-search {
+    grid-template-columns: repeat(2, minmax(0, 20rem)) minmax(19rem, 22rem) auto;
+  }
 }
 @container rb-console-filter (width >= 60rem) {
   .rb-console-filters.rb-console-cols-5 {
@@ -1139,6 +1146,7 @@ html[data-theme='contrast'] .rb-console .rb-footer {
   }
   .rb-console-cols-5 > .rb-actions {
     flex-wrap: nowrap;
+    grid-column: auto;
   }
   .rb-console .rb-console-cols-5 > .rb-actions > .rb-btn {
     flex: 1;

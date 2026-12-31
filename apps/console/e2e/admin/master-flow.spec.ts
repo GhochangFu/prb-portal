@@ -40,7 +40,8 @@ test('TC-R1-107-60 a super admin searches, adds a police station, corrects it an
       'Status',
       'Row',
     ]);
-    expect((await tableTexts(table)).rows[0]).toEqual([
+    const first = (await tableTexts(table)).rows[0]?.map((text) => text.replace(/\s+/g, ' '));
+    expect(first).toEqual([
       'ZP001',
       'Sample PS 001',
       'নমুনা থানা 001',
