@@ -96,7 +96,7 @@ describe('the final submit at the same time', () => {
     );
     for (const res of answers) expect(res.status, res.text).toBe(200);
     const numbers = answers.map((res) => (res.body as { applicationNo: string }).applicationNo);
-    for (const number of numbers) expect(number).toMatch(/^WC24\d{6}$/);
+    for (const number of numbers) expect(number).toMatch(/^WC24\d{7}$/);
     expect(new Set(numbers).size).toBe(RUNS);
     expect(await driveRows(w, DBW, 'application')).toHaveLength(RUNS);
     // R1-23 (drive 0014, L17): for each candidate the start and the end of the draft and the

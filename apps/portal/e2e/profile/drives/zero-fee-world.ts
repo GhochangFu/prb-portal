@@ -25,7 +25,7 @@ export const Z_CONF = `${ZW}?section=submitted`;
 export const T_NOFEE = '2021-03-10T06:30:00.000Z';
 export const Z_NAME = 'No-fee test drive 2021';
 export const Z_NAME_BN = 'ফি ছাড়া পরীক্ষামূলক ড্রাইভ ২০২১';
-export const Z_NUMBER = 'TN21000001';
+export const Z_NUMBER = 'TN210000001';
 
 export interface Zero {
   /** Records and publishes Z0 (a second call records nothing). */

@@ -131,8 +131,8 @@ describe('the re-check after an unlink', () => {
     const changed = await driveEvents(w, Z0, 'application.hold_changed');
     expect(changed).toHaveLength(1);
     expect(changed[0]).toMatchObject({
-      old_value: { validApplicationNo: 'TN24000001' },
-      new_value: { validApplicationNo: 'TN24000002' },
+      old_value: { validApplicationNo: 'TN240000001' },
+      new_value: { validApplicationNo: 'TN240000002' },
     });
   });
 

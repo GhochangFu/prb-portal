@@ -73,7 +73,7 @@ describe('the final submit of a zero-fee application', () => {
     const { p1, body } = await zeroSubmit(w, c);
     expect(body).toMatchObject({
       state: 'submitted',
-      applicationNo: 'TN24000001',
+      applicationNo: 'TN240000001',
       paymentState: 'not_required',
       fee: { onlinePaise: 0 },
       submittedAt: '2024-03-10T06:30:00.000Z',
@@ -97,7 +97,7 @@ describe('the final submit of a zero-fee application', () => {
     const { w, c } = await setup();
     const p1 = await draftD4(w, c);
     const body = expectOk(await submit(c, p1.cookie, DBW, B0(p1.version)));
-    expect(body).toMatchObject({ applicationNo: 'WC24000001', paymentState: 'pending' });
+    expect(body).toMatchObject({ applicationNo: 'WC240000001', paymentState: 'pending' });
     const row = await applicationOf(w, DBW, p1.id);
     expect(row).toMatchObject({ fee: '170.00', payment_state: 'pending', state: 'submitted' });
     expect(isApplicationComplete(row?.state as string, row?.payment_state as string)).toBe(false);
@@ -108,7 +108,7 @@ describe('the final submit of a zero-fee application', () => {
     const p1 = await draftOn(w, c, ZM);
     expectOk(await submit(c, p1.cookie, ZM, B0(p1.version)));
     expect(await applicationOf(w, ZM, p1.id)).toMatchObject({
-      application_no: 'TM24000001',
+      application_no: 'TM240000001',
       fee: '170.00',
       payment_state: 'pending',
     });
@@ -116,7 +116,7 @@ describe('the final submit of a zero-fee application', () => {
     const body = expectOk(await submit(c, ps.cookie, ZM, B0(ps.version)));
     expect(body.paymentState).toBe('not_required');
     expect(await applicationOf(w, ZM, ps.id)).toMatchObject({
-      application_no: 'TM24000002',
+      application_no: 'TM240000002',
       fee: '0.00',
       payment_state: 'not_required',
     });
@@ -183,7 +183,7 @@ describe('the final submit of a zero-fee application', () => {
     const outbox = all.filter((row) => Number(row.application_id) > 0);
     expect(outbox).toHaveLength(1);
     expect(outbox[0]?.payload).toMatchObject({
-      application_no: 'TN24000001',
+      application_no: 'TN240000001',
       application_state: 'submitted',
       payment_state: 'not_required',
       candidate_id: p1.id,
@@ -228,7 +228,7 @@ describe('the final submit of a zero-fee application', () => {
       actor_role: 'candidate',
     });
     expect(events[0]?.new_value).toMatchObject({
-      applicationNo: 'TN24000001',
+      applicationNo: 'TN240000001',
       paymentState: 'not_required',
       configVersion: 1,
       rulesVersion: 't_nofee_2024.v1',
@@ -257,7 +257,7 @@ describe('the final submit of a zero-fee application', () => {
     const events = (await driveEvents(w, DBW)).slice(before.length);
     expect(events).toHaveLength(1);
     expect(events[0]?.new_value).toMatchObject({
-      applicationNo: 'WC24000001',
+      applicationNo: 'WC240000001',
       paymentState: 'pending',
     });
   });
@@ -334,7 +334,7 @@ describe('the final submit of a zero-fee application', () => {
     await setAccountName(w, p3.id, 'RAHUL DAS');
     const res = await readDraft(c, p3.cookie, Z0);
     expectError(res, 404, 'draft_not_found');
-    for (const text of ['TN24000001', 'not_required', 'ANANYA']) {
+    for (const text of ['TN240000001', 'not_required', 'ANANYA']) {
       expect(res.text).not.toContain(text);
     }
   });

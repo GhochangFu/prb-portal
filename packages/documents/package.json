@@ -18,6 +18,10 @@
       "types": "./dist/draft.d.ts",
       "default": "./dist/draft.js"
     },
+    "./queue": {
+      "types": "./dist/jobs/queue.d.ts",
+      "default": "./dist/jobs/queue.js"
+    },
     "./jobs": {
       "types": "./dist/jobs/index.d.ts",
       "default": "./dist/jobs/index.js"

@@ -63,6 +63,8 @@ describe('TC-R1-25-05 normalizeApplicationNo and normalizeRegistrationNo', () =>
     ['KS26000001', 'KS26000001'],
     ['ks26000001', 'KS26000001'],
     [' KS26000001 ', 'KS26000001'],
+    // TC-R1-155-02: the number of 7 digits (and the older one of 6 digits above).
+    ['KS260000001', 'KS260000001'],
     ['KS2600000001', 'KS2600000001'],
   ])('TC-R1-25-05 application_no %j gives %s', (text, expected) => {
     expect(normalizeApplicationNo(text)).toBe(expected);

@@ -162,14 +162,14 @@ describe('the download of the application PDF', () => {
   it('TC-R1-17-31 the owner gets a redirect to a signed link of the PDF', async () => {
     const { w, c } = await setup();
     const p1 = await submittedCand(w, c);
-    expect(p1.applicationNo).toBe('WC24000001');
+    expect(p1.applicationNo).toBe('WC240000001');
     const first = await seedDocument(w, DBW, p1.applicationId, pdfBytes('first'));
     const link = redirectOf(await pdf(c, p1.cookie, DBW));
     expect(keyOfLink(link)).toBe(first.key);
     const got = await fetch(link);
     expect(got.status).toBe(200);
     expect(got.headers.get('content-type')).toBe('application/pdf');
-    expect(got.headers.get('content-disposition')).toBe('attachment; filename="WC24000001.pdf"');
+    expect(got.headers.get('content-disposition')).toBe('attachment; filename="WC240000001.pdf"');
     const bytes = new Uint8Array(await got.arrayBuffer());
     expect(base64Sha(bytes)).toBe(first.sha256);
 
@@ -187,7 +187,7 @@ describe('the download of the application PDF', () => {
     const p1 = await submittedCand(w, c);
     const doc1 = await seedDocument(w, DBW, p1.applicationId, pdfBytes('p1'));
     const p3 = await submittedCand(w, c, 'RAHUL DAS');
-    expect(p3.applicationNo).toBe('WC24000002');
+    expect(p3.applicationNo).toBe('WC240000002');
     const forbidden = [p1.applicationNo, doc1.key, 'ANANYA'];
 
     const answers: request.Response[] = [];

@@ -721,7 +721,7 @@ export const HELPDESK_TEXT = {
   // The input errors.
   enterText: 'Enter a search text.',
   chooseKind: 'Choose what to search by.',
-  applicationNo: 'Enter the full application number, for example KS26000001.',
+  applicationNo: 'Enter the full application number, for example KS260000001.',
   registrationNo: 'Enter the full registration number, for example WBPRB26R0000001.',
   mobile: 'Enter the full mobile number of 10 digits.',
   email: 'Enter a full e-mail address.',

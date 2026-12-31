@@ -88,7 +88,7 @@ test.describe('the v2 preview and submit', () => {
     await expect(notice).toBeVisible();
     const link = main(page).getByRole('link', { name: 'Edit profile', exact: true });
     await expect(link).toHaveAttribute('href', '/profile');
-    await expect(page.locator('body')).not.toContainText('WC24000001');
+    await expect(page.locator('body')).not.toContainText('WC240000001');
     expect(await applicationRows()).toHaveLength(0);
 
     // Follow the link, complete the profile, come back.
@@ -103,7 +103,7 @@ test.describe('the v2 preview and submit', () => {
     expect(rows.get(t('en', 'profile.field.maritalStatus'))).toBe('Unmarried');
     await fillPreview(page);
     expect(await submitAndWait(page)).toBe(200);
-    await expect(main(page).locator('.rb-id', { hasText: 'WC24000001' })).toBeVisible();
+    await expect(main(page).locator('.rb-id', { hasText: 'WC240000001' })).toBeVisible();
     expect(await applicationRows()).toHaveLength(1);
   });
 
@@ -318,7 +318,7 @@ test.describe('the v2 preview and submit', () => {
         .getByRole('link', { name: 'Tick each box of the checklist.' }),
     ).toHaveAttribute('href', '#preview-check-signature');
     expect(await applicationRows()).toHaveLength(0);
-    await expect(page.locator('body')).not.toContainText('WC24000001');
+    await expect(page.locator('body')).not.toContainText('WC240000001');
 
     // wbp_si_2024: 13 boxes in the order of S2; no MSP, exempted or NCO box.
     await draftD4s(page, drives, apply, upload, P3, 2);

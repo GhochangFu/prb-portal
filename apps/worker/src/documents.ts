@@ -1,7 +1,8 @@
 // The document workers (R1-17 lead decisions L1, L6): 1 worker on `documents` (the jobs
 // application-pdf, confirmation and, R1-22, edit-notice, 2 jobs at a time), 1 on
-// `draft-documents` (the draft PDF of R1-153, 2 jobs at a time) and 1 on `documents-sweep`. The renderer is
-// the Chromium renderer of the settings (the browser starts at the first job). The confirmation
+// `draft-documents` (the draft PDF of R1-153, 4 jobs at a time) and 1 on `documents-sweep`. The renderer is
+// the Chromium renderer of the settings (the browser starts at the first job). It renders 2 PDFs at a
+// time, a waiting draft first (R1-155, render-turns.ts). The confirmation
 // job adds its messages with the notifier of @prb/notify on the queue `notification`. Without the
 // file settings it starts nothing and writes 1 warn line.
 import { errorFields } from '@prb/audit';
@@ -33,7 +34,11 @@ import {
   DRAFT_PDF_SWEEP_INTERVAL_MS,
   QUEUES,
 } from './queues.js';
+import { createRenderTurns } from './render-turns.js';
 import type { WorkerOptions } from './worker.js';
+
+/** R1-155: the renders at a time, and the drafts in a row that can pass a waiting final PDF. */
+const RENDER_TURNS = { slots: 2, draftsInRow: 3 };
 
 /** The failed reasons (the codes) of a job that a retry cannot fix. */
 const PERMANENT: ReadonlySet<string> = new Set(PERMANENT_DOCUMENT_ERRORS);
@@ -142,11 +147,12 @@ export function startDocuments(
     await draftQueue.add(DRAFT_PDF_JOBS.make, data, jobOptions);
     return true;
   };
+  const turns = createRenderTurns(renderer, RENDER_TURNS);
   const deps = {
     config,
     logger,
     store,
-    renderer,
+    renderer: turns.final,
     notifier,
     add: {
       pdf: adder(DOCUMENT_JOBS.applicationPdf),
@@ -171,8 +177,8 @@ export function startDocuments(
   );
   const drafts = new Worker(
     QUEUES.draftDocuments,
-    createDocumentsProcessor(deps, [DRAFT_PDF_JOBS.make]),
-    { connection, concurrency: 2, ...common },
+    createDocumentsProcessor({ ...deps, renderer: turns.draft }, [DRAFT_PDF_JOBS.make]),
+    { connection, concurrency: 4, ...common },
   );
   // The wait for the print copy is no failure: the job writes application_pdf_waiting (info).
   const waits = (error: Error) => errorFields(error).errorCode === 'print_copy_not_ready';

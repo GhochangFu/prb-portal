@@ -9,6 +9,7 @@ import { Module } from '@nestjs/common';
 import { ApplicationDraftController } from './application-draft.controller.js';
 import { ApplicationDraftService } from './application-draft.service.js';
 import { ApplicationEditService } from './application-edit.service.js';
+import { ApplicationPdfQueueHolder } from './application-pdf-queue.provider.js';
 import { ApplicationSubmitService } from './application-submit.service.js';
 import { DeclarationTextsHolder } from './declaration-texts.provider.js';
 import { DriveConnectionsHolder } from './drive-connections.provider.js';
@@ -20,6 +21,7 @@ import { DECLARATION_TEXT_VERSIONS, DRIVE_CONNECTIONS } from './tokens.js';
     ApplicationDraftService,
     ApplicationSubmitService,
     ApplicationEditService,
+    ApplicationPdfQueueHolder,
     { provide: DRIVE_CONNECTIONS, useFactory: () => new DriveConnectionsHolder() },
     { provide: DECLARATION_TEXT_VERSIONS, useFactory: () => new DeclarationTextsHolder() },
   ],

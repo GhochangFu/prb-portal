@@ -1,11 +1,12 @@
 // R1-16 owner decision OQ1 (c) of 2026-12-15: the application number. This file is the only place
 // that makes the format (TC-R1-16-08). The number is the prefix of the drive, the 2-digit year of
-// the drive, then the value of the sequence of the drive database padded with '0' to 6 digits
-// (WC24000123). A value with more digits gives a longer number (design §9.5 has 1,003,363
-// applications in 1 drive): WC241000000. It never cuts a digit and never fails for a large value.
+// the drive, then the value of the sequence of the drive database padded with '0' to 7 digits
+// (WC240000123; R1-155, owner decision of 2026-12-30: 6 digits before), so 9,999,999 applications
+// of 1 drive have numbers of the same length. A larger value gives a longer number: it never cuts a
+// digit and never fails for a large value.
 
 /** The digits of the sequence value while the value fits; a larger value makes it longer. */
-export const APPLICATION_SEQUENCE_DIGITS = 6;
+export const APPLICATION_SEQUENCE_DIGITS = 7;
 
 /** A prefix, a year, a sequence value or a drive code that cannot give an application number. */
 export class ApplicationNumberError extends RangeError {
@@ -21,8 +22,8 @@ const PREFIX = /^[A-Z]{1,7}$/;
 const YEAR_OF_DATE = /^([0-9]{4})-/;
 
 /**
- * prefix + the last 2 digits of year + seq padded with '0' to 6 digits; when the digits of seq do
- * not fit, all the digits (for example WC241000000). Throws ApplicationNumberError when the prefix
+ * prefix + the last 2 digits of year + seq padded with '0' to 7 digits; when the digits of seq do
+ * not fit, all the digits (for example WC2410000000). Throws ApplicationNumberError when the prefix
  * is not 1 to 7 letters A to Z, when year is not an integer from 1000 to 9999, or when seq is not
  * a safe integer of 1 or more. It never cuts a digit of seq.
  */

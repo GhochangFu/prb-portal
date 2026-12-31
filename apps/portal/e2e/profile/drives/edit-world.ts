@@ -55,9 +55,9 @@ export const L_NAME = {
   bn: 'পুলিশের সশস্ত্র ও নিরস্ত্র শাখায় কনস্টেবল এবং লেডি কনস্টেবল পদে নিয়োগের পরীক্ষামূলক বিজ্ঞপ্তি ২০২০',
 } as const;
 /** The application number of the first application of DE (the prefix TE, the year 2020). */
-export const NUMBER = 'TE20000001';
+export const NUMBER = 'TE200000001';
 /** The first application number of DN (the prefix of t_noedit_2024 is TN). */
-export const DN_NUMBER = 'TN20000001';
+export const DN_NUMBER = 'TN200000001';
 
 // The clock values (UTC) of the test-case file, 4 years before (planner decision P23).
 export const E_SUBMIT = '2020-03-10T06:30:00.000Z';

@@ -74,7 +74,7 @@ describe('GET /candidate/v1/applications during the summary copy', () => {
       };
       const entry = body.applications.find((item) => item.driveCode === DBW);
       if (entry === undefined) throw new Error('no entry');
-      expect(entry.applicationNo).toBe('WC24000001');
+      expect(entry.applicationNo).toBe('WC240000001');
       const got: Entry = {
         paymentState: entry.paymentState,
         changedAt: entry.changedAt,

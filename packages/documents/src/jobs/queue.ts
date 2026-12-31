@@ -1,6 +1,11 @@
 // The data and the options of the jobs of the queue `documents` (R1-17 lead decision L6; R1-22
-// item plan P18, P19: the edit number of an edit).
+// item plan P18, P19: the edit number of an edit). It is also the entry ./queue of @prb/documents
+// for the API (R1-155), so it loads no renderer and no database code.
 import { DocumentJobError } from './errors.js';
+
+/** The queue of the application PDFs and the messages. */
+export const DOCUMENTS_QUEUE = 'documents';
+export const APPLICATION_PDF_JOB = 'application-pdf';
 
 export interface DocumentJobData {
   driveCode: string;
@@ -9,7 +14,7 @@ export interface DocumentJobData {
   editNo?: number;
 }
 
-export type DocumentJobName = 'application-pdf' | 'confirmation' | 'edit-notice';
+export type DocumentJobName = typeof APPLICATION_PDF_JOB | 'confirmation' | 'edit-notice';
 
 const DRIVE_CODE = /^[a-z][a-z0-9_]{0,52}$/;
 const APPLICATION_ID = /^[0-9]{1,19}$/;

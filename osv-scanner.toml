@@ -1,14 +1,2 @@
 # Known vulnerabilities that the dependency scan ignores for a short time. Each entry needs a
 # reason and an end date. Remove the entry when the fix is installed.
-
-# minimatch 11.0.22 (from eslint and from testcontainers > archiver > glob, development and test tools
-# only; no image of the product has it). A special long pattern can block the process for some
-# seconds. These tools get only the patterns of this repository.
-# The fixed version 11.0.25 was published on 2026-12-25 21:29 UTC, and the 7-day rule of
-# pnpm-workspace.yaml (minimumReleaseAge) refuses it until 2027-01-01 21:30 UTC. Then set the
-# override 'minimatch@^11' to ^11.0.25 and remove this entry (also in the test
-# security-scan-config.test.ts).
-[[IgnoredVulns]]
-id = "GHSA-p9q2-3w37-w9wr"
-ignoreUntil = 2027-01-08T00:00:00Z
-reason = "development and test tools only, patterns are not user input; fix blocked by the 7-day release age rule until 2027-01-01"

@@ -28,18 +28,18 @@ describe('what the candidate sees of a hold', () => {
     const w = world();
     const { h2 } = await w.given();
     await copy(w);
-    expect(await summaryOf(w, 'TN24000002')).toStrictEqual({
+    expect(await summaryOf(w, 'TN240000002')).toStrictEqual({
       application_state: 'held',
       payment_state: 'not_required',
     });
-    expect((await summaryOf(w, 'TN24000001'))?.application_state).toBe('submitted');
+    expect((await summaryOf(w, 'TN240000001'))?.application_state).toBe('submitted');
 
     const { m, cookie } = await w.staff('PA1');
     const res = await hd(m, Z0, h2, { decision: 'release', reason: RD }, { cookie });
     expect(res.status, res.text).toBe(200);
     await copy(w);
-    expect((await summaryOf(w, 'TN24000002'))?.application_state).toBe('submitted');
-    expect((await summaryOf(w, 'TN24000001'))?.application_state).toBe('submitted');
+    expect((await summaryOf(w, 'TN240000002'))?.application_state).toBe('submitted');
+    expect((await summaryOf(w, 'TN240000001'))?.application_state).toBe('submitted');
   });
 
   it('TC-R1-68-73 My applications gives no action for a held application and no data of the other account', async () => {
@@ -55,9 +55,9 @@ describe('what the candidate sees of a hold', () => {
         applications: { driveCode: string; applicationNo: string | null; nextAction: unknown }[];
       }
     ).applications.find((one) => one.driveCode === Z0);
-    expect(entry?.applicationNo).toBe('TN24000002');
+    expect(entry?.applicationNo).toBe('TN240000002');
     expect(entry?.nextAction).toStrictEqual({ kind: 'none' });
-    for (const word of ['TN24000001', await w.reg(a1), 'ANANYA MONDAL', a1.id, h2]) {
+    for (const word of ['TN240000001', await w.reg(a1), 'ANANYA MONDAL', a1.id, h2]) {
       expect(res.text).not.toContain(word);
     }
   });

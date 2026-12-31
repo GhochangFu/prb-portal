@@ -97,7 +97,7 @@ describe('helpdesk view functions of the console', () => {
       one('helpdesk-value', 'Enter the full mobile number of 10 digits.'),
     );
     expect(msg('application_no', 'KS26')).toEqual(
-      one('helpdesk-value', 'Enter the full application number, for example KS26000001.'),
+      one('helpdesk-value', 'Enter the full application number, for example KS260000001.'),
     );
     expect(msg('registration_no', 'WBPRB26')).toEqual(
       one('helpdesk-value', 'Enter the full registration number, for example WBPRB26R0000001.'),

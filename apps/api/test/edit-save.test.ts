@@ -135,7 +135,7 @@ describe('the allowed fields and the values of an edit', () => {
       Object.fromEntries(Object.entries(row ?? {}).filter(([key]) => !skip.includes(key)));
     expect(rest(after)).toStrictEqual(rest(before));
     expect(after).toMatchObject({
-      application_no: 'TE24000001',
+      application_no: 'TE240000001',
       config_version: 1,
       fee: '0.00',
       payment_state: 'not_required',
@@ -172,7 +172,7 @@ describe('the allowed fields and the values of an edit', () => {
     for (const bad of [
       { version: 1, ...token },
       body(token, { xyz: 1 }),
-      { ...B1(token), applicationNo: 'TE24000002' },
+      { ...B1(token), applicationNo: 'TE240000002' },
     ]) {
       const res = await save(c, a.cookie, DE, bad);
       expectCode(res, 400, 'bad_request');

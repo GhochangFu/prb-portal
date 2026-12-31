@@ -116,7 +116,7 @@ describe('the hold at a link', () => {
       new_value: {
         state: 'held',
         holdId: hold?.id,
-        validApplicationNo: 'TN24000001',
+        validApplicationNo: 'TN240000001',
         trigger: 'link',
       },
     });
@@ -326,8 +326,8 @@ describe('the hold at a link', () => {
     expect(changed).toHaveLength(1);
     expect(changed[0]).toMatchObject({
       object_id: hold3?.id,
-      old_value: { validApplicationNo: 'TN24000002' },
-      new_value: { validApplicationNo: 'TN24000001' },
+      old_value: { validApplicationNo: 'TN240000002' },
+      new_value: { validApplicationNo: 'TN240000001' },
     });
     const txChanges = await changes(w, driveDb(Z0), changed[0]?.txid);
     expect(txChanges.filter(([table]) => table === 'application_hold')).toContainEqual([

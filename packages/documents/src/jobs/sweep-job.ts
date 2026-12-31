@@ -1,6 +1,7 @@
 // The documents sweep (R1-17 lead decision L6): each minute it adds the job `application-pdf` for
 // each submitted application with no application PDF, and the job `confirmation` for each complete
-// application with fewer than 2 confirmation rows. The sweep is the only trigger of the 2 jobs.
+// application with fewer than 2 confirmation rows. The submit adds the first job
+// too (R1-155); the sweep is the safety net for it, and the only trigger of `confirmation`.
 // It reads the table document_todo (item gate R2): a trigger on application adds a row when the
 // application is submitted or complete, and a trigger deletes it in the transaction of the insert
 // of the job. So the cost of a run follows the backlog, not the count of the applications of a
