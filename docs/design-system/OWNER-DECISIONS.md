@@ -184,6 +184,8 @@ dashboard (Q5, Q7), then the detail pages and the forms (Q6).
   filter with an error stays open. With no JavaScript, the filters are always open.
 - The dashboard shows the name of the drive beside its code only to a person who can open the drive
   configuration. Other persons see the code, as before.
+  To get the name, the dashboard reads the list of drives, so each load by such a person adds 1 row
+  (`drive_config.drives_read`) to the audit log. The owner accepted this on 2027-01-01.
 - On a phone, the coloured bar slides sideways. Each of its groups is also in the menu.
 
 These decisions replace O6 of R1-96 (the console with the same colours, 48 px controls and the utility
