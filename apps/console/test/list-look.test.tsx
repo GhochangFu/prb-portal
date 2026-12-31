@@ -2,6 +2,7 @@
 // name of the drive on the dashboard. Rendered on the server with no browser.
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AuditChainTable } from '../components/audit/AuditChainTable.js';
 import { AuditEventTable } from '../components/audit/AuditEventTable.js';
 import { AuditFilterForm } from '../components/audit/AuditFilterForm.js';
 import { RequestTable } from '../components/contact/RequestTable.js';
@@ -18,6 +19,7 @@ import { encodeStaff } from '../lib/staff-context.js';
 
 vi.mock('../lib/admin-api.server.js', async (importOriginal) => ({
   ...(await importOriginal<typeof AdminApi>()),
+  getAuditEvents: vi.fn(),
   getDashboardDrives: vi.fn(),
   getDriveStatistics: vi.fn(),
   getDrives: vi.fn(),
@@ -40,8 +42,9 @@ vi.mock('next/navigation', () => ({
   },
 }));
 
-const { getDashboardDrives, getDrives, getDriveStatistics } =
+const { getAuditEvents, getDashboardDrives, getDrives, getDriveStatistics } =
   await import('../lib/admin-api.server.js');
+const auditPage = await import('../app/audit-log/page.js');
 const dashboardPage = await import('../app/dashboard/page.js');
 
 const ID = '0b7f3c1e-2d4a-4b5c-8d6e-7f8091a2b3c4';
@@ -170,6 +173,36 @@ describe('the rows of the lists', () => {
     expect(new Set(shown(html))).toEqual(new Set(['R26-000001']));
   });
 
+  it('TC-R1-161-20 the result of an audit chain', () => {
+    const chain = (status: string | null) => ({
+      database: 'central',
+      driveCode: null,
+      table: 'audit_event',
+      anchorState: 'not_recorded',
+      lastAnchorAt: null,
+      lastCheck:
+        status === null
+          ? null
+          : { status, checkedAt: AT, firstCheckedSeq: '1', reason: null, firstBrokenSeq: null },
+    });
+    const html = renderToStaticMarkup(
+      <AuditChainTable
+        chains={
+          ['ok', 'broken', 'unavailable', 'zz', null].map(chain) as unknown as Parameters<
+            typeof AuditChainTable
+          >[0]['chains']
+        }
+      />,
+    );
+    expect(badges(html)).toEqual([
+      ['success', 'OK'],
+      ['danger', 'Broken'],
+      ['danger', 'Not reachable'],
+      ['neutral', 'zz'],
+      ['neutral', 'No data'],
+    ]);
+  });
+
   it('TC-R1-161-20 the sent messages', () => {
     const item = (status: string) => ({
       queuedAt: AT,
@@ -231,6 +264,17 @@ describe('the number of the filters in use', () => {
     expect(inUse(queue({ status: 'duplicate', drive: 'kpsi26', age: '7' }))).toBe(
       'Filters 3 in use',
     );
+  });
+});
+
+describe('the audit log when the list cannot load', () => {
+  it('TC-R1-161-22 the time range of the person still counts as a filter', async () => {
+    vi.mocked(getAuditEvents).mockResolvedValue({ status: 'unavailable' });
+    const render = async (query: Record<string, string>): Promise<string> =>
+      renderToStaticMarkup(await auditPage.default({ searchParams: Promise.resolve(query) }));
+    expect(await render({ from: AT, to: '2026-12-08T11:00:00.000Z' })).toContain('1 in use');
+    expect(await render({})).not.toContain('in use');
+    vi.resetAllMocks();
   });
 });
 
@@ -326,6 +370,22 @@ describe('the dashboard', () => {
       expect(html).toContain('<h2>Drive kpsi26</h2>');
       expect(html).toContain('Applications by stage');
       expect(html).not.toContain('rb-console-drive-name');
+    }
+  });
+
+  it('TC-R1-161-27 does not hold back the figures for a slow list of drives', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.mocked(getDrives).mockReturnValue(new Promise(() => undefined));
+      let html = '';
+      void page().then((text) => {
+        html = text;
+      });
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(html).toContain('Applications by stage');
+      expect(html).not.toContain('rb-console-drive-name');
+    } finally {
+      vi.useRealTimers();
     }
   });
 

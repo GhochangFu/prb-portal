@@ -185,6 +185,26 @@ test('TC-R1-161-17 and -18 the heading of a table stays, and on a phone the rows
     expect(await table.evaluate((element) => element.scrollTop)).toBe(400);
     const [top, headTop] = [(await table.boundingBox())?.y ?? 0, (await head.boundingBox())?.y];
     expect(Math.abs((headTop ?? 0) - top)).toBeLessThan(4);
+    // With large text at 1024 px the table is wider than the box: the actions stay at the right side.
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await page.evaluate(() => {
+      document.documentElement.setAttribute('data-text-size', '120');
+    });
+    const spare = await table.evaluate((element) => element.scrollWidth - element.clientWidth);
+    expect(spare).toBeGreaterThan(20);
+    const act = table.locator('tbody tr .rb-console-act').first();
+    for (const left of [0, spare]) {
+      await table.evaluate((element, to) => {
+        element.scrollLeft = to;
+      }, left);
+      const [frame, cell] = [await table.boundingBox(), await act.boundingBox()];
+      const right = (b: typeof frame) => (b?.x ?? 0) + (b?.width ?? 0);
+      expect(Math.abs(right(frame) - right(cell))).toBeLessThan(3);
+    }
+    await page.evaluate(() => {
+      document.documentElement.removeAttribute('data-text-size');
+    });
+    await page.setViewportSize(DESKTOP);
     // The whole box fits under the fixed header.
     const height = (await table.boundingBox())?.height ?? 0;
     expect(height).toBeLessThan(DESKTOP.height - 100);
@@ -235,6 +255,88 @@ test('TC-R1-161-21 and -22 the filters show on a desktop and are behind a button
     await expect(page.locator('.rb-errsum')).toBeVisible();
     await page.locator('.rb-console[data-ready]').waitFor({ state: 'attached' });
     await expect(fields.first()).toBeVisible();
+  } finally {
+    await page.context().close();
+  }
+});
+
+test('TC-R1-161-22 on a phone the link of a filter error goes to its field', async ({
+  browser,
+  world,
+}) => {
+  test.setTimeout(90_000);
+  const page = await signedIn(browser, world, 'SA1');
+  try {
+    await page.setViewportSize(V390);
+    for (const [path, id] of [
+      ['/duplicates?status=x', 'status'],
+      ['/staff?role=x', 'role'],
+      ['/audit-log?zz=1', 'db'],
+      ['/audit-log?actorRole=x', 'actorRole'],
+      ['/master-data/police-stations?active=x', 'q'],
+    ] as const) {
+      await page.goto(path);
+      await page.locator('.rb-console[data-ready]').waitFor({ state: 'attached' });
+      await page.locator('.rb-errsum a').first().click();
+      await expect(page.locator(`main #${id}`), path).toBeFocused();
+    }
+  } finally {
+    await page.context().close();
+  }
+});
+
+test('TC-R1-161-29 the fields and the buttons of the filters are not cut at 1024 px', async ({
+  browser,
+  world,
+}) => {
+  test.setTimeout(90_000);
+  const page = await signedIn(browser, world, 'SA1');
+  try {
+    await page.setViewportSize({ width: 1024, height: 768 });
+    const problems: string[] = [];
+    for (const path of ['/audit-log', '/helpdesk', '/contact-changes', '/duplicates', '/staff']) {
+      await page.goto(path);
+      for (const size of ['100', '120']) {
+        const found = await page.evaluate((textSize) => {
+          document.documentElement.setAttribute('data-text-size', textSize);
+          const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+          const form = document.querySelector('main .rb-console-filters');
+          if (form === null) return ['no filters'];
+          const list: string[] = [];
+          for (const field of form.querySelectorAll<HTMLElement>('.rb-input, .rb-select')) {
+            // The date, the time and the button of the calendar need more space than a word.
+            const least = field.getAttribute('type') === 'datetime-local' ? 12.5 : 8.5;
+            const width = field.getBoundingClientRect().width / rem;
+            if (width < least) list.push(`${field.id}: ${width.toFixed(1)}rem`);
+          }
+          const tops = Array.from(form.querySelectorAll('.rb-actions > *'), (button) =>
+            Math.round(button.getBoundingClientRect().top),
+          );
+          if (Math.max(...tops) - Math.min(...tops) > 12) list.push('the buttons are in 2 rows');
+          return list;
+        }, size);
+        problems.push(...found.map((text) => `${path} ${size} %: ${text}`));
+      }
+    }
+    expect(problems).toEqual([]);
+  } finally {
+    await page.context().close();
+  }
+});
+
+test('TC-R1-161-30 the calendar button is light on a dark field', async ({ browser, world }) => {
+  const page = await signedIn(browser, world, 'SA1');
+  try {
+    await page.goto('/audit-log');
+    for (const [theme, scheme] of [
+      ['contrast', 'dark'],
+      ['dark', 'dark'],
+    ] as const) {
+      await page.evaluate((name) => {
+        document.documentElement.setAttribute('data-theme', name);
+      }, theme);
+      await expect(page.locator('#fromIst'), theme).toHaveCSS('color-scheme', scheme);
+    }
   } finally {
     await page.context().close();
   }

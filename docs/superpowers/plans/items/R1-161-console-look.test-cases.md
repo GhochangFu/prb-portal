@@ -58,6 +58,8 @@ contact change requests, messages, staff accounts, audit log and 1 list of the m
 | TC-R1-161-26 | The dashboard with the names of the drives                  | The name shows beside the code, with `lang="bn"` for the Bengali name                                            |
 | TC-R1-161-27 | The dashboard: no name, an error, or no right to the drives | The code shows as before. With no right, the console does not ask                                                |
 | TC-R1-161-28 | The tables of the dashboard                                 | A bar for each count, hidden for a screen reader, with no `style` attribute; with 0 applications there is no bar |
+| TC-R1-161-29 | The filters at 1024 px, also "A+"                           | No field is too narrow for its value, and the buttons are in 1 row                                               |
+| TC-R1-161-30 | A field for a date and time in Dark and in High contrast    | The calendar button is light                                                                                     |
 
 ## Tests of earlier items that change
 
