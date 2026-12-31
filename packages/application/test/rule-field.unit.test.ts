@@ -1,6 +1,7 @@
 // R1-157: a rule that is not met names the answer of the form that breaks it.
 import { describe, expect, it } from 'vitest';
 import { profileFormValues } from '../src/profile-values.js';
+import { parseDraftView } from '../src/view-schema.js';
 import { buildDraftView, type DraftView } from '../src/view.js';
 import { draftProfileOf } from './support/drives.js';
 import { efr, P_PLAIN } from './support/efr.js';
@@ -61,5 +62,17 @@ describe('the answer that breaks a rule', () => {
       expect(view.visibleFields).toContain(field);
       expect(view.fromProfile).not.toContain(field);
     }
+  });
+
+  it('TC-R1-158-01 the browser keeps the field when it reads the answer of the server', () => {
+    const view = viewOf({ bengali: false });
+    const read = parseDraftView(JSON.parse(JSON.stringify(view)));
+    expect(read).toEqual(JSON.parse(JSON.stringify(view)));
+    expect(
+      read?.eligibility.rules.find((rule) => rule.ruleId === 'bengali_required'),
+    ).toMatchObject({
+      outcome: 'does_not_meet',
+      fieldId: 'bengali',
+    });
   });
 });
