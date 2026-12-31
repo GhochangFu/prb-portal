@@ -183,6 +183,9 @@ dashboard (Q5, Q7), then the detail pages and the forms (Q6).
 These decisions replace O6 of R1-96 (the console with the same colours, 48 px controls and the utility
 bar), and owner answer Q6 (b) of the same section (field icons as in the portal, R1-99).
 
+They also replace the text of `README.md` about the console shell and the console header: the console has
+no utility bar, its header is `rb-console-head`, and that header has no line in Light and Dark.
+
 ## Not in this copy
 
 - `assets/Logos/wbprb-logo.png`: the artifact does not serve the image file. The logo README says

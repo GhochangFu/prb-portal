@@ -710,12 +710,12 @@ html[data-theme='contrast'] .rb-console-nav a[aria-current] {
 }
 
 @media (width >= 48rem) {
-  .rb-console[data-menu='small'] .rb-console-side {
+  .rb-root.rb-console[data-menu='small'] .rb-console-side {
     width: 4rem;
   }
 }
 @media (48rem <= width < 75rem) {
-  .rb-console:not([data-menu]) .rb-console-side {
+  .rb-root.rb-console:not([data-menu]) .rb-console-side {
     width: 4rem;
   }
 }
@@ -760,8 +760,10 @@ html[data-theme='contrast'] .rb-console-nav a[aria-current] {
     clip-path: inset(50%);
     white-space: nowrap;
   }
-  .rb-console:not([data-tips='off']) :is(.rb-console-nav a, .rb-console-ibtn):hover > span,
-  .rb-console:not([data-tips='off']) :is(.rb-console-nav a, .rb-console-ibtn):focus-visible > span {
+  .rb-root.rb-console:not([data-tips='off']) :is(.rb-console-nav a, .rb-console-ibtn):hover > span,
+  .rb-root.rb-console:not([data-tips='off'])
+    :is(.rb-console-nav a, .rb-console-ibtn):focus-visible
+    > span {
     top: 50%;
     left: calc(100% + 6px);
     width: auto;
@@ -788,25 +790,25 @@ html[data-theme='contrast'] .rb-console-nav a[aria-current] {
 }
 /* A small menu does not scroll in itself: on a low screen it moves with the page. */
 @media (height < 46rem) {
-  .rb-console[data-menu='small'] .rb-console-side {
+  .rb-root.rb-console[data-menu='small'] .rb-console-side {
     position: static;
     max-height: none;
   }
 }
 @media (height < 46rem) and (width < 75rem) {
-  .rb-console:not([data-menu]) .rb-console-side {
+  .rb-root.rb-console:not([data-menu]) .rb-console-side {
     position: static;
     max-height: none;
   }
 }
 @media (height < 56rem) {
-  html[data-text-size='120'] .rb-console[data-menu='small'] .rb-console-side {
+  html[data-text-size='120'] .rb-root.rb-console[data-menu='small'] .rb-console-side {
     position: static;
     max-height: none;
   }
 }
 @media (height < 56rem) and (width < 75rem) {
-  html[data-text-size='120'] .rb-console:not([data-menu]) .rb-console-side {
+  html[data-text-size='120'] .rb-root.rb-console:not([data-menu]) .rb-console-side {
     position: static;
     max-height: none;
   }

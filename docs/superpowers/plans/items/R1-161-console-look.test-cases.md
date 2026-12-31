@@ -15,14 +15,14 @@ this file.
 
 ## Styles
 
-| ID           | Case                                                         | Result                                                                        |
-| ------------ | ------------------------------------------------------------ | ----------------------------------------------------------------------------- |
-| TC-R1-161-01 | Read each selector of `console.css` and of the shared styles | Each selector of `console.css` has `.rb-console`; the shared styles have none |
-| TC-R1-161-02 | The contrast of each pair of the tokens, in Light and Dark   | Text 4.5:1, edges, icons and focus ring 3:1; High contrast has no new colour  |
-| TC-R1-161-03 | The fonts of the console                                     | 4 files and 2 licences from the same site; the portal does not get them       |
-| TC-R1-161-04 | The 15 new icons                                             | Each has its own shape and takes the colour of the text                       |
-| TC-R1-161-05 | The sizes of the text                                        | No text is below 12 px, and the text size setting changes each text           |
-| TC-R1-161-06 | The height of fields and buttons (Q4)                        | 36 px on a desktop, 44 px on a phone                                          |
+| ID           | Case                                                         | Result                                                                                                    |
+| ------------ | ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
+| TC-R1-161-01 | Read each selector of `console.css` and of the shared styles | Each selector of `console.css` has `.rb-console`; the shared styles have none                             |
+| TC-R1-161-02 | The contrast of each pair of the tokens, in Light and Dark   | Text 4.5:1, edges, icons and focus ring 3:1; High contrast has no new colour                              |
+| TC-R1-161-03 | The fonts of the console                                     | 4 files and 2 licences from the same site; the portal does not get them                                   |
+| TC-R1-161-04 | The 15 new icons                                             | Each has its own shape and takes the colour of the text                                                   |
+| TC-R1-161-05 | The sizes of the text                                        | No text is below 12 px. The text size setting changes each text; the smallest text stays at 12 px at 90 % |
+| TC-R1-161-06 | The height of fields and buttons (Q4)                        | 36 px on a desktop, 44 px on a phone                                                                      |
 
 ## Side menu, coloured bar and page strip
 

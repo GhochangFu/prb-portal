@@ -33,8 +33,10 @@ describe.each(apps)('image %s', (app) => {
 describe.each(apps.filter((app) => app === 'portal' || app === 'console'))(
   'web image %s',
   (app) => {
-    it('TC-R1-38-09 (image) holds the 11 font files and the logo', () => {
-      expect(run(app, `ls apps/${app}/public/fonts | wc -l`).trim()).toBe('11');
+    it('TC-R1-38-09 (image) holds its font files and the logo', () => {
+      // The console also has the 6 files of its own fonts (R1-161).
+      const files = app === 'console' ? '17' : '11';
+      expect(run(app, `ls apps/${app}/public/fonts | wc -l`).trim()).toBe(files);
       expect(run(app, `test -f apps/${app}/public/logo/wbprb-logo.png && echo yes`).trim()).toBe(
         'yes',
       );
