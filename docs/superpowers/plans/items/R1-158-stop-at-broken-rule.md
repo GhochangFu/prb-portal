@@ -14,8 +14,8 @@ through `parseDraftView`. The upload step does not use `fieldId` and was correct
 
 - TC-R1-158-01 (`packages/application/test/rule-field.unit.test.ts`): the view of the server and the
   view that `parseDraftView` gives are equal, with `fieldId`.
-- TC-R1-158-02 (`apps/portal/e2e/profile/drives/apply-form.spec.ts`): a Home Guard with 2 years of
-  service saves, the page stays with the error, and 3 years go on. The test uses the server, the
-  database and the browser.
+- TC-R1-158-02 (`apps/portal/e2e/profile/drives/apply-form.spec.ts`): a start date before the
+  first permitted day saves, the page stays with the error at the date, and a correct date goes on. The
+  test uses the server, the database and the browser.
 
 No rule, server check or text changes.
