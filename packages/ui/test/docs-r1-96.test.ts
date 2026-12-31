@@ -149,7 +149,10 @@ describe('documents and limits of R1-96', () => {
   it('TC-R1-96-42 the 8 fonts are the same files', () => {
     const folder = join(repoDir, 'packages/ui/assets/fonts');
     const mockups = join(repoDir, 'docs/ux/mockups/assets/fonts');
-    const files = readdirSync(folder).filter((name) => name.endsWith('.woff2'));
+    const files = readdirSync(folder).filter(
+      // R1-161: the 4 fonts of the console are not in the mockups.
+      (name) => name.endsWith('.woff2') && !name.startsWith('ibm-plex-'),
+    );
     expect(files).toHaveLength(8);
     const sha = (path: string): string =>
       createHash('sha256').update(readFileSync(path)).digest('hex');

@@ -4,6 +4,24 @@ import { describe, expect, it } from 'vitest';
 import { primitiveFixtures } from '../../src/fixtures/primitives.js';
 import { Icon, ICON_NAMES, type IconName } from '../../src/primitives/index.js';
 
+// The icons of the menu and the frame of the console (R1-161).
+const CONSOLE_ICONS = [
+  'dashboard',
+  'sliders',
+  'grid',
+  'database',
+  'copy',
+  'pause',
+  'inbox',
+  'users',
+  'log',
+  'shrink',
+  'grow',
+  'signOut',
+  'display',
+  'moon',
+  'sun',
+];
 const NAMES = [
   'check',
   'alert',
@@ -72,7 +90,7 @@ describe('Icon', () => {
   });
 
   it('TC-R1-38-67 (a) each of the 15 icons of the mockups has the shape of the mockups', () => {
-    expect([...ICON_NAMES]).toEqual([...NAMES, ...FIELD_ICONS]);
+    expect([...ICON_NAMES]).toEqual([...NAMES, ...FIELD_ICONS, ...CONSOLE_ICONS]);
     const shapes = mockupShapes();
     expect([...shapes.keys()]).toEqual(NAMES);
     for (const name of NAMES as IconName[]) {
@@ -86,6 +104,16 @@ describe('Icon', () => {
       expect(svgTag).not.toContain('width');
       expect(html).not.toContain('href');
     }
+  });
+
+  it('TC-R1-161-04 each icon of the console has its own shape and no colour or link of its own', () => {
+    const seen = new Set<string>();
+    for (const name of CONSOLE_ICONS as IconName[]) {
+      const html = renderToStaticMarkup(<Icon name={name} />);
+      seen.add(html);
+      expect(html, name).not.toMatch(/style|stroke=|fill=|href/);
+    }
+    expect(seen.size).toBe(CONSOLE_ICONS.length);
   });
 
   it('TC-R1-38-67 (b) an unknown name throws', () => {

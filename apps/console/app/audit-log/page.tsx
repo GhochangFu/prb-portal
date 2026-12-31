@@ -4,7 +4,7 @@
 // parameter names of the admin group (redirect, fragment #results). A bad URL or a bad filter
 // shows the form with the ErrorSummary (status 200, D15) and makes no call to the admin group.
 // proxy.ts checked the session and audit.read; the admin group checks each call again.
-import { EmptyState, ErrorSummary, Notice, PageHeader } from '@prb/ui';
+import { EmptyState, ErrorSummary, Notice, PageStrip } from '@prb/ui';
 import type { Metadata } from 'next';
 import { forbidden, notFound, redirect } from 'next/navigation';
 import { cache, type ReactElement } from 'react';
@@ -162,7 +162,7 @@ export default async function AuditLogPage({
   const notice = auditNoticeOf(query.notice);
   const header = (
     <>
-      <PageHeader title={AUDIT_TEXT.heading} />
+      <PageStrip title={AUDIT_TEXT.heading} />
       {notice === undefined ? null : <AuditNotice notice={notice} />}
     </>
   );

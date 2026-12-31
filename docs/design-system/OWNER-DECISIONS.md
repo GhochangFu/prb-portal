@@ -157,6 +157,35 @@ ReviewList, SelectField, StatusBadge, TextField and VacancyCard. It adds `sample
 previews of the components read the tokens, so they show the new colours; their layout is the
 layout of the source.
 
+## Decisions of 2026-12-31: the look of the admin console (R1-161)
+
+The owner wants a modern admin console with its own look. It does not follow the candidate portal, and
+the portal does not change. The owner confirmed the sample (`samples/console-look/`) with these answers:
+
+- **Q1 (a). Colours.** Set 1: green `#007c3c` with a graphite header `#1d2430`.
+- **Q2 (b). A coloured bar** below the header has a link to each group of the menu.
+- **Q3 (a). Size of the side menu at the first visit.** Full from 1200 px, only icons from 768 to
+  1199 px, and behind a button on a phone. After that, the console keeps the choice of the person.
+- **Q4 (a). Height of fields and buttons.** 36 px on a desktop and 44 px on a phone.
+- **Q5 (a). Filters of the audit log.** All 9 are visible, in 2 rows.
+- **Q6 (a). The page of a version** is 1 page with a list of its parts that stays visible.
+- **Q7 (a). Long tables** have their own scroll box with a fixed heading. On a phone, the rows are cards.
+
+The build has 3 pull requests: the frame and the sign-in pages (Q1 to Q4), then the lists and the
+dashboard (Q5, Q7), then the detail pages and the forms (Q6).
+
+- The font of the console is IBM Plex Sans, with IBM Plex Mono for codes. The files are in the package
+  with their licences. Bengali keeps Noto Sans Bengali.
+- Some colours are darker or lighter than the reference, because the contrast was too weak.
+- The High contrast theme keeps its colours.
+- On a phone, the coloured bar slides sideways. Each of its groups is also in the menu.
+
+These decisions replace O6 of R1-96 (the console with the same colours, 48 px controls and the utility
+bar), and owner answer Q6 (b) of the same section (field icons as in the portal, R1-99).
+
+They also replace the text of `README.md` about the console shell and the console header: the console has
+no utility bar, its header is `rb-console-head`, and that header has no line in Light and Dark.
+
 ## Not in this copy
 
 - `assets/Logos/wbprb-logo.png`: the artifact does not serve the image file. The logo README says

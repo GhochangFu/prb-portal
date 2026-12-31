@@ -5,7 +5,14 @@ import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { assetPath, FONT_FILES, LICENSE_FILES, sha256 } from '../src/testing/index.js';
+import {
+  assetPath,
+  CONSOLE_FONT_FILES,
+  CONSOLE_LICENSE_FILES,
+  FONT_FILES,
+  LICENSE_FILES,
+  sha256,
+} from '../src/testing/index.js';
 import { packageDir, parseRules, readText, repoDir } from './support/css.js';
 
 const mockupFonts = join(repoDir, 'docs/ux/mockups/assets/fonts');
@@ -26,6 +33,16 @@ const EXPECTED_LICENSES = [
   'LICENSE-jetbrains-mono.txt',
 ];
 
+// R1-161: the fonts of console.css. Only an app that asks for them gets them.
+const CONSOLE_FONTS = [
+  'ibm-plex-sans-latin-400-normal.woff2',
+  'ibm-plex-sans-latin-600-normal.woff2',
+  'ibm-plex-sans-latin-700-normal.woff2',
+  'ibm-plex-mono-latin-400-normal.woff2',
+  'LICENSE-ibm-plex-sans.txt',
+  'LICENSE-ibm-plex-mono.txt',
+];
+
 describe('font files', () => {
   let tempDir: string | undefined;
   afterEach(() => {
@@ -38,7 +55,9 @@ describe('font files', () => {
     expect([...LICENSE_FILES].sort()).toEqual([...EXPECTED_LICENSES].sort());
 
     const folder = join(packageDir, 'assets/fonts');
-    expect(readdirSync(folder).sort()).toEqual([...EXPECTED_FONTS, ...EXPECTED_LICENSES].sort());
+    expect(readdirSync(folder).sort()).toEqual(
+      [...EXPECTED_FONTS, ...EXPECTED_LICENSES, ...CONSOLE_FONTS].sort(),
+    );
     for (const name of [...EXPECTED_FONTS, ...EXPECTED_LICENSES]) {
       expect(assetPath('fonts', name)).toBe(join(folder, name));
       expect(sha256(assetPath('fonts', name)), name).toBe(sha256(join(mockupFonts, name)));
@@ -77,6 +96,34 @@ describe('font files', () => {
     expect(sha256(join(publicDir, 'logo', 'wbprb-logo.png'))).toBe(
       sha256(assetPath('logo', 'wbprb-logo.png')),
     );
+  });
+});
+
+describe('the fonts of the console', () => {
+  it('TC-R1-161-03 --console copies the 4 IBM Plex files and their 2 licences too', () => {
+    expect([...CONSOLE_FONT_FILES, ...CONSOLE_LICENSE_FILES]).toEqual(CONSOLE_FONTS);
+    for (const name of CONSOLE_LICENSE_FILES) {
+      expect(readText(assetPath('fonts', name)), name).toContain(
+        'SIL OPEN FONT LICENSE Version 1.1',
+      );
+    }
+    const dir = mkdtempSync(join(tmpdir(), 'prb-ui-assets-'));
+    try {
+      const script = join(packageDir, 'scripts/copy-assets.mjs');
+      execFileSync(process.execPath, [script, dir, '--console']);
+      expect(readdirSync(join(dir, 'fonts')).sort()).toEqual(
+        [...EXPECTED_FONTS, ...EXPECTED_LICENSES, ...CONSOLE_FONTS].sort(),
+      );
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('TC-R1-161-03 console.css loads each of the 4 files from /fonts/', () => {
+    const urls = parseRules(readText(join(packageDir, 'src/styles/console.css')))
+      .filter((rule) => rule.selector === '@font-face')
+      .map((rule) => rule.declarations.find((d) => d.property === 'src')?.value);
+    expect(urls).toEqual(CONSOLE_FONT_FILES.map((name) => `url('/fonts/${name}') format('woff2')`));
   });
 });
 

@@ -2,7 +2,7 @@
 // with `view=all`, and the keyset paging links. A bad query makes no call to the admin group.
 // proxy.ts checked candidate.contact_change_review; the admin group checks each call again and
 // writes the audit event of the read.
-import { EmptyState, Notice, PageHeader } from '@prb/ui';
+import { EmptyState, Notice, PageStrip } from '@prb/ui';
 import type { Metadata } from 'next';
 import type { ReactElement } from 'react';
 import { RequestTable } from '../../../components/contact/RequestTable';
@@ -77,7 +77,7 @@ export default async function ContactRequestsPage({
 }: {
   searchParams: SearchParams;
 }): Promise<ReactElement> {
-  const header = <PageHeader title={CONTACT_TEXT.listHeading} />;
+  const header = <PageStrip title={CONTACT_TEXT.listHeading} />;
   const query = requestQuery(await searchParams);
   if (query === null) {
     return (

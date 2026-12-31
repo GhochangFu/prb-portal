@@ -1,6 +1,6 @@
 // The parts of a configuration draft that the console shows but cannot change (R1-108): the rules,
 // the form fields, the documents, the declarations and the seat matrix.
-import { PageHeader } from '@prb/ui';
+import { PageStrip } from '@prb/ui';
 import type { Metadata } from 'next';
 import type { ReactElement } from 'react';
 import { OtherParts } from '../../../../../components/drive-drafts/OtherParts';
@@ -28,7 +28,7 @@ export default async function OtherPartsPage({
   const draft = loadedValue((await readDraft(path, id)).loaded, path);
   return (
     <>
-      <PageHeader
+      <PageStrip
         title={DRAFT_TEXT.otherPartsHeading}
         meta={DRAFT_TEXT.draftHeading(draft.driveCode)}
       />

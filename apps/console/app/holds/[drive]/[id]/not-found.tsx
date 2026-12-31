@@ -1,6 +1,6 @@
 // A hold in the URL that the admin group does not know, a drive that is not a ready drive, or a
 // text that is not a hold ID: status 404. The page never shows the value of the URL.
-import { PageHeader } from '@prb/ui';
+import { PageStrip } from '@prb/ui';
 import type { Metadata } from 'next';
 import { HOLD_TEXT } from '../../../../lib/messages';
 
@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 export default function HoldNotFound() {
   return (
     <>
-      <PageHeader title={HOLD_TEXT.notFound} />
+      <PageStrip title={HOLD_TEXT.notFound} />
       <p>
         <a href="/holds">{HOLD_TEXT.backToList}</a>
       </p>

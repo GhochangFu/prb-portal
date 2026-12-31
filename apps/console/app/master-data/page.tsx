@@ -2,7 +2,7 @@
 // reads the state list 1 time: with no active row IN-WB the tables were not loaded, so there is no
 // export (the admin group refuses it) and a notice says what to do. proxy.ts checked the session and
 // master.read; the admin group checks each call again.
-import { Notice, PageHeader } from '@prb/ui';
+import { Notice, PageStrip } from '@prb/ui';
 import type { Metadata } from 'next';
 import type { ReactElement } from 'react';
 import { MasterExportLink } from '../../components/master-data/MasterExportLink';
@@ -36,7 +36,7 @@ export default async function MasterDataPage({
   const ready = states?.items.some((row) => row.code === WEST_BENGAL);
   return (
     <>
-      <PageHeader title={MASTER_TEXT.heading} lead={MASTER_TEXT.lead} />
+      <PageStrip title={MASTER_TEXT.heading} lead={MASTER_TEXT.lead} />
       {notice === undefined ? null : <MasterNotice notice={notice} />}
       {ready === undefined ? <MasterUnavailable requestId={call.forward.requestId} /> : null}
       {ready === false && notice !== 'load-first' ? (

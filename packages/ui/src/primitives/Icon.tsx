@@ -1,6 +1,7 @@
 // 15 icons have the Lucide shapes of `ICONS` of docs/ux/mockups/build.mjs (24 units). The 10 icons
 // from `phone` have the shapes of docs/design-system/samples/orange-navy/sample.js (R1-96): the type
-// of a text box, and the show-password button. Each icon has the same line thickness. An icon is
+// of a text box, and the show-password button. The 15 icons from `dashboard` have Lucide shapes
+// (R1-161): the menu and the frame of the admin console. Each icon has the same line thickness. An icon is
 // decoration: it has `aria-hidden` and always comes before a text label (ux §9).
 import type { ReactElement } from 'react';
 
@@ -30,6 +31,21 @@ export const ICON_NAMES = [
   'hash',
   'eye',
   'eyeOff',
+  'dashboard',
+  'sliders',
+  'grid',
+  'database',
+  'copy',
+  'pause',
+  'inbox',
+  'users',
+  'log',
+  'shrink',
+  'grow',
+  'signOut',
+  'display',
+  'moon',
+  'sun',
 ] as const;
 
 export type IconName = (typeof ICON_NAMES)[number];
@@ -179,6 +195,85 @@ const SHAPES: Readonly<Record<IconName, ReactElement>> = {
     <>
       <path d="M2 12c2.5-4.5 6-7 10-7s7.5 2.5 10 7c-2.5 4.5-6 7-10 7s-7.5-2.5-10-7z" />
       <path d="m4 4 16 16" />
+    </>
+  ),
+  // New in R1-161: the menu and the frame of the console.
+  dashboard: (
+    <>
+      <rect width="7" height="9" x="3" y="3" rx="1" />
+      <rect width="7" height="5" x="14" y="3" rx="1" />
+      <rect width="7" height="9" x="14" y="12" rx="1" />
+      <rect width="7" height="5" x="3" y="16" rx="1" />
+    </>
+  ),
+  sliders: <path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4" />,
+  grid: (
+    <>
+      <rect width="18" height="18" x="3" y="3" rx="2" />
+      <path d="M3 9h18M3 15h18M9 3v18M15 3v18" />
+    </>
+  ),
+  database: (
+    <>
+      <ellipse cx="12" cy="5" rx="9" ry="3" />
+      <path d="M3 5v14a9 3 0 0 0 18 0V5M3 12a9 3 0 0 0 18 0" />
+    </>
+  ),
+  copy: (
+    <>
+      <rect width="14" height="14" x="8" y="8" rx="2" />
+      <path d="M4 16a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2" />
+    </>
+  ),
+  pause: (
+    <>
+      <circle cx="12" cy="12" r="10" />
+      <path d="M10 15V9M14 15V9" />
+    </>
+  ),
+  inbox: (
+    <>
+      <path d="M22 12h-6l-2 3h-4l-2-3H2" />
+      <path d="M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.8 4H7.2a2 2 0 0 0-1.7 1.1z" />
+    </>
+  ),
+  users: (
+    <>
+      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+      <circle cx="9" cy="7" r="4" />
+      <path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8" />
+    </>
+  ),
+  log: (
+    <>
+      <rect width="8" height="4" x="8" y="2" rx="1" />
+      <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2M12 11h4M12 16h4M8 11h.01M8 16h.01" />
+    </>
+  ),
+  shrink: (
+    <>
+      <rect width="18" height="18" x="3" y="3" rx="2" />
+      <path d="M9 3v18M16 15l-3-3 3-3" />
+    </>
+  ),
+  grow: (
+    <>
+      <rect width="18" height="18" x="3" y="3" rx="2" />
+      <path d="M9 3v18M14 9l3 3-3 3" />
+    </>
+  ),
+  signOut: <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" />,
+  display: (
+    <>
+      <circle cx="12" cy="12" r="10" />
+      <path d="M12 18a6 6 0 0 0 0-12v12z" />
+    </>
+  ),
+  moon: <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z" />,
+  sun: (
+    <>
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4" />
     </>
   ),
 };

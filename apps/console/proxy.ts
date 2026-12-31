@@ -50,10 +50,10 @@ function uploadOrigin(pathname: string): string | undefined {
   }
 }
 
-// The paths that need no session: the health route, the display settings (R1-38), the public
-// files (fonts and logo, and their folders: a 404) and the internal paths of Next.js that the
-// matcher does not exclude.
-const OPEN_PATHS = new Set(['/api/health', '/display', '/fonts', '/logo']);
+// The paths that need no session: the health route, the display settings (R1-38), the size of
+// the menu (R1-161), the public files (fonts and logo, and their folders: a 404) and the internal
+// paths of Next.js that the matcher does not exclude.
+const OPEN_PATHS = new Set(['/api/health', '/display', '/menu-size', '/fonts', '/logo']);
 const OPEN_PREFIXES = ['/fonts/', '/logo/', '/_next/', '/__nextjs'];
 // The pages of the staff password reset (R1-45): open as /sign-in.
 const RESET_PAGES = new Set(['/sign-in/forgot', '/sign-in/forgot/code']);

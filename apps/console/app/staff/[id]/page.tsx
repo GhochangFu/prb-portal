@@ -2,7 +2,7 @@
 // the links to the confirmation page of each change. An ID of a bad form gives 404 with no call to
 // the admin group. The admin group checks staff.manage and writes the audit event of the read. The
 // notice and the refusal come from the query (closed lists).
-import { PageHeader } from '@prb/ui';
+import { PageStrip } from '@prb/ui';
 import type { Metadata } from 'next';
 import type { ReactElement } from 'react';
 import { StaffDetail } from '../../../components/staff/StaffDetail';
@@ -37,7 +37,7 @@ export default async function StaffAccountPage({
   const nowMs = Date.now();
   return (
     <>
-      <PageHeader title={STAFF_TEXT.accountHeading} />
+      <PageStrip title={STAFF_TEXT.accountHeading} />
       {refusal !== undefined ? (
         <StaffNotice refusal={refusal} />
       ) : notice !== undefined ? (

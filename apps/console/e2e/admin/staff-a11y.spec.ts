@@ -3,7 +3,14 @@
 // name and e-mail address. No assertion message has a first password.
 import type { Page } from '@playwright/test';
 import { findReflowProblems } from '@prb/ui/testing';
-import { displayCookies, expectNoAxeViolations, THEMES, V1280, type Theme } from '../helpers';
+import {
+  displayCookies,
+  expectNoAxeViolations,
+  openDisplaySettings,
+  THEMES,
+  V1280,
+  type Theme,
+} from '../helpers';
 import { expect, test } from './fixtures';
 import { E2E_ORIGIN } from './ports';
 import {
@@ -208,9 +215,7 @@ test('TC-R1-106-36 axe finds nothing, and a disable and a create work with the k
         'Copy it before you load the page again or change the display settings',
       );
       const theme = page.getByRole('button', { name: 'Dark', exact: true });
-      if (!(await theme.isVisible())) {
-        await page.getByRole('button', { name: 'Display', exact: true }).click();
-      }
+      await openDisplaySettings(page);
       await theme.click();
       await control(page, 'name').waitFor();
       await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');

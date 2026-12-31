@@ -46,7 +46,7 @@ const FORBIDDEN = [
 // STAFF_HEADER of its own: they are not settings.
 const STAFF_SETTING = /\bSTAFF_(SESSION|TOTP|PENDING|LOGIN|FIRST)_[A-Z_]+/;
 // The only files that read process.env.
-const ENV_FILES = ['lib/console-env.ts', 'app/display/route.ts'];
+const ENV_FILES = ['lib/console-env.ts', 'app/display/route.ts', 'app/menu-size/route.ts'];
 
 describe('boundaries of the console', () => {
   it('TC-R1-24-02 (package) the console has no database and no Redis', () => {

@@ -24,6 +24,20 @@ export const LICENSE_FILES: readonly string[] = [
   'LICENSE-jetbrains-mono.txt',
 ];
 
+/** The 4 WOFF2 files of console.css (R1-161, from @fontsource 6.0.2): only the console has them. */
+export const CONSOLE_FONT_FILES: readonly string[] = [
+  'ibm-plex-sans-latin-400-normal.woff2',
+  'ibm-plex-sans-latin-600-normal.woff2',
+  'ibm-plex-sans-latin-700-normal.woff2',
+  'ibm-plex-mono-latin-400-normal.woff2',
+];
+
+/** The 2 license files of CONSOLE_FONT_FILES (SIL Open Font License 1.1). */
+export const CONSOLE_LICENSE_FILES: readonly string[] = [
+  'LICENSE-ibm-plex-sans.txt',
+  'LICENSE-ibm-plex-mono.txt',
+];
+
 /** The folder of packages/ui: the first folder above this file with a package.json. */
 function packageRoot(): string {
   let folder = dirname(fileURLToPath(import.meta.url));

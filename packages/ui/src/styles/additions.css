@@ -32,18 +32,11 @@ html[data-text-size='120'] {
 
 /* ---------- Brand block ---------- */
 .rb-brand .rb-brand-name,
-.rb-brand .rb-brand-sub,
-.rb-console-appname {
+.rb-brand .rb-brand-sub {
   display: block;
 }
 .rb-brand .rb-brand-sub:lang(en) {
   font-family: var(--font-sans);
-}
-.rb-console-appname {
-  font-size: 0.875rem;
-  line-height: 1.25rem;
-  font-weight: 600;
-  color: var(--primary-text);
 }
 
 /* ---------- Language switch: links, each language in its own script ---------- */
@@ -389,168 +382,6 @@ progress.rb-upload-progress {
   }
   .rb-pagehead-actions .rb-btn-tertiary {
     padding-left: 0;
-  }
-}
-
-/* ---------- Admin console ---------- */
-.rb-console .rb-header-in,
-.rb-console .rb-footer-base {
-  max-width: none;
-}
-.rb-console-header-in {
-  flex-wrap: wrap;
-}
-.rb-console-drive {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin-left: auto;
-}
-.rb-console-select {
-  min-height: var(--control-h-sm);
-  width: auto;
-  min-width: 16rem;
-}
-.rb-console-layout {
-  display: grid;
-  grid-template-columns: 16rem minmax(0, 1fr);
-  align-items: start;
-  min-height: 70vh;
-}
-.rb-console-side {
-  background: var(--surface);
-  border-right: var(--border-card) solid var(--line);
-  padding: var(--space-4);
-  align-self: stretch;
-}
-.rb-console-side ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-.rb-console-side a {
-  display: flex;
-  align-items: center;
-  min-height: var(--control-h-sm);
-  padding: 0 var(--space-3);
-  border-radius: var(--radius-base);
-  color: var(--ink);
-  text-decoration: none;
-  font-weight: 600;
-}
-.rb-console-side a:hover {
-  background: var(--surface-hover);
-}
-.rb-console-side a:focus-visible {
-  outline: var(--focus-width) solid var(--focus-ring);
-  outline-offset: 2px;
-}
-.rb-console-side a:active {
-  background: var(--primary-soft);
-}
-.rb-console-side a[aria-current='page'] {
-  background: var(--primary-soft);
-  color: var(--primary-text);
-}
-.rb-console-side-note {
-  margin: var(--space-4) var(--space-3) 0;
-}
-.rb-console-main {
-  padding: var(--space-8) var(--space-6);
-  min-width: 0;
-}
-.rb-console-main > * {
-  max-width: var(--container-max);
-}
-.rb-console-stats {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
-  margin: 0 0 var(--space-8);
-  background: var(--surface);
-  border: var(--border-card) solid var(--line);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-sm);
-}
-.rb-console-stats > div {
-  padding: var(--space-4) var(--space-6);
-  border-right: var(--border-card) solid var(--line-soft);
-}
-.rb-console-stats > div:last-child {
-  border-right: 0;
-}
-.rb-console-stats dt {
-  font-size: 0.875rem;
-  line-height: 1.25rem;
-  color: var(--ink-muted);
-}
-.rb-console-stats dd {
-  margin: var(--space-1) 0 0;
-  font-size: 2rem;
-  line-height: 2.5rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-.rb-console-stats dd small {
-  display: block;
-  font-size: 0.875rem;
-  line-height: 1.25rem;
-  font-weight: 400;
-  color: var(--ink-muted);
-}
-.rb-console-filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-4);
-  align-items: flex-end;
-  margin: 0 0 var(--space-6);
-}
-.rb-console-filters .rb-field {
-  margin: 0;
-}
-.rb-console-two {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
-  gap: var(--space-6);
-  align-items: start;
-}
-.rb-console-live {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-/* ux §6 "Under 60rem": the side navigation goes behind the Menu button. */
-@media (width < 60rem) {
-  .rb-console-layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .rb-console-side {
-    border-right: 0;
-    border-bottom: var(--border-card) solid var(--line);
-  }
-  .rb-console-side[data-open='false'] {
-    display: none;
-  }
-  .rb-console-side[data-open='true'],
-  .rb-console-side:not([data-open]) {
-    display: block;
-  }
-  .rb-console .rb-menu-btn {
-    display: inline-flex;
-  }
-  .rb-console-drive {
-    margin-left: 0;
-    width: 100%;
-  }
-  .rb-console-select {
-    min-width: 0;
-    flex: 1;
-  }
-  .rb-console-main {
-    padding: var(--space-6) var(--space-4);
-  }
-  .rb-console-stats > div {
-    border-right: 0;
-    border-bottom: var(--border-card) solid var(--line-soft);
   }
 }
 
@@ -1259,11 +1090,7 @@ button.rb-menu-btn[hidden] {
 
 /* ---------- Raised and inset look: the parts of this file (R1-96) ---------- */
 /* Light and Dark only, as the last part of recipes.css. */
-/* The thinner border must not make the list of the console header lower (44 px, R1-58). */
-:where(html:not([data-theme='contrast'])) .rb-console-select {
-  min-height: 2.75rem;
-}
-:where(html:not([data-theme='contrast'])) :is(.rb-panel, .rb-console-stats) {
+:where(html:not([data-theme='contrast'])) .rb-panel {
   border-radius: var(--radius-card);
 }
 :where(html:not([data-theme='contrast'])) .rb-panel-head {
@@ -1283,10 +1110,9 @@ button.rb-menu-btn[hidden] {
   background: linear-gradient(var(--primary-hi), var(--primary-lo)) var(--primary);
   color: var(--on-primary);
 }
-:where(html:not([data-theme='contrast'])) :is(.rb-secnav, .rb-console-side) a {
+:where(html:not([data-theme='contrast'])) .rb-secnav a {
   border-radius: var(--radius-control);
 }
-:where(html:not([data-theme='contrast'])) .rb-secnav a[aria-current='true'],
-:where(html:not([data-theme='contrast'])) .rb-console-side a[aria-current='page'] {
+:where(html:not([data-theme='contrast'])) .rb-secnav a[aria-current='true'] {
   box-shadow: inset 4px 0 0 var(--primary-text);
 }

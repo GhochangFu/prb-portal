@@ -8,8 +8,7 @@
   margin: 0;
 }
 .helpdesk-profile dd,
-.helpdesk-detail-files li,
-.helpdesk-detail-head h1 {
+.helpdesk-detail-files li {
   overflow-wrap: anywhere;
   min-width: 0;
 }

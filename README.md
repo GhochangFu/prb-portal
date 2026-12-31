@@ -374,6 +374,11 @@ variables and never shows a value.
 - 2 session cookies keep the display settings: `prb_text_size` (`90`, `100` or `120`) and
   `prb_theme` (`light`, `dark` or `contrast`). They are `HttpOnly` and `SameSite=Lax`, and `Secure` when `NODE_ENV` is `production`.
   The route `POST /display` of each app sets them and answers `303`.
+- The cookie `prb_console_menu` (`full` or `small`, 1 year) keeps the size of the side menu of the
+  console (R1-161). It has the same flags. The route `POST /menu-size` of the console sets it. With no
+  cookie, the width of the screen sets the size.
+- `@prb/ui/console.css` has the look of the console: its colours, its font (IBM Plex) and its frame.
+  Only the console and the gallery load it. Each selector has `.rb-console`, so the portal cannot change.
 
 ### Help and policy texts of the portal
 

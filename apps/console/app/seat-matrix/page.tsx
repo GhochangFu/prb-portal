@@ -1,7 +1,7 @@
 // The page of the menu item "Seat matrix" (R1-108, design §10): the open and the sent configuration
 // drafts, each with the link to its seat matrix. Only for a super admin: proxy.ts checked the role,
 // and the admin group checks it again and writes the audit event of the read.
-import { DataTable, EmptyState, PageHeader } from '@prb/ui';
+import { DataTable, EmptyState, PageStrip } from '@prb/ui';
 import type { Metadata } from 'next';
 import { forbidden } from 'next/navigation';
 import type { ReactElement } from 'react';
@@ -24,14 +24,14 @@ export default async function SeatMatrixListPage(): Promise<ReactElement> {
   if (drafts.length === 0) {
     return (
       <>
-        <PageHeader title={DRAFT_TEXT.seatMatrix} />
+        <PageStrip title={DRAFT_TEXT.seatMatrix} />
         <EmptyState title={DRAFT_TEXT.emptyTitle} body={DRAFT_TEXT.startHelp} headingLevel={2} />
       </>
     );
   }
   return (
     <>
-      <PageHeader title={DRAFT_TEXT.seatMatrix} lead={DRAFT_TEXT.seatListLead} />
+      <PageStrip title={DRAFT_TEXT.seatMatrix} lead={DRAFT_TEXT.seatListLead} />
       <p>{DRAFT_TEXT.seatListClosed}</p>
       <p>{DRAFT_TEXT.startHelp}</p>
       <div className="draft-list-text">

@@ -112,24 +112,8 @@ describe('styles.css', () => {
     expect(declaration('.rb-profile-id .rb-verified', 'margin-top')).toBe('var(--space-2)');
   });
 
-  it('TC-R1-38-05 hides the console side navigation under 60rem with (width < 60rem)', () => {
-    const consoleRules = rules.filter((rule) => rule.selector.includes('.rb-console'));
-    expect(consoleRules).not.toHaveLength(0);
-    const consoleMedia = new Set(consoleRules.flatMap((rule) => rule.media));
-    expect([...consoleMedia]).toEqual(['(width < 60rem)']);
-
-    const narrow = rules.filter((rule) => rule.media.includes('(width < 60rem)'));
-    // Only a closed menu is hidden. With no data-open (no JavaScript), the side nav shows.
-    expect(valueOf(rulesWith(narrow, '.rb-console-side'), 'display')).toBeUndefined();
-    expect(valueOf(rulesWith(narrow, ".rb-console-side[data-open='false']"), 'display')).toBe(
-      'none',
-    );
-    expect(valueOf(rulesWith(narrow, ".rb-console-side[data-open='true']"), 'display')).toBe(
-      'block',
-    );
-    expect(valueOf(rulesWith(narrow, '.rb-console-side:not([data-open])'), 'display')).toBe(
-      'block',
-    );
+  it('TC-R1-161-01 the styles of the 2 apps have no rule of the console', () => {
+    expect(rules.filter((rule) => rule.selector.includes('.rb-console'))).toEqual([]);
   });
 
   it('TC-R1-38-05 hides a phone menu only when it is closed, so it works with no JavaScript', () => {

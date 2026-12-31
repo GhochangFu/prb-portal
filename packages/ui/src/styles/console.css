@@ -1,0 +1,1183 @@
+/* The look of the admin console (R1-161). Only the console and the gallery load this file, after
+ * styles.css: the candidate portal does not. Each selector has `.rb-console`, the class of the body
+ * and of the shell.
+ *
+ * The first part gives new values to the tokens of tokens.css inside the console, so the recipes
+ * (buttons, fields, tables, notices, dialogs) take the new colours, fonts and shapes with no change.
+ * High contrast keeps the colours of tokens.css: it takes only the fonts and the sizes. */
+
+/* IBM Plex, self-hosted: files of @fontsource 6.0.2 in packages/ui/assets/fonts (copy-assets.mjs
+ * --console). Licence: SIL Open Font License 1.1 (/fonts/LICENSE-ibm-plex-*.txt). Bengali keeps
+ * Noto Sans Bengali (fonts.css). */
+@font-face {
+  font-family: 'IBM Plex Sans';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/ibm-plex-sans-latin-400-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'IBM Plex Sans';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('/fonts/ibm-plex-sans-latin-600-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'IBM Plex Sans';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/fonts/ibm-plex-sans-latin-700-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'IBM Plex Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/ibm-plex-mono-latin-400-normal.woff2') format('woff2');
+}
+
+/* ---------- Tokens ---------- */
+.rb-console {
+  --font-sans: 'IBM Plex Sans', 'Noto Sans Bengali', system-ui, sans-serif;
+  --font-bn: 'Noto Sans Bengali', 'IBM Plex Sans', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  /* The smallest text: 12 px, also with the small text size. */
+  --console-text-xs: max(0.75rem, 12px);
+  --radius-base: 8px;
+  --radius-control: 10px;
+  --radius-lg: 12px;
+  --radius-card: 18px;
+  --console-radius-button: 12px;
+  --control-h: 2.25rem;
+  --control-h-sm: 2rem;
+  --choice-size: 20px;
+  --border-control: 1px;
+  --console-touch: 2rem;
+  --console-gap: 20px;
+  --console-pad: 20px;
+  --console-head-h: 3.5rem;
+  --console-bar-h: 2.5rem;
+  --console-strip-shadow: none;
+}
+@media (width < 48rem) {
+  .rb-console {
+    --control-h: max(2.75rem, 44px);
+    --control-h-sm: max(2.75rem, 44px);
+    --choice-size: 24px;
+    --console-touch: max(2.75rem, 44px);
+    --console-gap: 12px;
+    --console-pad: 12px;
+  }
+}
+html:not([data-theme='contrast']) .rb-console {
+  --canvas: #f2f4f7;
+  --surface: #ffffff;
+  --surface-sunken: #f3f4f6;
+  --surface-hover: #e9ecf0;
+  --field: #f9fafb;
+  --line-soft: #e5e7eb;
+  --line: #d1d5db;
+  --line-strong: #5f6f85;
+  --ink: #1a2230;
+  --ink-muted: #4a5464;
+  --ink-disabled: #4a5464;
+  --primary: #007c3c;
+  --primary-hover: #00602e;
+  --primary-hi: #007c3c;
+  --primary-lo: #007c3c;
+  --primary-edge: #007c3c;
+  --on-primary: #ffffff;
+  --primary-soft: #e3f3ea;
+  --primary-line: #a3d5b9;
+  --primary-ink: #00602e;
+  --primary-text: #007a3b;
+  --link-hover: #00602e;
+  --brand-deep: #1d2430;
+  --on-brand-deep: #ffffff;
+  --on-brand-deep-muted: #c6ceda;
+  --brand-deep-raised: #2b3444;
+  --brand-deep-hover: #364153;
+  --brand-deep-line: #8e97a5;
+  --console-bar: #007c3c;
+  --console-dot: #00a651;
+  --marigold: #00a651;
+  --marigold-soft: #e3f3ea;
+  --marigold-text: #00602e;
+  --stitch: var(--primary);
+  --stitch-pending: var(--line-strong);
+  --focus-ring: #007c3c;
+  --focus-ring-inverse: #ffffff;
+  --overlay: rgb(29 36 48 / 0.6);
+  --success: #047857;
+  --success-soft: #ecfdf5;
+  --success-line: #a7e3c8;
+  --success-text: #064e3b;
+  --warning: #b45309;
+  --warning-soft: #fffbeb;
+  --warning-line: #fde68a;
+  --warning-text: #78350f;
+  --danger: #dc2626;
+  --danger-soft: #fef2f2;
+  --danger-line: #fecaca;
+  --danger-text: #b91c1c;
+  --info: #0369a1;
+  --info-soft: #f0f9ff;
+  --info-line: #bae6fd;
+  --info-text: #075985;
+  --neutral: #5f6f85;
+  --neutral-soft: #f3f4f6;
+  --neutral-line: #d1d5db;
+  --neutral-text: #4a5464;
+  --required-mark: var(--danger-text);
+  --console-lo: rgb(26 34 48 / 0.16);
+  --console-hi: rgb(255 255 255 / 0.9);
+  --shadow-sm: 7px 7px 16px var(--console-lo), -7px -7px 16px var(--console-hi);
+  --shadow-raised: 4px 4px 8px var(--console-lo), -4px -4px 8px var(--console-hi);
+  --shadow-button: var(--shadow-raised);
+  --shadow-button-primary: none;
+  --shadow-inset: inset 2px 2px 5px var(--console-lo), inset -2px -2px 5px var(--console-hi);
+  --shadow-pressed: var(--shadow-inset);
+  --shadow-lg: 0 12px 32px rgb(0 0 0 / 0.28);
+  --console-strip-shadow: 0 4px 9px -2px var(--console-lo), inset 0 1px 0 var(--console-hi);
+}
+html[data-theme='dark'] .rb-console {
+  --canvas: #141b25;
+  --surface: #1a222d;
+  --surface-sunken: #212b37;
+  --surface-hover: #283341;
+  --field: #212b37;
+  --line-soft: #2e3a49;
+  --line: #3d4a5b;
+  --line-strong: #8791a5;
+  --ink: #e8ecf1;
+  --ink-muted: #a7b2c0;
+  --ink-disabled: #a7b2c0;
+  --primary: #65d77a;
+  --primary-hover: #8be49b;
+  --primary-hi: #65d77a;
+  --primary-lo: #65d77a;
+  --primary-edge: #65d77a;
+  --on-primary: #0f1620;
+  --primary-soft: #1b3a2a;
+  --primary-line: #2f6b47;
+  --primary-ink: #9bebaa;
+  --primary-text: #65d77a;
+  --link-hover: #9bebaa;
+  --brand-deep: #0f1620;
+  --brand-deep-raised: #1f2936;
+  --brand-deep-hover: #2a3645;
+  --console-dot: #3dcd58;
+  --marigold: #3dcd58;
+  --marigold-soft: #1b3a2a;
+  --marigold-text: #9bebaa;
+  --focus-ring: #3dcd58;
+  --overlay: rgb(0 0 0 / 0.7);
+  --success: #2cc79b;
+  --success-soft: #15372e;
+  --success-line: #2b6352;
+  --success-text: #2cc79b;
+  --warning: #eb8f5c;
+  --warning-soft: #372b15;
+  --warning-line: #6b542e;
+  --warning-text: #eb8f5c;
+  --danger: #f08a8a;
+  --danger-soft: #371515;
+  --danger-line: #6b2e2e;
+  --danger-text: #f08a8a;
+  --info: #4db5ee;
+  --info-soft: #152d37;
+  --info-line: #2e586b;
+  --info-text: #4db5ee;
+  --neutral: #8791a5;
+  --neutral-soft: #283341;
+  --neutral-line: #3d4a5b;
+  --neutral-text: #a7b2c0;
+  --console-lo: rgb(0 0 0 / 0.6);
+  --console-hi: rgb(61 74 91 / 0.24);
+  --shadow-lg: 0 12px 32px rgb(0 0 0 / 0.6);
+}
+html[data-theme='contrast'] .rb-console {
+  --console-bar: #000000;
+  --console-dot: #ffd23f;
+}
+
+/* ---------- Base ---------- */
+.rb-console,
+.rb-console .rb-root {
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  line-height: 1.3125rem;
+  color: var(--ink);
+  background: var(--canvas);
+}
+.rb-console.rb-root {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+html[data-theme='dark'] .rb-console {
+  color-scheme: dark;
+}
+.rb-console svg.rb-icon {
+  width: 1rem;
+  height: 1rem;
+  stroke-width: 1.75;
+}
+/* A target of the skip link or of a link to a part is not under the header. */
+html:has(.rb-console) {
+  scroll-padding-top: 7.5rem;
+}
+
+/* ---------- The recipes in the console ---------- */
+.rb-console :is(.rb-label, .rb-legend, .rb-input, .rb-select, .rb-btn, .rb-choice, .rb-notice) {
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+.rb-console .rb-btn {
+  padding: 4px 14px;
+  border-radius: var(--console-radius-button);
+  font-weight: 600;
+}
+.rb-console .rb-btn-tertiary {
+  padding: 4px 8px;
+}
+html:not([data-theme='contrast']) .rb-console .rb-btn-secondary {
+  background: var(--canvas);
+  color: var(--primary-text);
+}
+html:not([data-theme='contrast']) .rb-console .rb-btn-secondary:hover {
+  background: var(--surface);
+}
+.rb-console :is(.rb-input, .rb-select) {
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
+.rb-console .rb-textarea {
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+.rb-console .rb-field {
+  gap: 4px;
+  margin-bottom: 16px;
+}
+.rb-console .rb-hint {
+  margin-top: 0;
+}
+.rb-console :is(.rb-hint, .rb-badge) {
+  font-size: var(--console-text-xs);
+  line-height: 1.125rem;
+}
+.rb-console :is(.rb-id, code) {
+  font-weight: 400;
+}
+.rb-console h2 {
+  font-size: 1rem;
+  line-height: 1.5rem;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.rb-console h3 {
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-weight: 600;
+}
+html:not([data-theme='contrast'])
+  .rb-console
+  :is(
+    .rb-section,
+    .rb-review,
+    .rb-declare,
+    .rb-card,
+    .rb-panel,
+    .rb-table-wrap,
+    .rb-console-stats
+  ) {
+  background: var(--canvas);
+}
+.rb-console .rb-notice {
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: var(--radius-lg);
+}
+.rb-console .rb-table caption {
+  padding: 12px 14px 8px;
+  font: 600 1rem/1.5rem var(--font-sans);
+}
+.rb-console .rb-table th {
+  padding: 7px 14px;
+  font-size: var(--console-text-xs);
+  line-height: 1.125rem;
+  font-weight: 600;
+}
+.rb-console .rb-table td {
+  padding: 7px 14px;
+}
+
+/* ---------- Header ---------- */
+.rb-console-head {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-header);
+  background: var(--brand-deep);
+  color: var(--on-brand-deep);
+}
+html[data-theme='contrast'] .rb-console-head {
+  border-bottom: var(--border-card) solid var(--line);
+}
+.rb-console-head :focus-visible {
+  outline-color: var(--focus-ring-inverse);
+}
+.rb-console-skip.rb-console-skip {
+  position: absolute;
+  top: -100px;
+  left: 12px;
+  z-index: 1;
+  padding: 10px 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--console-radius-button);
+  background: var(--surface);
+  color: var(--primary-text);
+  font-weight: 600;
+}
+.rb-console-skip.rb-console-skip:focus {
+  top: 6px;
+}
+.rb-console-head-in {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: var(--console-head-h);
+  padding: 4px 20px;
+}
+.rb-console .rb-brand {
+  gap: 10px;
+  min-width: 0;
+  color: inherit;
+  border-radius: var(--radius-base);
+}
+.rb-console .rb-logo-plate {
+  padding: 2px 3px;
+}
+.rb-console .rb-logo {
+  width: 36px;
+  height: 34px;
+}
+.rb-console .rb-brand .rb-brand-name {
+  font-size: 0.875rem;
+  line-height: 1.125rem;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.rb-console .rb-brand .rb-brand-sub {
+  font-size: var(--console-text-xs);
+  line-height: 1.125rem;
+  color: var(--on-brand-deep-muted);
+}
+.rb-console .rb-console-appname {
+  flex: none;
+  padding: 3px 10px;
+  border: 1px solid var(--brand-deep-line);
+  border-radius: var(--radius-full);
+  font-size: var(--console-text-xs);
+  line-height: 1.125rem;
+  font-weight: 600;
+  color: var(--on-brand-deep);
+}
+.rb-console .rb-console-appname::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--console-dot);
+}
+.rb-console-head-end {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+}
+.rb-console-drive {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.rb-console-drive .rb-label {
+  color: inherit;
+}
+.rb-console-select.rb-console-select {
+  width: auto;
+  min-width: 0;
+  max-width: 18rem;
+  box-shadow: none;
+  min-height: var(--control-h);
+}
+.rb-console .rb-header-user {
+  display: grid;
+  gap: 0;
+  text-align: right;
+}
+.rb-console .rb-header-user-name {
+  display: block;
+  line-height: 1.125rem;
+}
+.rb-console .rb-header-user-id {
+  display: block;
+  font-size: var(--console-text-xs);
+  line-height: 1.125rem;
+  color: var(--on-brand-deep-muted);
+}
+.rb-console-hbtn.rb-console-hbtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: var(--console-touch);
+  padding: 0 12px;
+  border: 1px solid var(--brand-deep-line);
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--on-brand-deep);
+  font: 600 0.875rem/1.25rem var(--font-sans);
+  text-decoration: none;
+  white-space: nowrap;
+  list-style: none;
+  cursor: pointer;
+}
+.rb-console-hbtn.rb-console-hbtn:hover,
+.rb-console-display[open] > .rb-console-hbtn {
+  background: var(--brand-deep-hover);
+}
+.rb-console-hbtn::-webkit-details-marker {
+  display: none;
+}
+.rb-console-hbtn.rb-console-burger {
+  display: none;
+}
+
+/* The display settings. */
+.rb-console-display {
+  position: relative;
+}
+.rb-console-display > form {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: var(--z-menu);
+  display: grid;
+  gap: 14px;
+  width: 17.5rem;
+  max-width: calc(100vw - 24px);
+  padding: 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  background: var(--canvas);
+  color: var(--ink);
+  box-shadow: var(--shadow-lg);
+}
+.rb-console-display > form :focus-visible {
+  outline-color: var(--focus-ring);
+}
+.rb-console-choice {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  margin-top: 6px;
+  padding: 4px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  background: var(--field);
+}
+.rb-console-choice-list {
+  grid-template-columns: 1fr;
+}
+.rb-console-choice button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: var(--console-touch);
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-base);
+  background: none;
+  color: inherit;
+  font: 400 0.875rem/1.25rem var(--font-sans);
+  cursor: pointer;
+}
+.rb-console-choice-list button {
+  justify-content: flex-start;
+}
+.rb-console-choice button:hover {
+  background: var(--surface-hover);
+}
+.rb-console-choice button[aria-pressed='true'] {
+  background: var(--primary);
+  color: var(--on-primary);
+  font-weight: 600;
+}
+
+/* The coloured bar with the groups (owner answer Q2). On a phone it moves with the page. */
+.rb-console-groups {
+  position: sticky;
+  top: var(--console-head-h);
+  z-index: calc(var(--z-header) - 1);
+  background: var(--console-bar);
+}
+html[data-theme='contrast'] .rb-console-groups {
+  border-bottom: var(--border-card) solid var(--line);
+}
+.rb-console-groups ul {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: var(--console-bar-h);
+  margin: 0;
+  padding: 4px 20px;
+  overflow-x: auto;
+  list-style: none;
+  scrollbar-width: none;
+}
+.rb-console-groups a {
+  display: flex;
+  align-items: center;
+  min-height: 2rem;
+  padding: 0 14px;
+  border-radius: var(--radius-base);
+  color: var(--on-brand-deep);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.rb-console-groups a:hover,
+.rb-console-groups a[aria-current] {
+  background: rgb(0 0 0 / 0.24);
+  color: var(--on-brand-deep);
+}
+.rb-console-groups a[aria-current] {
+  box-shadow: inset 0 -2px 0 var(--on-brand-deep);
+}
+html[data-theme='contrast'] .rb-console-groups a[aria-current] {
+  border: 1px solid var(--line);
+  box-shadow: none;
+}
+html .rb-console-groups a:focus-visible {
+  outline-color: var(--focus-ring-inverse);
+  outline-offset: -3px;
+}
+
+/* ---------- Frame ---------- */
+.rb-console-layout {
+  display: flex;
+  flex: 1;
+  align-items: flex-start;
+  gap: var(--console-gap);
+  width: 100%;
+  max-width: 1500px;
+  padding: var(--console-pad);
+}
+.rb-console-main {
+  flex: 1;
+  min-width: 0;
+}
+.rb-console-main:focus,
+.rb-console-auth:focus {
+  outline: none;
+}
+
+/* The side menu. Its width decides the form: a container under 8rem shows only the icons. So the
+ * choice (data-menu) and the width of the screen set only the width. */
+.rb-console-side {
+  container: rb-console-menu / inline-size;
+  position: sticky;
+  top: calc(var(--console-head-h) + var(--console-bar-h) + var(--console-pad));
+  z-index: 2;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: 15rem;
+  max-height: calc(100vh - var(--console-head-h) - var(--console-bar-h) - 2 * var(--console-pad));
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--canvas);
+  box-shadow: var(--shadow-sm);
+}
+.rb-console-side-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 10px 6px 18px;
+  font-weight: 600;
+}
+.rb-console-side-head form {
+  display: contents;
+}
+.rb-console-ibtn {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: var(--console-touch);
+  height: var(--console-touch);
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--canvas);
+  color: var(--primary-text);
+  box-shadow: var(--shadow-raised);
+  cursor: pointer;
+}
+.rb-console-ibtn:active {
+  box-shadow: var(--shadow-pressed);
+}
+.rb-console-ibtn.rb-console-full,
+.rb-console-ibtn.rb-console-close {
+  display: none;
+}
+.rb-console-side-body {
+  min-height: 0;
+  padding: 0 10px 12px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.rb-console-nav-title {
+  margin: 12px 8px 4px;
+  font-size: var(--console-text-xs);
+  line-height: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+.rb-console-nav ul {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rb-console-nav li {
+  position: relative;
+}
+.rb-console-nav a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--console-touch);
+  padding: 5px 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  color: var(--ink);
+  text-decoration: none;
+}
+.rb-console-nav a:hover {
+  background: var(--surface-hover);
+  color: var(--ink);
+}
+.rb-console-nav a > .rb-icon {
+  color: var(--line-strong);
+}
+.rb-console-nav a[aria-current] {
+  border-color: var(--line);
+  background: var(--field);
+  color: var(--primary-text);
+  font-weight: 600;
+  box-shadow: var(--shadow-inset);
+}
+html[data-theme='contrast'] .rb-console-nav a[aria-current] {
+  border-color: var(--primary-text);
+}
+.rb-console-nav a[aria-current] > .rb-icon {
+  color: var(--primary-text);
+}
+.rb-console-side :focus-visible {
+  outline-offset: 0;
+}
+.rb-console-side-note {
+  margin: 12px 8px 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  font-size: var(--console-text-xs);
+  line-height: 1.125rem;
+  color: var(--ink-muted);
+}
+.rb-console-account,
+.rb-console-scrim {
+  display: none;
+}
+
+@media (width >= 48rem) {
+  .rb-root.rb-console[data-menu='small'] .rb-console-side {
+    width: 4rem;
+  }
+}
+@media (48rem <= width < 75rem) {
+  .rb-root.rb-console:not([data-menu]) .rb-console-side {
+    width: 4rem;
+  }
+}
+@container rb-console-menu (width < 8rem) {
+  .rb-console-side-head {
+    justify-content: center;
+    padding: 10px 0 4px;
+  }
+  .rb-console-side-head > span,
+  .rb-console-side-note,
+  .rb-console-ibtn.rb-console-small {
+    display: none;
+  }
+  .rb-console-ibtn.rb-console-full {
+    display: inline-grid;
+  }
+  /* The name of an icon is outside the menu, so the menu cannot cut it or scroll. */
+  .rb-console-side-body {
+    padding: 0 11px 12px;
+    overflow: visible;
+  }
+  .rb-console-nav-title {
+    height: 1px;
+    margin: 8px 6px;
+    overflow: hidden;
+    background: var(--line);
+    color: transparent;
+  }
+  .rb-console-nav-group:first-child .rb-console-nav-title {
+    display: none;
+  }
+  .rb-console-nav a {
+    justify-content: center;
+    padding: 0;
+  }
+  .rb-console-nav a > span,
+  .rb-console-ibtn > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .rb-root.rb-console:not([data-tips='off']) :is(.rb-console-nav a, .rb-console-ibtn):hover > span,
+  .rb-root.rb-console:not([data-tips='off'])
+    :is(.rb-console-nav a, .rb-console-ibtn):focus-visible
+    > span {
+    top: 50%;
+    left: calc(100% + 6px);
+    width: auto;
+    height: auto;
+    padding: 5px 10px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-base);
+    background: var(--ink);
+    color: var(--canvas);
+    font-size: var(--console-text-xs);
+    line-height: 1.125rem;
+    font-weight: 600;
+    clip-path: none;
+    transform: translateY(-50%);
+  }
+}
+.rb-console-ibtn > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+/* A small menu does not scroll in itself: on a low screen it moves with the page. */
+@media (height < 46rem) {
+  .rb-root.rb-console[data-menu='small'] .rb-console-side {
+    position: static;
+    max-height: none;
+  }
+}
+@media (height < 46rem) and (width < 75rem) {
+  .rb-root.rb-console:not([data-menu]) .rb-console-side {
+    position: static;
+    max-height: none;
+  }
+}
+@media (height < 56rem) {
+  html[data-text-size='120'] .rb-root.rb-console[data-menu='small'] .rb-console-side {
+    position: static;
+    max-height: none;
+  }
+}
+@media (height < 56rem) and (width < 75rem) {
+  html[data-text-size='120'] .rb-root.rb-console:not([data-menu]) .rb-console-side {
+    position: static;
+    max-height: none;
+  }
+}
+/* A narrow desktop: the button of the display settings shows its icon only. */
+@media (48rem <= width < 75rem) {
+  .rb-console-hbtn-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/* ---------- Page strip ---------- */
+.rb-console-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  min-height: 3.5rem;
+  margin-bottom: var(--console-gap);
+  padding: 8px 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--canvas);
+  box-shadow: var(--console-strip-shadow);
+}
+.rb-console-strip-text {
+  flex: 1 1 18rem;
+  min-width: 0;
+}
+.rb-console-trail {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 6px;
+  margin: 0;
+  padding: 0;
+  font-size: var(--console-text-xs);
+  line-height: 1.125rem;
+  color: var(--ink-muted);
+  list-style: none;
+}
+.rb-console-trail li + li::before {
+  content: '/';
+  margin-right: 6px;
+}
+.rb-console-strip-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 12px;
+}
+.rb-console-strip h1 {
+  min-width: 0;
+  margin: 0;
+  font-size: 1.25rem;
+  line-height: 1.625rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.rb-console-strip-meta,
+.rb-console-strip-lead {
+  margin: 0;
+  color: var(--ink-muted);
+}
+.rb-console-strip-lead {
+  max-width: var(--measure);
+}
+.rb-console-strip-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+/* ---------- The signed-out card ---------- */
+.rb-console-auth {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  width: 100%;
+  padding: 32px 16px;
+}
+.rb-console-card {
+  width: 100%;
+  max-width: 26rem;
+  padding: 28px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--canvas);
+  box-shadow: var(--shadow-sm);
+}
+.rb-console-card .rb-console-strip {
+  display: grid;
+  min-height: 0;
+  margin-bottom: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.rb-console-card .rb-console-strip h1 {
+  font-size: 1.5rem;
+  line-height: 1.875rem;
+}
+.rb-console-card .rb-console-strip-lead {
+  margin-top: 4px;
+}
+.rb-console-strip-icon {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--field);
+  color: var(--primary-text);
+  box-shadow: var(--shadow-inset);
+}
+.rb-console-strip-icon svg.rb-icon {
+  width: 22px;
+  height: 22px;
+}
+.rb-console-card .rb-btn-primary {
+  width: 100%;
+}
+
+/* ---------- Footer ---------- */
+.rb-console .rb-footer {
+  font-size: var(--console-text-xs);
+  line-height: 1.125rem;
+}
+.rb-console .rb-footer-base {
+  gap: 2px 20px;
+  align-items: center;
+  max-width: none;
+  min-height: 2rem;
+  padding: 5px 20px;
+  border-top: 0;
+}
+html[data-theme='contrast'] .rb-console .rb-footer {
+  border-top: var(--border-card) solid var(--line);
+}
+
+/* ---------- Blocks of the pages ---------- */
+.rb-console-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  margin: 0 0 var(--console-gap);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+.rb-console-stats > div {
+  padding: 14px 20px;
+  border-right: 1px solid var(--line);
+}
+.rb-console-stats > div:last-child {
+  border-right: 0;
+}
+.rb-console-stats dt {
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+.rb-console-stats dd {
+  margin: 0;
+  font-size: 1.875rem;
+  line-height: 2.25rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.rb-console-stats dd small {
+  display: block;
+  font-size: var(--console-text-xs);
+  line-height: 1.125rem;
+  font-weight: 400;
+  color: var(--ink-muted);
+}
+.rb-console-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  align-items: flex-end;
+  margin: 0 0 16px;
+}
+.rb-console-filters .rb-field.rb-field {
+  margin: 0;
+}
+.rb-console-two {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+  gap: var(--console-gap);
+  align-items: start;
+}
+.rb-console-live {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* ---------- Phone ---------- */
+@media (width < 48rem) {
+  html:has(.rb-console) {
+    scroll-padding-top: 6rem;
+  }
+  .rb-console-head-in {
+    flex-wrap: wrap;
+    gap: 6px 8px;
+    padding: 6px 12px;
+  }
+  .rb-console .rb-brand {
+    flex: 1 1 0;
+    gap: 0 8px;
+  }
+  .rb-console .rb-brand :is(.rb-brand-name, .rb-brand-sub) {
+    font-size: var(--console-text-xs);
+    line-height: 1rem;
+  }
+  .rb-console .rb-brand {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .rb-console .rb-logo-plate {
+    grid-row: span 2;
+    align-self: center;
+  }
+  .rb-console .rb-console-appname {
+    padding: 0;
+    border: 0;
+    line-height: 1rem;
+  }
+  .rb-console-head-end {
+    gap: 8px;
+  }
+  .rb-console-hbtn.rb-console-hbtn {
+    min-width: var(--console-touch);
+    padding: 0;
+  }
+  .rb-console-hbtn.rb-console-burger:not([hidden]) {
+    display: inline-flex;
+  }
+  .rb-console-hbtn-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .rb-console-head .rb-header-user,
+  .rb-console-hbtn.rb-console-signout {
+    display: none;
+  }
+  .rb-console-drive {
+    order: 1;
+    width: 100%;
+  }
+  .rb-console-select.rb-console-select {
+    flex: 1;
+    max-width: none;
+  }
+  .rb-console-groups {
+    position: static;
+  }
+  .rb-console-groups ul {
+    padding: 4px 12px;
+  }
+  .rb-console-groups a {
+    min-height: var(--console-touch);
+  }
+  .rb-console-layout {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  /* With no JavaScript the menu is open above the page. With JavaScript it is a drawer. */
+  .rb-console-side {
+    position: static;
+    width: auto;
+    max-height: none;
+  }
+  .rb-console-ibtn.rb-console-small {
+    display: none;
+  }
+  .rb-console-side[data-open='false'] {
+    display: none;
+  }
+  .rb-console-side[data-open='true'] {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: var(--z-modal);
+    width: min(19rem, 86vw);
+    border-radius: 0 var(--radius-card) var(--radius-card) 0;
+    box-shadow: var(--shadow-lg);
+  }
+  .rb-console-side[data-open='true'] .rb-console-ibtn.rb-console-close {
+    display: inline-grid;
+  }
+  .rb-console-side[data-open='true'] .rb-console-side-body {
+    overscroll-behavior: contain;
+  }
+  .rb-console-side[data-open='true'] + .rb-console-scrim {
+    position: fixed;
+    inset: 0;
+    z-index: calc(var(--z-modal) - 1);
+    display: block;
+    background: var(--overlay);
+  }
+  body:has(.rb-console-side[data-open='true']) {
+    overflow: hidden;
+  }
+  .rb-console-account {
+    display: grid;
+    gap: 8px;
+    margin: 12px 8px 0;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+  }
+  .rb-console-account strong {
+    display: block;
+  }
+  .rb-console-strip {
+    padding: 10px 14px;
+  }
+  .rb-console-strip-actions {
+    width: 100%;
+  }
+  .rb-console-strip-actions > .rb-btn {
+    flex: 1 1 auto;
+    white-space: normal;
+  }
+  .rb-console-card {
+    padding: 22px 18px;
+  }
+  .rb-console-stats > div {
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .rb-console-stats > div:last-child {
+    border-bottom: 0;
+  }
+}
+/* A very narrow screen (also a zoom of 400 %): the high header moves with the page. */
+@media (width < 24rem) {
+  html:has(.rb-console) {
+    scroll-padding-top: 1rem;
+  }
+  .rb-console-head {
+    position: relative;
+  }
+}
+
+@media print {
+  .rb-console-head {
+    position: static;
+  }
+  .rb-console-side,
+  .rb-console-groups {
+    display: none;
+  }
+}
+/* The colours of the user: the fill of a selected item does not show, so it gets an edge. */
+@media (forced-colors: active) {
+  .rb-console-choice button[aria-pressed='true'],
+  .rb-console-groups a[aria-current],
+  .rb-console-nav a[aria-current] {
+    border: 2px solid Highlight;
+  }
+}

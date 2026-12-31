@@ -1,7 +1,7 @@
 // The page that discards a configuration draft (R1-108): only for a super admin, with a reason. The
 // admin group checks the role, the reason and the revision again. After a missing reason the query
 // has a code of a closed list, never the typed text.
-import { Notice, PageHeader } from '@prb/ui';
+import { Notice, PageStrip } from '@prb/ui';
 import type { Metadata } from 'next';
 import { forbidden } from 'next/navigation';
 import type { ReactElement } from 'react';
@@ -56,7 +56,7 @@ export default async function DraftDiscardPage({
   const open = draft.state === 'open';
   return (
     <>
-      <PageHeader
+      <PageStrip
         title={DRAFT_TEXT.discardLink}
         meta={DRAFT_TEXT.draftHeading(draft.driveCode)}
         {...(open ? { lead: DRAFT_TEXT.discardLead } : {})}

@@ -3,7 +3,7 @@
 // police station), and the link to the page that makes the row inactive or active again. The admin
 // group checks each call again and writes the audit event of the read. The notice and the form errors
 // come from the query (closed lists).
-import { Notice, PageHeader } from '@prb/ui';
+import { Notice, PageStrip } from '@prb/ui';
 import type { Metadata } from 'next';
 import type { ReactElement } from 'react';
 import { MasterNamesForm } from '../../../../components/master-data/MasterNamesForm';
@@ -72,7 +72,7 @@ export default async function MasterRowPage({
   if (detail === undefined) {
     return (
       <>
-        <PageHeader title={masterWordOf(list)} />
+        <PageStrip title={masterWordOf(list)} />
         <MasterUnavailable requestId={call.forward.requestId} />
         {back}
       </>
@@ -89,7 +89,7 @@ export default async function MasterRowPage({
   const url = `${path}/act`;
   return (
     <>
-      <PageHeader title={masterRefText(row)} meta={masterWordOf(list)} />
+      <PageStrip title={masterRefText(row)} meta={masterWordOf(list)} />
       {notice === undefined ? null : <MasterNotice notice={notice.notice} />}
       {back}
       <div className="rb-stack-panels">

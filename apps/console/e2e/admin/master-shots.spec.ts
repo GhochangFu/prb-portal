@@ -54,7 +54,7 @@ if ((process.env.R1_107_SCREENS ?? '') !== '') {
               await page.getByRole('button', { name: sendEmpty, exact: true }).click();
               await expect(page.locator('.rb-errsum')).toBeFocused();
             }
-            await page.locator('.rb-display[data-open]').waitFor({ state: 'attached' });
+            await page.locator('.rb-console[data-ready]').waitFor({ state: 'attached' });
             await page.evaluate(() => document.fonts.ready.then(() => undefined));
             const file = `${name}-${theme}-${String(viewport.width)}.png`;
             await page.screenshot({ path: join(OUT, file), fullPage: true });

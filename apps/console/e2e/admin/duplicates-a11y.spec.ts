@@ -5,7 +5,14 @@
 import { randomUUID } from 'node:crypto';
 import type { Browser, Page } from '@playwright/test';
 import { findReflowProblems } from '@prb/ui/testing';
-import { displayCookies, expectNoAxeViolations, THEMES, V1280, V320 } from '../helpers';
+import {
+  displayCookies,
+  expectConsoleNavigation,
+  expectNoAxeViolations,
+  THEMES,
+  V1280,
+  V320,
+} from '../helpers';
 import { R1, U1, duplicateWorld, type SeedCandidate } from './duplicate-world';
 import { field, pairLink, pairUrl } from './duplicate-pages';
 import { expect, test } from './fixtures';
@@ -355,9 +362,10 @@ test('TC-R1-26-76 the structure of the 3 pages', async ({ page, world, playwrigh
     await page.goto(path);
     await expect(page, path).toHaveTitle(title);
     await expect(page.locator('h1'), path).toHaveCount(1);
-    for (const role of ['banner', 'navigation', 'main', 'contentinfo'] as const) {
+    for (const role of ['banner', 'main', 'contentinfo'] as const) {
       await expect(page.getByRole(role), `${path} ${role}`).toHaveCount(1);
     }
+    await expectConsoleNavigation(page, path);
     expect(await structureProblems(page), path).toEqual([]);
     if (path !== '/duplicates') {
       const rows = tableOf(page, 'The 2 candidate accounts').locator('tbody tr');

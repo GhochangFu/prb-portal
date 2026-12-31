@@ -46,6 +46,11 @@ describe('UI boundary of the console', () => {
       /^import '@prb\/ui\/styles\.css';$/m,
     );
 
+    // R1-161: the look of the console, after the shared styles.
+    expect(readFileSync(join(appRoot, 'app/layout.tsx'), 'utf8')).toMatch(
+      /^import '@prb\/ui\/console\.css';$/m,
+    );
+
     const names = tokenNames();
     expect(names).toContain('--primary');
     for (const file of files(['.css'])) {
@@ -64,7 +69,10 @@ describe('UI boundary of the console', () => {
       const name = relative(appRoot, file);
       expect(text, name).not.toContain('@prb/ui/fixtures');
       // R1-24: only the 2 files of the calls to the admin group fetch (planner decision D1).
-      if (!ADMIN_API_FILES.includes(name)) expect(text, name).not.toContain('fetch(');
+      // R1-161: the shell sends the menu size to its own route, and nothing else.
+      if (name === 'components/ConsoleFrame.tsx') {
+        expect(text.match(/fetch\([^,]*/g)).toEqual(["fetch('/menu-size'"]);
+      } else if (!ADMIN_API_FILES.includes(name)) expect(text, name).not.toContain('fetch(');
       expect(text, name).not.toContain('XMLHttpRequest');
       expect(text, name).not.toMatch(/ExamID|examId/);
     }

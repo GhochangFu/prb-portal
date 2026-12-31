@@ -61,11 +61,11 @@ describe('console navigation', () => {
     expect(consoleNavigation(PA1, ALL_KEYS)).toEqual([
       'dashboard',
       'drives',
+      'masters',
       'duplicates',
       'holds',
       'contact-changes',
       'messages',
-      'masters',
       'audit',
     ]);
     expect(consoleNavigation(PU1, ALL_KEYS)).toEqual(['helpdesk']);
@@ -100,24 +100,24 @@ describe('console navigation', () => {
       'dashboard',
       'drives',
       'seats',
+      'masters',
       'helpdesk',
       'duplicates',
       'holds',
       'contact-changes',
       'contact-requests',
       'messages',
-      'masters',
       'staff',
       'audit',
     ]);
     expect(consoleNavigation(PA1, BUILT_FUNCTIONS)).toEqual([
       'dashboard',
       'drives',
+      'masters',
       'duplicates',
       'holds',
       'contact-changes',
       'messages',
-      'masters',
       'audit',
     ]);
     expect(consoleNavigation(PU1, BUILT_FUNCTIONS)).toEqual(['helpdesk']);
@@ -135,24 +135,24 @@ describe('console navigation', () => {
       'dashboard',
       'drives',
       'seats',
+      'masters',
       'helpdesk',
       'duplicates',
       'holds',
       'contact-changes',
       'contact-requests',
       'messages',
-      'masters',
       'staff',
       'audit',
     ]);
     expect(consoleNavigation(PA1, BUILT_FUNCTIONS)).toEqual([
       'dashboard',
       'drives',
+      'masters',
       'duplicates',
       'holds',
       'contact-changes',
       'messages',
-      'masters',
       'audit',
     ]);
     expect(consoleNavigation(PU1, BUILT_FUNCTIONS)).toEqual(['helpdesk']);
@@ -176,11 +176,11 @@ describe('console navigation', () => {
     const all = [
       'dashboard',
       'drives',
+      'masters',
       'duplicates',
       'holds',
       'contact-changes',
       'messages',
-      'masters',
       'audit',
     ];
     // R1-25: SA1 also has the helpdesk search; PU1 and PU4 of R1-24 have helpdesk.search.
@@ -188,13 +188,13 @@ describe('console navigation', () => {
       'dashboard',
       'drives',
       'seats',
+      'masters',
       'helpdesk',
       'duplicates',
       'holds',
       'contact-changes',
       'contact-requests',
       'messages',
-      'masters',
       'staff',
       'audit',
     ]);
@@ -251,13 +251,13 @@ describe('console navigation', () => {
       'dashboard',
       'drives',
       'seats',
+      'masters',
       'helpdesk',
       'duplicates',
       'holds',
       'contact-changes',
       'contact-requests',
       'messages',
-      'masters',
       'staff',
       'audit',
     ]);
@@ -265,11 +265,11 @@ describe('console navigation', () => {
     expect(consoleNavigation(PA1, BUILT_FUNCTIONS)).toEqual([
       'dashboard',
       'drives',
+      'masters',
       'duplicates',
       'holds',
       'contact-changes',
       'messages',
-      'masters',
       'audit',
     ]);
     expect(consoleNavigation(PU1, BUILT_FUNCTIONS)).toEqual(['helpdesk']);
@@ -366,6 +366,8 @@ describe('console navigation', () => {
       key: 'masters',
       label: 'Master data',
       href: '/master-data',
+      group: 'recruitment',
+      icon: 'database',
     });
     // The rule of the key is allows() of @prb/staff with master.read (no second copy).
     expect(

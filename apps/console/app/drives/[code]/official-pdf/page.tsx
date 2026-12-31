@@ -2,7 +2,7 @@
 // PDF that waits for a second super admin, the last removed one, and the upload. The console decides
 // only which controls it shows; the admin group decides what is allowed. The approve and the remove
 // forms work with no JavaScript.
-import { Button, Notice, PageHeader, ReviewList, formatFileSize } from '@prb/ui';
+import { Button, Notice, PageStrip, ReviewList, formatFileSize } from '@prb/ui';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import type { ReactElement, ReactNode } from 'react';
@@ -103,7 +103,7 @@ export default async function OfficialPdfPage({
 
   return (
     <div className="official-pdf">
-      <PageHeader title={PDF_TEXT.title} meta={PDF_TEXT.meta(code)} />
+      <PageStrip title={PDF_TEXT.title} meta={PDF_TEXT.meta(code)} />
       {notice?.kind === 'status' ? (
         <div role="status" tabIndex={-1} autoFocus>
           <Notice tone={notice.tone}>{notice.text}</Notice>

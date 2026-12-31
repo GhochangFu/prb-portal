@@ -3,7 +3,7 @@
 // that is not in the list) shows the form with the ErrorSummary (status 200) and makes no read.
 // proxy.ts checked the session and staff.manage; the admin group checks the call again and writes
 // the audit event of the read.
-import { ErrorSummary, Notice, PageHeader } from '@prb/ui';
+import { ErrorSummary, Notice, PageStrip } from '@prb/ui';
 import type { Metadata } from 'next';
 import { cache, type ReactElement } from 'react';
 import { StaffFilterForm } from '../../components/staff/StaffFilterForm';
@@ -45,7 +45,7 @@ export default async function StaffListPage({
 }): Promise<ReactElement> {
   const query = staffListQuery(await searchParams);
   const header = (
-    <PageHeader
+    <PageStrip
       title={STAFF_TEXT.heading}
       actions={[{ label: STAFF_TEXT.newAccount, href: '/staff/new', variant: 'primary' }]}
     />

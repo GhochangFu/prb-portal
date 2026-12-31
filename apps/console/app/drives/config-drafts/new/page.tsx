@@ -2,7 +2,7 @@
 // admin (the admin group checks the role again). A version with no test candidates cannot be copied:
 // then there is no form. After a refusal the query has a code of a closed list, never the typed
 // drive code.
-import { Notice, PageHeader } from '@prb/ui';
+import { Notice, PageStrip } from '@prb/ui';
 import type { Metadata } from 'next';
 import { forbidden, notFound } from 'next/navigation';
 import type { ReactElement } from 'react';
@@ -63,7 +63,7 @@ export default async function DraftStartPage({
   const error = readDraftStartError(query);
   return (
     <>
-      <PageHeader
+      <PageStrip
         title={DRAFT_TEXT.startHeading}
         lead={DRAFT_TEXT.startLead(DRAFT_TEXT.sourceOf(drive, view.version))}
       />

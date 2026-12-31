@@ -149,6 +149,7 @@ describe('tokens.css', () => {
     const cssFiles = readdirSync(styleDir).filter((name) => name.endsWith('.css'));
     expect(cssFiles.sort()).toEqual([
       'additions.css',
+      'console.css',
       'fonts.css',
       'index.css',
       'portal.css',

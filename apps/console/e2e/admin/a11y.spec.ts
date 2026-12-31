@@ -3,7 +3,15 @@
 import type { Page } from '@playwright/test';
 import { totpCode, totpStepOf } from '@prb/staff';
 import { findReflowProblems } from '@prb/ui/testing';
-import { displayCookies, expectNoAxeViolations, THEMES, V1280, V320, type Theme } from '../helpers';
+import {
+  displayCookies,
+  expectConsoleNavigation,
+  expectNoAxeViolations,
+  THEMES,
+  V1280,
+  V320,
+  type Theme,
+} from '../helpers';
 import { expect, test } from './fixtures';
 import { signInInBrowser, stepOneInBrowser } from './pages';
 import { T0 } from './ports';
@@ -165,8 +173,7 @@ test('TC-R1-24-78 the dashboard has 1 h1, ordered headings, the landmarks and la
     );
   }
   await expect(page.locator('header')).toHaveCount(1);
-  await expect(page.locator('nav')).toHaveCount(1);
-  await expect(page.getByRole('navigation', { name: 'Console', exact: true })).toHaveCount(1);
+  await expectConsoleNavigation(page, 'dashboard');
   await expect(page.locator('main')).toHaveCount(1);
   await expect(page.locator('footer')).toHaveCount(1);
 

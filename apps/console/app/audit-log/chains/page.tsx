@@ -3,7 +3,7 @@
 // time of the anchor job (R1-65: "Not recorded" only for a chain with no anchored run row). proxy.ts
 // checked the session and audit.read; the admin group checks the call again and writes the read
 // event.
-import { Notice, PageHeader } from '@prb/ui';
+import { Notice, PageStrip } from '@prb/ui';
 import type { Metadata } from 'next';
 import { forbidden, redirect } from 'next/navigation';
 import type { ReactElement } from 'react';
@@ -31,7 +31,7 @@ export default async function AuditChainsPage(): Promise<ReactElement> {
   );
   return (
     <>
-      <PageHeader title={AUDIT_TEXT.chainsHeading} />
+      <PageStrip title={AUDIT_TEXT.chainsHeading} />
       {loaded.status === 'ok' ? (
         <AuditChainTable chains={loaded.value.chains} />
       ) : (

@@ -230,6 +230,10 @@ const ROUTES: Record<string, RouteDecision> = {
     methods: { POST: 'public' },
     reason: 'sets the display cookies of the caller from closed lists',
   },
+  'apps/console/app/menu-size/route.ts': {
+    methods: { POST: 'public' },
+    reason: 'sets the menu size cookie of the caller from a closed list',
+  },
   'apps/console/app/audit-log/export/route.ts': {
     methods: { GET: 'session' },
     reason: 'the CSV file of the audit log',
@@ -566,6 +570,7 @@ const ENV_READERS: Record<string, string[]> = {
   // R1-144: the command of the guide script reads the one-time code and the path of the browser.
   'apps/portal/guide/cli.ts': ['*', 'PLAYWRIGHT_CHROMIUM_PATH'],
   'apps/console/app/display/route.ts': ['NODE_ENV'],
+  'apps/console/app/menu-size/route.ts': ['NODE_ENV'],
   'apps/console/lib/console-env.ts': ['*'],
 };
 const HOW_TO_ENV =

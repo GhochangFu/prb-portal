@@ -33,6 +33,19 @@ export function allowAxeTime(): void {
   if (info.timeout !== 0 && info.timeout < AXE_TEST_TIMEOUT) info.setTimeout(AXE_TEST_TIMEOUT);
 }
 
+/** Opens the menu "Display settings" of the header (R1-161). It works with no JavaScript too. */
+export async function openDisplaySettings(page: Page): Promise<void> {
+  await page.locator('summary', { hasText: 'Display settings' }).click();
+  await expect(page.getByRole('group', { name: 'Text size' })).toBeVisible();
+}
+
+/** The 3 navigation landmarks of a signed-in page (R1-161), each with its own name. */
+export async function expectConsoleNavigation(page: Page, label: string): Promise<void> {
+  for (const name of ['Console', 'Menu groups', 'Breadcrumb']) {
+    await expect(page.getByRole('navigation', { name, exact: true }), label).toHaveCount(1);
+  }
+}
+
 /** `axe` of the test-case file: 0 violations, with the ids in the message when it fails. */
 export async function expectNoAxeViolations(page: Page): Promise<void> {
   allowAxeTime();

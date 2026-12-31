@@ -1,6 +1,6 @@
 // A row in the URL that the admin group does not know, or a code of a bad form: status 404. The page
 // never shows the value of the URL.
-import { PageHeader } from '@prb/ui';
+import { PageStrip } from '@prb/ui';
 import type { Metadata } from 'next';
 import { MASTER_TEXT } from '../../../../lib/messages';
 
@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 export default function MasterRowNotFound() {
   return (
     <>
-      <PageHeader title={MASTER_TEXT.notFound} />
+      <PageStrip title={MASTER_TEXT.notFound} />
       <p>
         <a href="/master-data">{MASTER_TEXT.backToMasters}</a>
       </p>

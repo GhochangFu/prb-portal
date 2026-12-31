@@ -51,7 +51,7 @@ test('TC-R1-96-43 (console screens) each page of the screenshots opens', async (
           if (name === 'console-dashboard') await context.addCookies(cookies);
           await page.goto(path);
           await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-          await page.locator('.rb-display[data-open]').waitFor({ state: 'attached' });
+          await page.locator('.rb-console[data-ready]').waitFor({ state: 'attached' });
           await page.evaluate(() => document.fonts.ready.then(() => undefined));
           const file = `${name}-${theme}-${String(viewport.width)}.png`;
           if (WRITE) await page.screenshot({ path: join(OUT, file), fullPage: true });

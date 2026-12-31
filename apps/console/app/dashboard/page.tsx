@@ -2,7 +2,7 @@
 // ready drive of the scope of the staff member. proxy.ts checked the session and the function;
 // the admin group checks each call again (the drive list and the statistics). The page works with
 // no JavaScript: the select "Drive" is a GET form and "Refresh" is a link.
-import { Notice, PageHeader } from '@prb/ui';
+import { Notice, PageStrip } from '@prb/ui';
 import type { Metadata } from 'next';
 import { cookies, headers } from 'next/headers';
 import { forbidden, notFound, redirect } from 'next/navigation';
@@ -60,7 +60,7 @@ export default async function DashboardPage({
   if (listed.status !== 'ok') {
     return (
       <>
-        <PageHeader title="Dashboard" />
+        <PageStrip title="Dashboard" />
         <Notice tone="danger">
           <p>{TEXT.figuresError}</p>
           <p>
@@ -75,7 +75,7 @@ export default async function DashboardPage({
   if (first === undefined) {
     return (
       <>
-        <PageHeader title="Dashboard" />
+        <PageStrip title="Dashboard" />
         <DashboardFigures state={{ kind: 'no-drives' }} now={new Date().toISOString()} />
       </>
     );
@@ -94,7 +94,7 @@ export default async function DashboardPage({
 
   return (
     <>
-      <PageHeader title="Dashboard" />
+      <PageStrip title="Dashboard" />
       <DriveForm drives={drives} current={code} />
       <h2>Drive {code}</h2>
       <DashboardLive key={code} driveCode={code} initial={state} now={new Date().toISOString()} />

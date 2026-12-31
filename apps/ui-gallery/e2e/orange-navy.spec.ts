@@ -18,6 +18,10 @@ const ORANGE_ENDS = ['rgb(192, 77, 18)', 'rgb(154, 56, 8)'];
 const WHITE = 'rgb(255, 255, 255)';
 const NAVY = { light: 'rgb(19, 32, 59)', dark: 'rgb(11, 20, 38)' } as const;
 const RING = { light: 'rgb(29, 79, 215)', dark: 'rgb(157, 188, 255)' } as const;
+/** R1-161: the header, the coloured bar and the focus ring of the admin console. */
+const GRAPHITE = { light: 'rgb(29, 36, 48)', dark: 'rgb(15, 22, 32)' } as const;
+const GREEN = 'rgb(0, 124, 60)';
+const CONSOLE_RING = { light: 'rgb(0, 124, 60)', dark: 'rgb(61, 205, 88)' } as const;
 const LONG = 'W'.repeat(50) + ' ' + 'M'.repeat(49);
 const LONG_BN = 'ক্ষ'.repeat(33) + 'ক';
 
@@ -45,7 +49,8 @@ async function token(page: Page, name: string): Promise<string> {
   return page.evaluate((property) => {
     const probe = document.createElement('span');
     probe.className = 'rb-probe';
-    document.body.append(probe);
+    // The console has its own values of the tokens (R1-161).
+    (document.querySelector('.rb-console') ?? document.body).append(probe);
     probe.style.color = `var(${property})`;
     const { color } = getComputedStyle(probe);
     probe.remove();
@@ -1600,33 +1605,39 @@ test('TC-R1-96-38 the footer is navy, has its 12 links and is not higher than be
   }
 });
 
-test('TC-R1-96-39 the console frame has the navy bars and keeps its layout', async ({ page }) => {
+test('TC-R1-96-39 the console frame has its dark bars and no wave band', async ({ page }) => {
   for (const theme of LOOKS) {
-    await page.setViewportSize({ width: 960, height: 768 });
+    await page.setViewportSize({ width: 1280, height: 768 });
     await open(page, 'console-shell', { theme });
-    // No wave band: no picture in the header, and no space for it.
-    expect(await css(page.locator('.rb-header'), ['background-image', 'padding-bottom'])).toEqual({
+    const head = page.locator('.rb-console-head');
+    expect(await css(head, ['background-image', 'padding-bottom'])).toEqual({
       'background-image': 'none',
       'padding-bottom': '0px',
     });
-    for (const part of ['.rb-utility', '.rb-console .rb-footer-base, .rb-console-foot']) {
-      const bar = page.locator(part).first();
-      const ground = await bgOf(bar);
-      expect(ground, `${theme} ${part}`).toBe(NAVY[theme]);
-      const ratio = contrastRatio(await one(bar, 'color'), ground);
+    for (const [part, colour] of [
+      ['.rb-console-head', GRAPHITE[theme]],
+      ['.rb-footer', GRAPHITE[theme]],
+      ['.rb-console-groups', GREEN],
+    ] as const) {
+      const bar = page.locator(part);
+      expect(await bgOf(bar), `${theme} ${part}`).toBe(colour);
+      const text = bar.locator('a, span').last();
+      const ratio = contrastRatio(await one(text, 'color'), colour);
       expect(ratio, `${theme} ${part}`).toBeGreaterThanOrEqual(4.5);
     }
-    const nav = page.locator('.rb-console-side');
-    await expect(nav, theme).toBeVisible();
+    // The current link has an edge and a heavy text, not only a colour.
+    const nav = page.getByRole('navigation', { name: 'Console' });
     const current = nav.locator('a[aria-current="page"]');
     const other = nav.locator('a:not([aria-current])').first();
-    expect((await nav.boundingBox())?.width, theme).toBe(256);
-    // The current link has a bar of 4 px on the left, not only a colour.
-    const bar = await token(page, '--primary-text');
-    expect(await one(current, 'box-shadow'), theme).toBe(`${bar} 4px 0px 0px 0px inset`);
-    expect(await one(other, 'box-shadow'), theme).toBe('none');
-    await page.setViewportSize({ width: 959, height: 768 });
-    await expect(nav, theme).toBeHidden();
+    const look = ['font-weight', 'border-top-color'];
+    expect(await css(current, look), theme).toEqual({
+      'font-weight': '600',
+      'border-top-color': await token(page, '--line'),
+    });
+    expect(await css(other, look), theme).toEqual({
+      'font-weight': '400',
+      'border-top-color': 'rgba(0, 0, 0, 0)',
+    });
   }
 });
 
@@ -1655,7 +1666,10 @@ for (const theme of ['light', 'dark', 'contrast'] as const) {
         ).toEqual([]);
         const onPage = await token(page, '--focus-ring');
         const inverse = await token(page, '--focus-ring-inverse');
-        if (theme !== 'contrast') expect([onPage, inverse]).toEqual([RING[theme], WHITE]);
+        if (theme !== 'contrast') {
+          const own = name === 'console-shell' ? CONSOLE_RING : RING;
+          expect([onPage, inverse]).toEqual([own[theme], WHITE]);
+        }
         const seen = new Set<string>();
         for (let i = 0; i < 80; i += 1) {
           await page.keyboard.press('Tab');
@@ -1668,14 +1682,18 @@ for (const theme of ['light', 'dark', 'contrast'] as const) {
           const onNavy = await page.evaluate(() => {
             const element = document.activeElement;
             const frame =
-              element?.closest('.rb-footer, .rb-utility, .rb-portal .rb-banner') ?? null;
+              element?.closest(
+                '.rb-footer, .rb-utility, .rb-portal .rb-banner, .rb-console-head, .rb-console-groups',
+              ) ?? null;
             // The current tab of the menu has the ground of the page.
             const tab = element?.closest('.rb-bar-nav') != null;
             return frame !== null && !(tab && element.getAttribute('aria-current') === 'page');
           });
           expect(ring.outlineColor, `${label} ${ring.name}`).toBe(onNavy ? inverse : onPage);
           const ground =
-            ring.outlineOffset === '-3px' ? await bgOf(page.locator(':focus')) : ring.ground;
+            ring.outlineOffset === '-3px' && name !== 'console-shell'
+              ? await bgOf(page.locator(':focus'))
+              : ring.ground;
           const ratio = contrastRatio(ring.outlineColor, ground);
           expect(ratio, `${label} ${ring.name} on ${ground}`).toBeGreaterThanOrEqual(3);
         }

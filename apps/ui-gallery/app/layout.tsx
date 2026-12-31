@@ -1,5 +1,6 @@
 import '@prb/ui/styles.css';
 import '@prb/ui/fonts.css';
+import '@prb/ui/console.css';
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import type { ReactNode } from 'react';

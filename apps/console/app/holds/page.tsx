@@ -5,7 +5,7 @@
 // a 400 or a 404 (not a ready drive) of the admin group shows the same. proxy.ts checked the
 // session and hold.decide; the admin group checks each call again (hold.decide for the drive) and
 // writes the audit event of the read.
-import { EmptyState, ErrorSummary, Notice, PageHeader } from '@prb/ui';
+import { EmptyState, ErrorSummary, Notice, PageStrip } from '@prb/ui';
 import type { Metadata } from 'next';
 import { forbidden, redirect } from 'next/navigation';
 import { cache, type ReactElement } from 'react';
@@ -128,7 +128,7 @@ export default async function HoldListPage({
   searchParams: SearchParams;
 }): Promise<ReactElement> {
   const state = await readState(keyOf(await searchParams));
-  const header = <PageHeader title={HOLD_TEXT.heading} />;
+  const header = <PageStrip title={HOLD_TEXT.heading} />;
   const error = errorOf(state);
   if (state.kind === 'bad-query') {
     return (

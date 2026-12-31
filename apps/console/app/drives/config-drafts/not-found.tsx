@@ -1,6 +1,6 @@
 // A draft in the URL that the admin group does not know, or a text that is not a UUID: status 404.
 // The page never shows the value of the URL.
-import { PageHeader } from '@prb/ui';
+import { PageStrip } from '@prb/ui';
 import type { Metadata } from 'next';
 import { DRAFT_TEXT } from '../../../lib/draft-messages';
 
@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 export default function DraftNotFound() {
   return (
     <>
-      <PageHeader title={DRAFT_TEXT.notFound} />
+      <PageStrip title={DRAFT_TEXT.notFound} />
       <p>
         <a href="/drives/config-drafts">{DRAFT_TEXT.backToList}</a>
       </p>

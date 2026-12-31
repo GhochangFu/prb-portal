@@ -3,7 +3,7 @@
 // English pages with Bengali only in data (-83) and no candidate value after the sign-out (-84).
 // Each test starts with hd.reset() and ends with it too (helpdesk-world.ts).
 import type { APIResponse, Page } from '@playwright/test';
-import { expectNoAxeViolations } from '../helpers';
+import { expectConsoleNavigation, expectNoAxeViolations } from '../helpers';
 import { expect, test } from './fixtures';
 import {
   NO_REDIRECT,
@@ -191,11 +191,12 @@ test('TC-R1-25-73 the detail of H1 shows the profile, the applications and the f
     await expect(wbpc).toContainText('No files');
     await expect(wbpc.getByRole('link')).toHaveCount(0);
 
-    // No form control; the only links of the content are "New search" and the file links.
+    // No form control; the only links of the content are the page strip, "New search" and the files.
     for (const tag of ['input', 'textarea', 'select', 'button', 'form', 'img']) {
       await expect(main.locator(tag), tag).toHaveCount(0);
     }
     await expect(main.getByRole('link')).toHaveText([
+      'Helpdesk search',
       'New search',
       'Open the photo',
       'Open the signature',
@@ -314,9 +315,10 @@ function structureProblems(page: Page): Promise<string[]> {
 async function expectStructure(page: Page, title: string): Promise<void> {
   await expect(page).toHaveTitle(title);
   await expect(page.locator('h1')).toHaveCount(1);
-  for (const role of ['banner', 'navigation', 'main', 'contentinfo'] as const) {
+  for (const role of ['banner', 'main', 'contentinfo'] as const) {
     await expect(page.getByRole(role), `${title} ${role}`).toHaveCount(1);
   }
+  await expectConsoleNavigation(page, title);
   expect(await structureProblems(page), title).toEqual([]);
 }
 

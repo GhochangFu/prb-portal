@@ -71,11 +71,11 @@ test('TC-R1-24-03 PA1 signs in with the password and the code and sees the dashb
   await expect(links).toHaveText([
     'Dashboard',
     'Drive configuration',
+    'Master data',
     'Duplicate check',
     'Held applications',
     'Contact changes',
     'Messages',
-    'Master data',
     'Audit log',
   ]);
   await expect(links.first()).toHaveAttribute('aria-current', 'page');
