@@ -173,7 +173,7 @@ Call the helpline. The staff check who you are, with `[GAP: the accepted proof]`
 
 ### How must I write my name?
 
-Write it as in your Madhyamik admit card, in English letters or in Bengali letters, not both. Do not write a title such as Sri or Smt.
+Write it as in your Madhyamik admit card, in English letters. Do not write a title such as Sri or Smt.
 
 ### Can I change my state of permanent residence?
 

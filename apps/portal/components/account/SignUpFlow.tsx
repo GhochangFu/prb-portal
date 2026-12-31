@@ -34,7 +34,7 @@ import {
   checkDateOfBirth,
   checkEmail,
   checkMobile,
-  checkName,
+  checkTypedName,
   checkNewPassword,
 } from '../../lib/account-rules';
 import { withBotCheck } from '../../lib/bot-check.client';
@@ -339,7 +339,7 @@ export function SignUpFlow({
       mobile: textOf(data, 'mobile'),
     };
     setDetails(typed);
-    const name = checkName(typed.name);
+    const name = checkTypedName(typed.name, lang);
     const dob = checkDateOfBirth({ day: typed.day, month: typed.month, year: typed.year }, now());
     const mobile = checkMobile(typed.mobile);
     const errors: Partial<Record<Field, string>> = {};

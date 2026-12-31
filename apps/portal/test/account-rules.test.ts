@@ -14,6 +14,7 @@ import {
   checkLogin,
   checkMobile,
   checkName,
+  checkTypedName,
   checkNewPassword,
   loginPasswordTooLong,
 } from '../lib/account-rules.js';
@@ -55,8 +56,18 @@ describe('the browser checks of the account screens', () => {
       expect(server(() => normalizeName(value)).ok, value).toBe(false);
     }
     expect(at('en', 'account.error.name')).toBe(
-      'Enter your name in English letters or in Bengali letters, not both. Use 100 characters or fewer.',
+      'Enter your name in English letters. Use 100 characters or fewer.',
     );
+  });
+
+  it('TC-R1-159-09 an English page accepts a name only in English letters', () => {
+    expect(checkTypedName('Riya Das', 'en')).toEqual({ ok: true, value: 'RIYA DAS' });
+    expect(checkTypedName('রিয়া দাস', 'en')).toEqual({ ok: false, key: 'account.error.name' });
+    expect(checkTypedName(' ', 'en')).toEqual({ ok: false, key: 'account.error.nameRequired' });
+    expect(checkTypedName('রিয়া দাস', 'bn').ok).toBe(true);
+    for (const key of ['account.error.name', 'account.field.name.hint'] as const) {
+      expect(at('en', key)).not.toContain('Bengali');
+    }
   });
 
   it('TC-R1-44-07 the date of birth check gives the same result as checkDateOfBirth', () => {

@@ -210,10 +210,10 @@ test.describe('the behaviour of the profile forms in layout A', () => {
       expect(puts, value).toHaveLength(0);
     }
     expect(t('en', 'profile.error.husbandName.name_invalid')).toBe(
-      "Husband's name can have only letters, spaces, full stops, apostrophes and hyphens",
+      "Husband's name can have only English letters, spaces, full stops, apostrophes and hyphens",
     );
     expect(t('en', 'profile.error.husbandName.name_mixed_script')).toBe(
-      "Write your husband's name in English or in Bengali, not in both",
+      "Write your husband's name in English letters",
     );
 
     // (c) 46 characters: the field keeps 45.
@@ -240,11 +240,14 @@ test.describe('the behaviour of the profile forms in layout A', () => {
     }));
     expect(edges.dd).toBeLessThanOrEqual(edges.row + 0.5);
 
-    // (f) A Bengali name.
+    // (f) R1-159: the English page refuses a Bengali name. A new Latin name is saved.
     await married();
     await husband.fill('রাহুল দাস');
+    await saveButton(page).click();
+    await expect(error).toHaveText(t('en', 'profile.error.husbandName.name_invalid'));
+    await husband.fill('Rahul Das');
     expect(await saveAndWait(page, PERSONAL_PUT)).toBe(200);
-    await expect(value).toHaveText('রাহুল দাস'.normalize('NFC'));
+    await expect(value).toHaveText('RAHUL DAS');
 
     // Unmarried: the field goes, the body has null, the read view has no row.
     await open(page, '/profile?edit=personal');
@@ -357,7 +360,7 @@ test.describe('the behaviour of the profile forms in layout A', () => {
       {
         query: '?edit=personal',
         action: 'profile.personal_update',
-        change: () => page.locator('#motherName').fill('রহিমা বিবি'),
+        change: () => page.locator('#motherName').fill('Rahima Bibi'),
         keys: [
           'category',
           'community',

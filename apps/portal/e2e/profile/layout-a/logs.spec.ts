@@ -86,7 +86,7 @@ test.describe('no profile value in a log', () => {
 
     // Each form saved with the changes of TC-R1-78-24.
     await open(page, '/profile?edit=personal');
-    await page.locator('#motherName').fill('রহিমা বিবি');
+    await page.locator('#motherName').fill('Rahima Bibi');
     await saveTo(page, saveButton(page), 'personal', 'personal');
     await open(page, '/profile?edit=address');
     await expect(page.locator('#permanent-policeStationCode')).toHaveValue('TP111');
@@ -114,10 +114,10 @@ test.describe('no profile value in a log', () => {
       'personal',
     );
 
-    // The husband's name in Bengali.
+    // The husband's name.
     await open(page, '/profile?edit=personal');
     await expect(page.locator('#maritalStatus')).toHaveValue('married');
-    await page.locator('#husbandName').fill('রাহুল দাস');
+    await page.locator('#husbandName').fill('Rahul Das');
     const answer = page.waitForResponse(
       (r) => r.request().method() === 'PUT' && new URL(r.url()).pathname === PERSONAL_PUT,
     );
@@ -145,8 +145,9 @@ test.describe('no profile value in a log', () => {
       'SUBRATA',
       'MITA',
       'RAHUL',
-      'রাহুল',
-      'রহিমা',
+      'Rahul',
+      'Rahima',
+      'RAHIMA',
       '2003-08-14',
       '9876500001',
       'ananya@example.test',

@@ -20,6 +20,11 @@ set a new password and open the account of the candidate.
   page and can be changed. The text does not tell if the account or the date is the cause.
 - The registration (owner request, 2026-12-31): the hint of the mobile number asks for the
   Aadhaar-linked number. It is a request, not a check.
+- The names (owner request, 2026-12-31): the Bengali pages are hidden, so the English pages ask for
+  English letters only and refuse a new name in Bengali letters (candidate, father, mother, husband).
+  A stored name that does not change stays accepted. The server and the hidden Bengali pages accept
+  both scripts as before.
+- The message box and the help line of the account pages have a space to the next element.
 
 The staff password reset does not change. No migration. The portal and the API must be installed
 together: the old page sends no date of birth.
@@ -37,3 +42,5 @@ only in CI; they were written before the code and were not run on the old code.
 | TC-R1-159-06 | The page after a refused date                     | The message shows, the details can be changed       |
 | TC-R1-159-07 | The full flow in the browser with a wrong date    | No reset; the right date then resets                |
 | TC-R1-159-08 | The hint of the mobile number in the registration | It asks for the Aadhaar-linked mobile number        |
+| TC-R1-159-09 | A name in Bengali letters on an English page      | An error at the field; the Bengali page accepts it  |
+| TC-R1-159-10 | The same in the profile, and a stored name        | An error, no request; the stored name is accepted   |

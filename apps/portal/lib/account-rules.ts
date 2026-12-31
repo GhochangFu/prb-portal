@@ -4,7 +4,7 @@
 // Node.js code); test/account-rules.test.ts compares each copy with the server rule.
 import { normalizeName } from '@prb/accounts/name';
 import { checkPasswordRules, normalizePassword } from '@prb/accounts/password';
-import { toAsciiDigits } from '@prb/ui';
+import { toAsciiDigits, type Lang } from '@prb/ui';
 import type { AccountMessageKey } from '../components/account/messages.js';
 
 export type Checked<T> = { ok: true; value: T } | { ok: false; key: AccountMessageKey };
@@ -36,6 +36,25 @@ export function checkName(value: string): Checked<string> {
     if (ruleCode(error) === 'invalid_name') return { ok: false, key: 'account.error.name' };
     throw error;
   }
+}
+
+const BENGALI = /\p{Script=Bengali}/u;
+
+/**
+ * The name that a candidate types (R1-159, owner 2026-12-31): the English page asks for English
+ * letters and refuses Bengali letters. The server and the Bengali page accept both scripts.
+ */
+export function checkTypedName(value: string, lang: Lang): Checked<string> {
+  const name = checkName(value);
+  if (name.ok && isNewBengaliName(name.value, null, lang)) {
+    return { ok: false, key: 'account.error.name' };
+  }
+  return name;
+}
+
+/** Bengali letters on the English page. The stored name (null: none) stays accepted. */
+export function isNewBengaliName(typed: string, stored: string | null, lang: Lang): boolean {
+  return lang === 'en' && BENGALI.test(typed) && typed.normalize('NFC') !== stored;
 }
 
 // The date of birth rule of packages/accounts/src/rules/date-of-birth.ts.
