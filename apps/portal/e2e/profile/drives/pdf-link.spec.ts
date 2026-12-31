@@ -87,11 +87,11 @@ test.describe('the download link of the application PDF', () => {
     // have their own signed links of R1-15; a PDF key starts with documents/).
     expect(await page.content()).not.toContain('/documents/');
     const download = await downloadOf(page, 'en');
-    expect(download.suggestedFilename()).toBe('WC24000001.pdf');
+    expect(download.suggestedFilename()).toBe('WC240000001.pdf');
     const bytes = await downloadBytes(download);
     expect(bytes.subarray(0, 5).toString('latin1')).toBe('%PDF-');
     const text = await pdfText(new Uint8Array(bytes));
-    expect(text).toContain('WC24000001');
+    expect(text).toContain('WC240000001');
     expect(text).toContain('ANANYA MONDAL');
     expect(await page.content()).not.toContain('/documents/');
     await expect(page).toHaveURL(`${ORIGIN}${CONF}`);
@@ -122,10 +122,10 @@ test.describe('the download link of the application PDF', () => {
     await expect(pdfNote(page)).toHaveText(t('bn', 'pdf.note'));
     await makePdf(input.mobile);
     const download = await downloadOf(page, 'bn');
-    expect(download.suggestedFilename()).toBe('WC24000001.pdf');
+    expect(download.suggestedFilename()).toBe('WC240000001.pdf');
     const text = await pdfText(new Uint8Array(await downloadBytes(download)));
     expect(text).toContain(t('bn', 'pdf.form.title'));
-    expect(text).toContain('WC24000001');
+    expect(text).toContain('WC240000001');
     await openConf(page, 'bn');
     await expect(pdfLink(page, 'bn')).toBeVisible();
     await settled(page);
@@ -160,7 +160,7 @@ test.describe('the download link of the application PDF', () => {
       );
       const res = await anonymous.get(DL(), { maxRedirects: 0 });
       expect(res.status()).toBe(401);
-      expect(await res.text()).not.toContain('WC24000001');
+      expect(await res.text()).not.toContain('WC240000001');
       expect(res.headers().location).toBeUndefined();
     } finally {
       await anonymous.dispose();
@@ -175,7 +175,7 @@ test.describe('the download link of the application PDF', () => {
       expect(res.status()).toBe(404);
       const body = (await res.json()) as { error: string };
       expect(['drive_not_found', 'application_not_found']).toContain(body.error);
-      expect(await res.text()).not.toContain('WC24000001');
+      expect(await res.text()).not.toContain('WC240000001');
       expect(res.headers().location).toBeUndefined();
     } finally {
       await other.close();

@@ -246,12 +246,15 @@ describe('the full API flow of a hold', () => {
         // A1 and A2 submit on Z0 (no link yet): both are complete.
         w.t(0);
         const c1 = await login(c, a1);
-        expect(await submitOver(c, c1, a1)).toBe('TN24000001');
+        expect(await submitOver(c, c1, a1)).toBe('TN240000001');
         w.t(60);
         const c2 = await login(c, a2);
-        expect(await submitOver(c, c2, a2)).toBe('TN24000002');
+        expect(await submitOver(c, c2, a2)).toBe('TN240000002');
         await until('the copy of the 2 submits', async () => {
-          const states = [await summaryState(w, 'TN24000001'), await summaryState(w, 'TN24000002')];
+          const states = [
+            await summaryState(w, 'TN240000001'),
+            await summaryState(w, 'TN240000002'),
+          ];
           return states.every((state) => state === 'submitted');
         });
         expect((await entryOf(c, c1))?.nextAction.kind).toBe('download');
@@ -284,7 +287,7 @@ describe('the full API flow of a hold', () => {
         // The worker holds the later application; the copy brings held to the summary.
         await until('the hold check and the copy of held', async () => {
           return (
-            (await pendingHoldWork(w)) === 0 && (await summaryState(w, 'TN24000002')) === 'held'
+            (await pendingHoldWork(w)) === 0 && (await summaryState(w, 'TN240000002')) === 'held'
           );
         });
         const held = await entryOf(c, c2);
@@ -300,7 +303,7 @@ describe('the full API flow of a hold', () => {
         const holds = (queue.body as { items: { id: string; held: { applicationNo: string } }[] })
           .items;
         expect(holds).toHaveLength(1);
-        expect(holds[0]?.held.applicationNo).toBe('TN24000002');
+        expect(holds[0]?.held.applicationNo).toBe('TN240000002');
         const decided = await m('post', `${HOLDS(Z0)}/${holds[0]?.id ?? ''}/decision`, {
           cookie: paCookie,
           body: { decision: 'release', reason: RD },
@@ -308,7 +311,7 @@ describe('the full API flow of a hold', () => {
         expect(decided.status).toBe(200);
 
         await until('the copy of the release', async () => {
-          return (await summaryState(w, 'TN24000002')) === 'submitted';
+          return (await summaryState(w, 'TN240000002')) === 'submitted';
         });
         expect((await entryOf(c, c2))?.nextAction.kind).toBe('download');
       } finally {

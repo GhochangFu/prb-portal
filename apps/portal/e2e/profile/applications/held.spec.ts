@@ -1,5 +1,5 @@
 // A held application on the page "My applications" (R1-68, plan edit E8): a seeded summary row of
-// the signed-in account (drive wbp_cons_2024, TN24000002, held, not_required) shows "In process"
+// the signed-in account (drive wbp_cons_2024, TN240000002, held, not_required) shows "In process"
 // with no action, in English and in Bengali, at 1280 px and 390 px, with no axe violation and no
 // candidate value in the browser log. The test data is synthetic.
 import { t } from '@prb/ui';
@@ -10,7 +10,7 @@ import { NAMES, NOW, P1, PAGE, card, expect, test } from './applications-world';
 const HELD = {
   drive: 'wbp_cons_2024',
   applicationId: 2,
-  applicationNo: 'TN24000002',
+  applicationNo: 'TN240000002',
   state: 'held',
   paymentState: 'not_required',
 } as const;
@@ -89,7 +89,7 @@ test.describe('a held application on the page My applications', () => {
       expect.soft(await axeViolations(page), `${label} bn`).toStrictEqual([]);
     }
 
-    for (const word of [HELD.applicationNo, 'TN24000001', 'ANANYA MONDAL', input.mobile, id]) {
+    for (const word of [HELD.applicationNo, 'TN240000001', 'ANANYA MONDAL', input.mobile, id]) {
       expect(
         logs.filter((text) => text.includes(word)),
         word,

@@ -46,7 +46,7 @@ describe('the hold at the submit: what is shown, concurrency and errors', () => 
     const reg1 = await registrationNo(w, a1.id);
     for (const text of [res.text, view.text]) {
       expect(text).not.toContain(a1.id);
-      expect(text).not.toContain('TN24000001');
+      expect(text).not.toContain('TN240000001');
       expect(text).not.toContain(reg1);
       expect(text).not.toContain('ANANYA MONDAL');
     }
@@ -66,8 +66,8 @@ describe('the hold at the submit: what is shown, concurrency and errors', () => 
     const text = JSON.stringify(lines);
     for (const value of [
       a1.id,
-      'TN24000001',
-      'TN24000002',
+      'TN240000001',
+      'TN240000002',
       'ANANYA MONDAL',
       'ANANYA MANDAL',
       a1.mobile,

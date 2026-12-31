@@ -109,7 +109,7 @@ describe('R1-61 D5 at the final submit', () => {
     const digest = await digestOf(c, old.cookie, DBW);
     const first = await submit(c, old.cookie, DBW, { ...B0(old.version), checklistDigest: digest });
     expect(first.status, first.text).toBe(200);
-    expect((first.body as { applicationNo: string }).applicationNo).toBe('WC24000001');
+    expect((first.body as { applicationNo: string }).applicationNo).toBe('WC240000001');
     const row = await applicationOf(w, DBW, old.id);
     const snapshot = row?.profile_snapshot as { personal: Row; education: Row[] };
     expect(snapshot.personal).toMatchObject({

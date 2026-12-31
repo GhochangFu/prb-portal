@@ -63,7 +63,7 @@ describe('the final submit', () => {
     const p1 = await draftD4(w, c);
     const body = expectOk(await submit(c, p1.cookie, DBW, B0(p1.version)));
     expect(body.state).toBe('submitted');
-    expect(body.applicationNo).toBe('WC24000001');
+    expect(body.applicationNo).toBe('WC240000001');
     expect(body.submittedAt).toBe('2024-03-10T06:30:00.000Z');
     expect(body.place).toBe('Kolkata');
 
@@ -71,7 +71,7 @@ describe('the final submit', () => {
     expect(rows).toHaveLength(1);
     const row = await applicationOf(w, DBW, p1.id);
     expect(row).toMatchObject({
-      application_no: 'WC24000001',
+      application_no: 'WC240000001',
       candidate_id: p1.id,
       state: 'submitted',
       name: 'ANANYA MONDAL',
@@ -127,7 +127,7 @@ describe('the final submit', () => {
     expect(Object.keys(snapshot)).not.toContain('aadhaar');
     expect(JSON.stringify(snapshot)).not.toContain('aadhaar');
     expect((row?.extra_fields as Row).service_years).toBe(3);
-    expect(row?.application_no).toBe('WC24000001');
+    expect(row?.application_no).toBe('WC240000001');
 
     await setAccountName(w, p1.id, 'ANANYA MONDAL DAS');
     expect((await applicationOf(w, DBW, p1.id))?.name).toBe('ANANYA MONDAL');
@@ -178,10 +178,10 @@ describe('the final submit', () => {
     const p3 = await draftD4(w, c, P1, 'RAHUL DAS');
     const p1s = await draftD4s(w, c);
     expect(expectOk(await submit(c, p1.cookie, DBW, B0(p1.version))).applicationNo).toBe(
-      'WC24000001',
+      'WC240000001',
     );
     expect(expectOk(await submit(c, p3.cookie, DBW, B0(p3.version))).applicationNo).toBe(
-      'WC24000002',
+      'WC240000002',
     );
     expect(
       expectOk(
@@ -191,7 +191,7 @@ describe('the final submit', () => {
           checklist: [...(B0(p1s.version).checklist as string[]), 'post'],
         }),
       ).applicationNo,
-    ).toBe('WS24000001');
+    ).toBe('WS240000001');
     // The post and the post preferences of wbp_si_2024 (1 preference); 1 source for each value.
     const si = await applicationOf(w, DBS, p1s.id);
     expect(si).toMatchObject({
@@ -206,7 +206,7 @@ describe('the final submit', () => {
     expect(read.values as Row).toMatchObject({ post_option: 'UB', paper_language: 'BN' });
     const failure = await withLogin(w.pg, MIGRATOR, driveDb(DBW), (client) =>
       client
-        .query("insert into application (application_no, name) values ('WC24000001', 'X')")
+        .query("insert into application (application_no, name) values ('WC240000001', 'X')")
         .then(
           () => undefined,
           (error: unknown) => error as { code?: string; constraint?: string },
@@ -234,7 +234,7 @@ describe('the final submit', () => {
       device: UA,
     });
     expect(event?.new_value).toMatchObject({
-      applicationNo: 'WC24000001',
+      applicationNo: 'WC240000001',
       configVersion: 1,
       rulesVersion: 'wbp_cons_2024.v1',
     });
@@ -270,7 +270,7 @@ describe('the final submit', () => {
     const outbox = all.filter((row) => Number(row.application_id) > 0);
     expect(outbox).toHaveLength(1);
     expect(outbox[0]?.payload).toMatchObject({
-      application_no: 'WC24000001',
+      application_no: 'WC240000001',
       application_state: 'submitted',
       payment_state: 'pending',
       candidate_id: p1.id,
@@ -291,7 +291,7 @@ describe('the final submit', () => {
     );
     expect(summary).toHaveLength(1);
     expect(summary[0]).toMatchObject({
-      application_no: 'WC24000001',
+      application_no: 'WC240000001',
       application_state: 'submitted',
     });
     for (const row of await driveRows(w, DBW, 'summary_outbox')) {

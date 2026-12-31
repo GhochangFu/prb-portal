@@ -48,7 +48,7 @@ describe('the hold at the submit', () => {
     w.t(0);
     ok(await w.s(a1));
     expect(await w.app(a1)).toMatchObject({
-      application_no: 'TN24000001',
+      application_no: 'TN240000001',
       state: 'submitted',
       payment_state: 'not_required',
     });
@@ -56,7 +56,7 @@ describe('the hold at the submit', () => {
     ok(await w.s(a2));
     const row = await w.app(a2);
     expect(row).toMatchObject({
-      application_no: 'TN24000002',
+      application_no: 'TN240000002',
       state: 'held',
       payment_state: 'not_required',
       submitted_at: new Date(t1(60)),
@@ -108,7 +108,7 @@ describe('the hold at the submit', () => {
       new_value: {
         state: 'held',
         holdId: hold?.id,
-        validApplicationNo: 'TN24000001',
+        validApplicationNo: 'TN240000001',
         trigger: 'submit',
       },
     });
@@ -255,7 +255,7 @@ describe('the hold at the submit', () => {
     const held = await driveEvents(w, Z0, 'application.held');
     expect(held).toHaveLength(2);
     for (const event of held) {
-      expect((event.new_value as Row).validApplicationNo).toBe('TN24000001');
+      expect((event.new_value as Row).validApplicationNo).toBe('TN240000001');
     }
   });
 

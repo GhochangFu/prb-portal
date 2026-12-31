@@ -30,7 +30,7 @@ const VALUES = [
   '15 June 1995',
   ADDR1.line,
   ADDR1.railwayStation,
-  'WC24000001',
+  'WC240000001',
 ];
 
 test('TC-R1-97-75 access: no session, another candidate, no cache', async ({
@@ -85,7 +85,9 @@ test('TC-R1-97-75 access: no session, another candidate, no cache', async ({
       for (const value of ['ANANYA MONDAL', 'SUBRATA MONDAL', ADDR1.line])
         expect(text, path).toContain(value);
     }
-    expect(await (await page.request.get(`${W}?section=submitted`)).text()).toContain('WC24000001');
+    expect(await (await page.request.get(`${W}?section=submitted`)).text()).toContain(
+      'WC240000001',
+    );
     // The route of the application gives the second candidate no application.
     const answer = await second.request.get(APP('wbp_cons_2024'));
     expect(answer.status()).toBe(404);

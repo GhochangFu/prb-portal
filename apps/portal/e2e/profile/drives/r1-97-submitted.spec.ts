@@ -63,7 +63,7 @@ test.describe('the submitted page', () => {
       const label = String(size.width);
       await page.setViewportSize(size);
       await open(page, CONF);
-      await expect(band(page).locator('.rb-id'), label).toHaveText('WC24000001');
+      await expect(band(page).locator('.rb-id'), label).toHaveText('WC240000001');
       await expect(band(page).getByText('ANANYA MONDAL', { exact: true }), label).toBeVisible();
       await expect(
         band(page).getByText('Submitted on 10 March 2024, 12:00 pm', { exact: true }),
@@ -163,7 +163,7 @@ test.describe('the submitted page', () => {
     await makePdf(input.mobile);
     const wait = page.waitForEvent('download');
     await link.click();
-    expect((await wait).suggestedFilename()).toBe('WC24000001.pdf');
+    expect((await wait).suggestedFilename()).toBe('WC240000001.pdf');
   });
 
   test('TC-R1-97-73 the 3 themes, the focus rings on the band, 320 px and A+', async ({

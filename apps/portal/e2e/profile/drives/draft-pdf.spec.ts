@@ -41,7 +41,7 @@ async function openDraft(page: Page): Promise<string> {
 const linesOf = (text: string): string[] =>
   text
     .replaceAll('DRAFT - NOT SUBMITTED', '')
-    .replaceAll(/WC24\d{6}/g, 'DRAFT')
+    .replaceAll(/WC24\d{7}/g, 'DRAFT')
     .replaceAll(/\d{1,2} \w+ 2024(, \d{1,2}:\d{2} [ap]m)?/gi, 'DRAFT')
     .split('\n')
     .map((line) => line.trim())
@@ -65,7 +65,7 @@ for (const [name, size] of [
     await fillPreview(page);
     const first = await openDraft(page);
     expect(first).toContain('DRAFT - NOT SUBMITTED');
-    expect(first).not.toMatch(/WC24\d{6}/);
+    expect(first).not.toMatch(/WC24\d{7}/);
     expect(await axeViolations(page)).toEqual([]);
     await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
     await expect(button(page, 'Open the draft PDF')).toBeFocused();
@@ -96,7 +96,7 @@ for (const [name, size] of [
     const pdf = await page.request.get(link.headers().location ?? '');
     const final = await pdfText(new Uint8Array(await pdf.body()));
     expect(final).not.toContain('DRAFT');
-    expect(final).toMatch(/WC24\d{6}/);
+    expect(final).toMatch(/WC24\d{7}/);
     expect(linesOf(second)).toEqual(linesOf(final));
   });
 }

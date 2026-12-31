@@ -104,6 +104,7 @@ describe('the entry of @prb/documents in the API', () => {
     );
     expect([...new Set(imports.map((item) => item.split(' ')[1]))].sort()).toEqual([
       '@prb/documents/draft',
+      '@prb/documents/queue',
       '@prb/documents/read',
     ]);
     const exports = (
@@ -129,6 +130,15 @@ describe('the entry of @prb/documents in the API', () => {
     expect([...draft.matchAll(/from\s+'([^']+)'/g)].map((match) => match[1]).sort()).toEqual([
       './jobs/errors.js',
       'kysely',
+    ]);
+    // TC-R1-155-08: the entry ./queue has only the names and the options of the jobs.
+    expect(exports['./queue']).toEqual({
+      types: './dist/jobs/queue.d.ts',
+      default: './dist/jobs/queue.js',
+    });
+    const queue = code('packages/documents/src/jobs/queue.ts');
+    expect([...queue.matchAll(/from\s+'([^']+)'/g)].map((match) => match[1])).toEqual([
+      './errors.js',
     ]);
     const rows = code('packages/documents/src/jobs/rows.ts');
     expect([...rows.matchAll(/from\s+'([^']+)'/g)].map((match) => match[1]).sort()).toEqual([

@@ -37,13 +37,13 @@ describe('the queue of the held applications of a drive', () => {
           heldAt: '2024-03-10T06:31:00.000Z',
           trigger: 'submit',
           held: {
-            applicationNo: 'TN24000002',
+            applicationNo: 'TN240000002',
             submittedAt: '2024-03-10T06:31:00.000Z',
             registrationNo: await w.reg(a2),
             name: 'ANANYA MANDAL',
           },
           valid: {
-            applicationNo: 'TN24000001',
+            applicationNo: 'TN240000001',
             submittedAt: '2024-03-10T06:30:00.000Z',
             registrationNo: await w.reg(a1),
             name: 'ANANYA MONDAL',
@@ -248,13 +248,13 @@ describe('the queue of the held applications of a drive', () => {
         heldAt: '2024-03-10T06:31:00.000Z',
         trigger: 'submit',
         held: {
-          applicationNo: 'TN24000002',
+          applicationNo: 'TN240000002',
           submittedAt: '2024-03-10T06:31:00.000Z',
           registrationNo: await w.reg(a2),
           name: 'ANANYA MANDAL',
         },
         valid: {
-          applicationNo: 'TN24000001',
+          applicationNo: 'TN240000001',
           submittedAt: '2024-03-10T06:30:00.000Z',
           registrationNo: await w.reg(a1),
           name: 'ANANYA MONDAL',

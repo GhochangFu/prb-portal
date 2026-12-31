@@ -9,7 +9,7 @@ import { NAMES, T1, expect, test } from './applications-world';
 
 // 10 minutes after the submit and the start of the draft: the session is still open.
 const LATER = '2024-03-10T06:40:00.000Z';
-const KEPT = 'Your submitted application WC24000001 did not change.';
+const KEPT = 'Your submitted application WC240000001 did not change.';
 const CHANGED =
   'Your profile changed after you started this application. Check your details before you submit.';
 
@@ -74,7 +74,7 @@ test('TC-R1-147-40 a submitted application, a draft and a change of the profile'
   await page.goto('/profile?edit=personal#personal');
   const notice = page.locator('form .rb-notice-info');
   await expect(notice.locator('li')).toHaveText([
-    `${NAMES.wbp_cons_2024}: WC24000001`,
+    `${NAMES.wbp_cons_2024}: WC240000001`,
     NAMES.wbp_si_2024,
   ]);
   await expect(notice).toContainText('Your submitted applications will not change:');
@@ -133,14 +133,14 @@ test('TC-R1-147-40 the Bengali pages and the change of the mobile number', async
 
   await page.goto('/bn/profile?edit=address#address');
   const notice = page.locator('form .rb-notice-info');
-  await expect(notice.locator('.rb-id')).toHaveText('WC24000001');
+  await expect(notice.locator('.rb-id')).toHaveText('WC240000001');
   await expect(notice).toContainText('নতুন আবেদনে নতুন তথ্য ব্যবহার করা হবে।');
   await checkLook(page, context, '5-before-bn');
   await page.goto('/bn/profile?edit=aadhaar#personal');
   await expect(notice).toHaveText(/আধার নম্বর থাকে না/);
 
   await page.goto('/bn/profile?saved=personal#personal');
-  await expect(page.locator('.rb-profile-saved')).toContainText('WC24000001');
+  await expect(page.locator('.rb-profile-saved')).toContainText('WC240000001');
   await checkLook(page, context, '6-after-bn');
   await page.goto(`/bn${CONF}`);
   await expect(page.getByText('১০ মার্চ ২০২৪ তারিখে আপনার যে তথ্য ছিল')).toBeVisible();
@@ -149,6 +149,6 @@ test('TC-R1-147-40 the Bengali pages and the change of the mobile number', async
   await checkLook(page, context, '7-draft-bn');
 
   await page.goto('/account/change-mobile');
-  await expect(notice.locator('.rb-id')).toHaveText('WC24000001');
+  await expect(notice.locator('.rb-id')).toHaveText('WC240000001');
   await checkLook(page, context, '8-mobile');
 });

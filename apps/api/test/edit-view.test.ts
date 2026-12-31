@@ -77,7 +77,7 @@ describe('the read of the edit and the window', () => {
     const before = await countsOf(w, DE, a1.id);
     const view = bodyOf(await ev(c, a1.cookie, DE));
     expect(view).toMatchObject({
-      applicationNo: 'TE24000001',
+      applicationNo: 'TE240000001',
       version: 1,
       window: 'open',
       held: false,
@@ -303,7 +303,7 @@ describe('the access rules of the edit routes', () => {
     expect(await applicationOf(w, DE, a1.id)).toStrictEqual(row);
     expect(await rowsOf(w, DE, 'application_edit')).toEqual([]);
     for (const res of answers) {
-      expect(res.text).not.toContain('TE24000001');
+      expect(res.text).not.toContain('TE240000001');
       expect(res.text).not.toContain('RITWIK');
     }
   });
@@ -334,7 +334,7 @@ describe('the access rules of the edit routes', () => {
     // An unknown drive.
     expectCode(await ev(c, e3.cookie, 't_none_2024'), 404, 'drive_not_found');
     expect(await applicationOf(w, DE, a1.id)).toStrictEqual(row);
-    for (const res of [ids, staffRes]) expect(res.text).not.toContain('TE24000001');
+    for (const res of [ids, staffRes]) expect(res.text).not.toContain('TE240000001');
   });
 
   it('TC-R1-22-65 only a draft: EV, EO and E give 409 application_not_submitted', async () => {
@@ -351,7 +351,7 @@ describe('the access rules of the edit routes', () => {
 
   it('TC-R1-22-67 no route takes an application number and a date of birth in place of a session', async () => {
     const { c } = await setup();
-    const res = await call(c, 'get', `${EDIT(DE)}?applicationNo=TE24000001&dob=1996-02-20`);
+    const res = await call(c, 'get', `${EDIT(DE)}?applicationNo=TE240000001&dob=1996-02-20`);
     expectCode(res, 401, 'unauthorized');
     const edit = routesOf(c.app).filter((route) => route.includes('/application/edit'));
     expect(edit).toStrictEqual(

@@ -34,7 +34,7 @@ describe('2 zero-fee submits at the same time', () => {
       ]);
       for (const res of answers) expect(res.status, res.text).toBe(200);
       const [first, second] = answers.map((res) => res.body as Row);
-      expect(first?.applicationNo).toMatch(/^TN24\d{6}$/);
+      expect(first?.applicationNo).toMatch(/^TN24\d{7}$/);
       expect(second?.applicationNo).toBe(first?.applicationNo);
       expect(second?.submittedAt).toBe(first?.submittedAt);
       expect(first?.paymentState).toBe('not_required');

@@ -228,7 +228,7 @@ test.describe('the fee drive after R1-69', () => {
       await expect(page).toHaveURL(ORIGIN + CONF);
       await expect(conf(page)).toBeFocused();
       const box = panel(page);
-      await expect(box.locator('.rb-id')).toHaveText('WC24000001');
+      await expect(box.locator('.rb-id')).toHaveText('WC240000001');
       const pay = box.getByRole('button', { name: PAY, exact: true });
       await expect(pay).toHaveAttribute('aria-disabled', 'true');
       await expect(pay).toHaveAccessibleDescription(PAY_NOTE);

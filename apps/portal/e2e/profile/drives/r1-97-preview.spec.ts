@@ -262,11 +262,11 @@ test.describe('the condensed preview step', () => {
     await expect(
       main(page).getByRole('heading', { level: 2, name: 'Application submitted', exact: true }),
     ).toBeFocused();
-    expect(await visibleCount(page, 'WC24000001')).toBe(1);
+    expect(await visibleCount(page, 'WC240000001')).toBe(1);
     // The page of the submitted application does not state that no change is possible.
     await expect(main(page)).not.toContainText('cannot change');
     const rows = await applicationRows();
-    expect(rows.map((row) => row.application_no)).toEqual(['WC24000001']);
+    expect(rows.map((row) => row.application_no)).toEqual(['WC240000001']);
     expect((await apply.driveEvents('application.submitted')).length).toBe(events + 1);
   });
 });

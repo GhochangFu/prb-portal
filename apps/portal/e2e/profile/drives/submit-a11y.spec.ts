@@ -216,7 +216,7 @@ test.describe('accessibility of the preview and the confirmation', () => {
       await expect(title).toBeFocused();
       await expect(
         m.getByRole('region', { name: t('bn', 'submitted.title') }).locator('.rb-id'),
-      ).toHaveText('WC24000001');
+      ).toHaveText('WC240000001');
       const on = m.getByText(/^জমা দেওয়ার তারিখ: /);
       await expect(on).toContainText('১২:০০');
       await expect(on).not.toHaveText(/[0-9]/);
@@ -353,6 +353,6 @@ test.describe('accessibility of the preview and the confirmation', () => {
     );
     await expect(
       main(page).getByRole('region', { name: 'Application submitted' }).locator('.rb-id'),
-    ).toHaveText('WC24000001');
+    ).toHaveText('WC240000001');
   });
 });

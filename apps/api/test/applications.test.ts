@@ -351,7 +351,7 @@ describe('GET /candidate/v1/applications', () => {
         driveCode: 't_edit_2024',
         applicationId: 1,
         candidateId: p1.id,
-        applicationNo: 'TE24000001',
+        applicationNo: 'TE240000001',
         state: 'submitted',
         paymentState: 'not_required',
         changedAt: T1,
