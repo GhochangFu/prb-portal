@@ -8,9 +8,14 @@ server sent `fieldId`, but `parseDraftView` (`packages/application/src/view-sche
 the key in its schema, and the schema removes unknown keys. The tests of R1-157 did not read the view
 through `parseDraftView`. The upload step does not use `fieldId` and was correct.
 
-**Change.** The schema of a rule has `fieldId` as an optional key.
+A second cause (found by TC-R1-158-02): the section with the broken answer is saved, and an address
+with no `?section=` opens the first step that is not complete. The refresh after the save showed the
+next step.
 
-**Test cases.**
+**Change.** The schema of a rule has `fieldId` as an optional key. When the page stops, its address
+gets the section (`router.replace`) before the refresh.
+
+**Test cases.** TC-R1-157-02 also checks the address.
 
 - TC-R1-158-01 (`packages/application/test/rule-field.unit.test.ts`): the view of the server and the
   view that `parseDraftView` gives are equal, with `fieldId`.

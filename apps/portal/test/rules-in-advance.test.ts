@@ -120,6 +120,10 @@ describe('an answer that breaks a rule', () => {
     });
     expect(container.querySelector('.rb-errsum a')?.getAttribute('href')).toBe('#bengali');
     expect(router.push).not.toHaveBeenCalled();
+    // R1-158: the address names the section. Without it the refresh opens the next step.
+    expect(router.replace).toHaveBeenCalledWith('/drives/wbp_cons_2024/apply?section=s1', {
+      scroll: false,
+    });
     expect(router.refresh).toHaveBeenCalled();
     // The view of the server comes: the message stays, and the candidate can save again.
     rerender(

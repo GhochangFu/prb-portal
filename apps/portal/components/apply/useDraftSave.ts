@@ -203,6 +203,9 @@ export function useDraftSave(options: {
           // submit after all uploads.
           setErrors(broken);
           waiting.current = result.view.version !== view.version;
+          // R1-158: the section is saved. An address with no section opens the first step that is not
+          // complete, so the refresh would show the next step.
+          router.replace(sectionHref(view.driveCode, sectionId, lang), { scroll: false });
           router.refresh();
           if (waiting.current) return true;
           break;
