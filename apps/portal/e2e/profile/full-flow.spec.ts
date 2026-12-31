@@ -5,6 +5,7 @@ import { testPassword } from '@prb/testing';
 import { chooseResidenceState, rowValue } from './page-helpers';
 import { registerAccount } from './registration';
 import { ADDR1, ADDR3, AA1, EDU1, PERS1, spaced, type AccountInput } from './world';
+import { firstNumberToday } from '../account/support';
 import { expect, test } from './fixtures';
 
 // The account A3 of TC-R1-12-76.
@@ -74,7 +75,7 @@ test.describe('the full flow of the profile', () => {
   }) => {
     test.setTimeout(120_000);
     const registrationNumber = await registerAccount(request, world, A3);
-    expect(registrationNumber).toBe('WBPRB26R0000001');
+    expect(registrationNumber).toBe(firstNumberToday());
     await world.logIn(page, A3);
     await page.goto('/profile');
     await expect(page.locator('.rb-inner-head .rb-badge')).toHaveText('1 of 5 sections complete');

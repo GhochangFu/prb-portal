@@ -369,7 +369,8 @@ describe('the full service set on 2 Redis servers (R1-39)', () => {
 
   it('TC-R1-39-27 a stopped queue Redis does not stop a login', async () => {
     const w = world();
-    await w.seedA1();
+    // The number has the year of the real clock.
+    const { registrationNo } = await w.seedA1();
     const c: ApiApp = await w.c();
     await w.rq.stopServer();
     try {
@@ -384,7 +385,7 @@ describe('the full service set on 2 Redis servers (R1-39)', () => {
       expect(session.status).toBe(200);
       const account = await c.send('get', ACCOUNT, { cookie });
       expect(account.status).toBe(200);
-      expect(account.text).toContain('WBPRB26R0000001');
+      expect(account.text).toContain(registrationNo);
     } finally {
       await w.rq.startServer();
     }
