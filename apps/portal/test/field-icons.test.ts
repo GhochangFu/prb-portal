@@ -108,7 +108,13 @@ describe('the icons of the portal screens', () => {
     cleanup();
     expect(
       iconsOf(createElement(ResetFlow, { lang: 'en', maxTries: 5, helpline: '' } as never)),
-    ).toEqual({ login: 'user' });
+    ).toEqual({
+      login: 'user',
+      // R1-159: the date of birth.
+      'dob-day': 'calendar',
+      'dob-month': null,
+      'dob-year': null,
+    });
     cleanup();
     expect(
       iconsOf(
