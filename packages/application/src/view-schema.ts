@@ -65,6 +65,8 @@ const ruleItem = z.object({
   text: localText,
   value: localText.nullable(),
   params: z.record(z.string(), z.number()).nullable(),
+  // R1-158: without this line the browser removes the field, and the page does not stop (R1-157).
+  fieldId: z.string().exactOptional(),
 });
 
 const master = z.object({

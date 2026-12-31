@@ -192,6 +192,42 @@ test.describe('the form of a section', () => {
     expect(row?.version).toBe(4);
   });
 
+  test('TC-R1-158-02 an answer that breaks a rule is saved, and the page stops until it is changed', async ({
+    page,
+    drives,
+    apply,
+  }) => {
+    await onService(page, drives, apply);
+    // The rule msp_from_min of wbp_cons_2024: the date is on or after 1 January 2021.
+    await group(page, 'Service group').getByRole('radio', { name: 'None' }).check();
+    await group(page, 'Non-commissioned officer').getByRole('radio', { name: 'No' }).check();
+    await group(page, 'Military service').getByRole('radio', { name: 'Yes' }).check();
+    for (const [id, value] of [
+      ['msp_from-day', '01'],
+      ['msp_from-month', '06'],
+      ['msp_from-year', '2020'],
+      ['msp_to-day', '01'],
+      ['msp_to-month', '06'],
+      ['msp_to-year', '2023'],
+    ] as const) {
+      await main(page).locator(`[id="${id}"]`).fill(value);
+    }
+    const save = main(page).getByRole('button', { name: 'Save and continue' });
+    await save.click();
+    const summary = main(page).locator('.rb-errsum');
+    await expect(summary).toContainText('You cannot continue with this answer.');
+    await expect(heading(page, 'Service')).toBeVisible();
+    await expect(main(page).locator('[id="msp_from-error"]')).toBeVisible();
+    await expect.poll(async () => (await apply.draftRows(DBW))[0]?.version).toBe(3);
+
+    // A new answer: the same page saves again and goes on.
+    await main(page).locator('[id="msp_from-year"]').fill('2021');
+    await save.click();
+    await expect(heading(page, 'Education')).toBeVisible();
+    await expect(page).toHaveURL(`${ORIGIN}${PAGE}?section=education`);
+    expect((await apply.draftRows(DBW))[0]?.version).toBe(4);
+  });
+
   test('TC-R1-14-57 the errors of the check in the browser, with no request', async ({
     page,
     drives,
