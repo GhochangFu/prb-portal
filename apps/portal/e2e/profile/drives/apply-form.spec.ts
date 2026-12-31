@@ -192,6 +192,31 @@ test.describe('the form of a section', () => {
     expect(row?.version).toBe(4);
   });
 
+  test('TC-R1-158-02 an answer that breaks a rule is saved, and the page stops until it is changed', async ({
+    page,
+    drives,
+    apply,
+  }) => {
+    await onService(page, drives, apply);
+    // A Home Guard needs 3 years of service in wbp_cons_2024.
+    await fillHomeGuard(page);
+    await textbox(page, 'Service: years').fill('2');
+    const save = main(page).getByRole('button', { name: 'Save and continue' });
+    await save.click();
+    const summary = main(page).locator('.rb-errsum');
+    await expect(summary).toContainText('You cannot continue with this answer.');
+    await expect(heading(page, 'Service')).toBeVisible();
+    await expect(main(page).locator('.rb-error-msg')).not.toHaveCount(0);
+    await expect.poll(async () => (await apply.draftRows(DBW))[0]?.version).toBe(3);
+
+    // A new answer: the same page saves again and goes on.
+    await textbox(page, 'Service: years').fill('3');
+    await save.click();
+    await expect(heading(page, 'Education')).toBeVisible();
+    await expect(page).toHaveURL(`${ORIGIN}${PAGE}?section=education`);
+    expect((await apply.draftRows(DBW))[0]?.version).toBe(4);
+  });
+
   test('TC-R1-14-57 the errors of the check in the browser, with no request', async ({
     page,
     drives,
