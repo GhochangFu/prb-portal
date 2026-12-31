@@ -91,7 +91,7 @@ test.describe('the edit window: the link and the upload', () => {
     await apps.seedRow(await apps.accountId(E1.mobile), {
       drive: DE2,
       applicationId: 1,
-      applicationNo: 'TE20000001',
+      applicationNo: 'TE200000001',
       state: 'submitted',
       paymentState: 'not_required',
       editCount: 1,
