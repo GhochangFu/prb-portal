@@ -1,8 +1,9 @@
 // R1-153: the drive check of the legacy application PDF with the table "Documents submitted". It
-// builds the largest application that the form permits (each text at its limit, each document
-// uploaded) and refuses the drive when this application does not fit 2 pages. So a submit or an
-// edit never fails because of the size of the PDF.
+// builds the largest applications that the form permits (each text at its limit, each document that
+// 1 application can need) and refuses the drive when 1 of them does not fit 2 pages. So a submit or
+// an edit never fails because of the size of the PDF.
 import type { RuleConfig } from '@prb/rules';
+import { documentSetsOf } from './document-sets.js';
 import type { ErrorList } from './errors.js';
 import {
   DEFAULT_DECLARATION_POINTS,
@@ -54,13 +55,17 @@ function widest(texts: readonly string[]): string {
   return texts.reduce((best, text) => (textWidthOf(text) > textWidthOf(best) ? text : best), '');
 }
 
-/** The largest texts of the 2 pages, with each candidate text made of the pattern. */
+/**
+ * The largest texts of the 2 pages, with each candidate text made of the pattern. `needed`: the
+ * documents of the table.
+ */
 export function legacyPagesWorstText(
   rules: RuleConfig,
   facts: Pick<DriveFacts, 'names' | 'formTitle' | 'declaration'> & {
     pdf: NonNullable<DriveFacts['pdf']>;
   },
   pattern: string,
+  needed: RuleConfig['documents'] = rules.documents,
 ): LegacyPagesText {
   const of = (count: number) => pattern.repeat(count).slice(0, count);
   const fields = new Map(rules.form.fields.map((field) => [field.id, field]));
@@ -104,7 +109,7 @@ export function legacyPagesWorstText(
     state: of(LEGACY_PAGES_WORST.state),
     railway_station: of(LEGACY_PAGES_WORST.railwayStation),
   };
-  const documents = rules.documents.map((document, index) => {
+  const documents = needed.map((document, index) => {
     const details = (document.details ?? []).flatMap((id) => fields.get(id) ?? []);
     const [number, authority] = details.filter((field) => field.type !== 'date');
     return {
@@ -155,26 +160,28 @@ export function printsDocuments(rules: Pick<RuleConfig, 'documents'>): boolean {
 }
 
 /**
- * The drive check of a legacy form with the table: `legacy_layout_overflow` at `pdf` when the
- * largest application does not fit 2 pages: with ordinary capital letters in 7 points or more, and
- * with the widest letter of the fonts in the last class. So a real candidate has a form that is easy
- * to read, and no application that the form permits fails.
+ * The drive check of a legacy form with the table: `legacy_layout_overflow` at `pdf` when a largest
+ * application does not fit 2 pages: with ordinary capital letters in 7 points or more, and with the
+ * widest letter of the fonts in the last class. So a real candidate has a form that is easy to read,
+ * and no application that the form permits fails. R1-156: the table prints only the documents that
+ * the answers need, so documents that exclude each other are not counted together.
  */
 export function checkLegacyPages(rules: RuleConfig, facts: DriveFacts, errors: ErrorList): void {
   const { pdf } = facts;
   if (pdf === undefined) return;
-  const fitOf = (pattern: string) =>
-    legacyPagesFitOf(legacyPagesWorstText(rules, { ...facts, pdf }, pattern));
   const readable = (fit: PageFit) => fit === 'f0' || fit === 'f1' || fit === 'f2';
-  const capitals = fitOf(CAPITAL_TEXT);
-  if (
-    capitals === null ||
-    !readable(capitals.page1) ||
-    !readable(capitals.page2) ||
-    fitOf(WIDEST_LETTER) === null
-  ) {
-    errors.add('pdf', 'legacy_layout_overflow');
-  }
+  const fits = (documents: RuleConfig['documents']): boolean => {
+    const fitOf = (pattern: string) =>
+      legacyPagesFitOf(legacyPagesWorstText(rules, { ...facts, pdf }, pattern, documents));
+    const capitals = fitOf(CAPITAL_TEXT);
+    return (
+      capitals !== null &&
+      readable(capitals.page1) &&
+      readable(capitals.page2) &&
+      fitOf(WIDEST_LETTER) !== null
+    );
+  };
+  if (!documentSetsOf(rules).every(fits)) errors.add('pdf', 'legacy_layout_overflow');
 }
 
 /**

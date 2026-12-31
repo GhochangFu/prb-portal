@@ -3019,6 +3019,9 @@ An application that already has a PDF keeps it.
   keeps 2 pages: the letters become smaller, not less than 7 points for capital letters.
 - The drive check refuses a drive whose longest values cannot fit (`legacy_layout_overflow`). Use
   `maxLength` 30 for a number and 60 for an authority.
+- The check counts the documents that 1 application can need together (R1-156). Documents for 2
+  options of the same list are never together. A condition on a date, a number or a text counts as
+  possible.
 - Do not put a detail field in the `pdf` lines: it prints 2 times. For the driving licence use
   `details: ["licence_no"]`.
 
