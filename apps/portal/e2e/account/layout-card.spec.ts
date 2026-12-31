@@ -8,7 +8,7 @@ import bn from '../../i18n/account.bn.json' with { type: 'json' };
 import en from '../../i18n/account.en.json' with { type: 'json' };
 import { setDisplayCookies, V1280, V320, V390 } from '../helpers';
 import { A1, ORIGIN } from '../profile/world';
-import { fillSignUpDetails, otpBoxes } from './flows';
+import { fillBirthDate, fillSignUpDetails, otpBoxes } from './flows';
 import { N1, expect, test } from './support';
 
 type Lang = 'en' | 'bn';
@@ -287,6 +287,7 @@ test.describe('the account screens in 1 card', () => {
     await page.setViewportSize(V320);
     await open(page, '/reset-password');
     await page.locator('#login').fill(A1.mobile);
+    await fillBirthDate(page, A1.dateOfBirth);
     await card(page).getByRole('button', { name: en['account.action.sendOtp'] }).click();
     await expect(otpBoxes(page)).toHaveCount(6);
     for (const box of await otpBoxes(page).all()) {
@@ -309,6 +310,7 @@ test.describe('the account screens in 1 card', () => {
     await world.seedAccount(A1);
     await open(page, '/reset-password');
     await page.locator('#login').fill(A1.mobile);
+    await fillBirthDate(page, A1.dateOfBirth);
     await card(page).getByRole('button', { name: en['account.action.sendOtp'] }).click();
     await expect(otpBoxes(page)).toHaveCount(6);
     for (const [viewport, height] of [

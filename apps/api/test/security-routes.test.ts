@@ -193,7 +193,12 @@ describe('the routes of the candidate group', () => {
 
     for (let i = 0; i < TRIES; i += 1) {
       const reset = await c.send('post', RESET_COMPLETE, {
-        body: { login: '9876500001', verificationToken: randomToken(), newPassword: P3 },
+        body: {
+          login: '9876500001',
+          dateOfBirth: '2003-08-14',
+          verificationToken: randomToken(),
+          newPassword: P3,
+        },
       });
       expectError(reset, 422, 'verification_invalid');
       const registration = await c.send('post', REG_COMPLETE, {
@@ -208,7 +213,7 @@ describe('the routes of the candidate group', () => {
     // Control: the same 2 requests with a real token and a real draft run the hasher and write.
     const verificationToken = await w.tok('password_reset', 'sms', '9876500001', { direct: true });
     const reset = await c.send('post', RESET_COMPLETE, {
-      body: { login: '9876500001', verificationToken, newPassword: P3 },
+      body: { login: '9876500001', dateOfBirth: '2003-08-14', verificationToken, newPassword: P3 },
     });
     expect(reset.status).toBe(204);
     expect(calls.hash).toBe(1);

@@ -235,7 +235,7 @@ test.describe('the legacy fields of the personal details', () => {
       .locator('#personal')
       .getByRole('link', { name: 'Edit personal details', exact: true })
       .click();
-    const husbandName = 'রাহুল দাস';
+    const husbandName = 'RAHUL DAS';
     await page.getByLabel('Marital status').selectOption({ label: 'Married' });
     await page.getByLabel("Husband's name in full").fill(husbandName);
     await page.locator('#religion').selectOption({ label: 'Others' });
@@ -261,10 +261,8 @@ test.describe('the legacy fields of the personal details', () => {
     await expect(page.locator('.rb-inner-head .rb-badge')).toHaveText('5 of 5 sections complete');
     await expect(rowValue(page, 'personal', 'Marital status')).toHaveText('Married');
     const husband = rowValue(page, 'personal', "Husband's name in full");
-    await expect(husband).toHaveText(husbandName.normalize('NFC'));
-    expect(codePoints((await husband.textContent()) ?? '')).toEqual(
-      codePoints(husbandName.normalize('NFC')),
-    );
+    await expect(husband).toHaveText(husbandName);
+    expect(codePoints((await husband.textContent()) ?? '')).toEqual(codePoints(husbandName));
     await expect(rowValue(page, 'personal', 'Religion')).toHaveText('Others (Sarna)');
     await expect(rowValue(page, 'education', 'Madhyamik')).toContainText('78.25%');
     await expect(rowValue(page, 'education', 'Higher Secondary')).toContainText('A+');
@@ -278,7 +276,7 @@ test.describe('the legacy fields of the personal details', () => {
     });
     expect(await world.profileRow(account.id)).toMatchObject({
       marital_status: 'married',
-      husband_name: husbandName.normalize('NFC'),
+      husband_name: husbandName,
       religion: 'other',
       religion_other: 'Sarna',
       community: null,

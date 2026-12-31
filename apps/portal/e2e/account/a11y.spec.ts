@@ -8,7 +8,7 @@ import bn from '../../i18n/account.bn.json' with { type: 'json' };
 import en from '../../i18n/account.en.json' with { type: 'json' };
 import { axeViolations, setDisplayCookies, THEMES, V1280, V320, type ThemeName } from '../helpers';
 import { A1, ORIGIN } from '../profile/world';
-import { otpBoxes } from './flows';
+import { fillBirthDate, otpBoxes } from './flows';
 import { codeFor, expect, N1, test } from './support';
 
 type Lang = 'en' | 'bn';
@@ -143,6 +143,7 @@ async function pagesWithNoSession(page: Page, lang: Lang, check: Check): Promise
   });
   await answer(page, RESET_COMPLETE, 204);
   await page.getByRole('main').locator('#login').fill(A1.mobile);
+  await fillBirthDate(page, A1.dateOfBirth);
   await mainButton(page, lang, 'account.action.sendOtp').click();
   await expect(otpBoxes(page)).toHaveCount(6);
   await check(`${reset} with the OTP boxes and the countdown`);
@@ -480,6 +481,7 @@ test.describe('the accessibility of the account pages', () => {
       await check(other.page, name('/reset-password with the error summary'), viewport.width, zoom);
       await answer(other.page, RESET_OTP, 202, SENT);
       await other.page.getByRole('main').locator('#login').fill(A1.mobile);
+      await fillBirthDate(other.page, A1.dateOfBirth);
       await mainButton(other.page, 'en', 'account.action.sendOtp').click();
       await expect(otpBoxes(other.page)).toHaveCount(6);
       await check(other.page, name('/reset-password with the OTP boxes'), viewport.width, zoom);

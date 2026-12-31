@@ -262,20 +262,23 @@ export function requestResetOtp(input: {
 /** POST /candidate/v1/password-reset/verify. */
 export function verifyResetOtp(input: {
   login: string;
+  dateOfBirth: string;
   code: string;
 }): Promise<ApiResult<Verified>> {
-  const body = { login: input.login, code: input.code };
+  const body = { login: input.login, dateOfBirth: input.dateOfBirth, code: input.code };
   return send('POST', '/candidate/v1/password-reset/verify', body, 200, readVerified);
 }
 
 /** POST /candidate/v1/password-reset/complete. */
 export function completeReset(input: {
   login: string;
+  dateOfBirth: string;
   verificationToken: string;
   newPassword: string;
 }): Promise<ApiResult<null>> {
   const body = {
     login: input.login,
+    dateOfBirth: input.dateOfBirth,
     verificationToken: input.verificationToken,
     newPassword: input.newPassword,
   };

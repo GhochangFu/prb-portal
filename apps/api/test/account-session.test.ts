@@ -542,7 +542,12 @@ describe('the session', () => {
     let reset: request.Response | undefined;
     race.step = async () => {
       reset = await c.send('post', RESET_COMPLETE, {
-        body: { login: '9876500001', verificationToken: token, newPassword: P3 },
+        body: {
+          login: '9876500001',
+          dateOfBirth: '2003-08-14',
+          verificationToken: token,
+          newPassword: P3,
+        },
       });
     };
     const during = await c.send('post', SESSION, { body: { login: '9876500001', password: P1 } });
@@ -623,7 +628,12 @@ describe('the session', () => {
     let reset: request.Response | undefined;
     race.step = async () => {
       reset = await c.send('post', RESET_COMPLETE, {
-        body: { login: '9876500001', verificationToken: token, newPassword: P3 },
+        body: {
+          login: '9876500001',
+          dateOfBirth: '2003-08-14',
+          verificationToken: token,
+          newPassword: P3,
+        },
       });
     };
     const during = await c.send('post', SESSION, { body: { login: '9876500001', password: P1 } });
@@ -666,7 +676,12 @@ describe('the session', () => {
     let late: request.Response | undefined;
     raceGeneration.step = async () => {
       late = await c.send('post', RESET_COMPLETE, {
-        body: { login: '9876500001', verificationToken: second, newPassword: P1 },
+        body: {
+          login: '9876500001',
+          dateOfBirth: '2003-08-14',
+          verificationToken: second,
+          newPassword: P1,
+        },
       });
     };
     const last = await c.send('post', SESSION, { body: { login: '9876500001', password: P4 } });
@@ -719,7 +734,12 @@ describe('the session', () => {
     let reset: request.Response | undefined;
     race.step = async () => {
       reset = await c.send('post', RESET_COMPLETE, {
-        body: { login: '9876500001', verificationToken: token, newPassword: P4 },
+        body: {
+          login: '9876500001',
+          dateOfBirth: '2003-08-14',
+          verificationToken: token,
+          newPassword: P4,
+        },
       });
     };
     const changed = await c.send('put', PASSWORD, {
@@ -776,7 +796,12 @@ describe('the session', () => {
       tick();
       resetToken = await resetTokenOf(w, '9876500003');
       reset3 = await c.send('post', RESET_COMPLETE, {
-        body: { login: '9876500003', verificationToken: resetToken, newPassword: P1 },
+        body: {
+          login: '9876500003',
+          dateOfBirth: '2003-08-14',
+          verificationToken: resetToken,
+          newPassword: P1,
+        },
       });
     };
     const mobile = await c.send('post', CONTACT_CHANGE, {

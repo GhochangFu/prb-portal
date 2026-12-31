@@ -316,12 +316,19 @@ export async function runFlows(svc: SvcWorld, s: Services): Promise<FlowValues> 
   expect(otp.status, 'reset OTP').toBe(202);
   const c3 = await codeAfter(svc, 'sms', `+91${MOB}`, before);
   values.push({ kind: 'otp code', value: c3 });
-  const verify = await s.c.send('post', RESET_VERIFY, { body: { login: MOB, code: c3 } });
+  const verify = await s.c.send('post', RESET_VERIFY, {
+    body: { login: MOB, dateOfBirth: DOB, code: c3 },
+  });
   expect(verify.status, 'reset verify').toBe(200);
   const resetToken = (verify.body as { verificationToken: string }).verificationToken;
   tokens.push({ kind: 'verification token', value: resetToken });
   const reset = await s.c.send('post', RESET_COMPLETE, {
-    body: { login: MOB, verificationToken: resetToken, newPassword: pw2 },
+    body: {
+      login: MOB,
+      dateOfBirth: DOB,
+      verificationToken: resetToken,
+      newPassword: pw2,
+    },
   });
   expect(reset.status, 'reset complete').toBe(204);
   const login2 = await s.c.send('post', SESSION, { body: { login: MOB, password: pw2 } });

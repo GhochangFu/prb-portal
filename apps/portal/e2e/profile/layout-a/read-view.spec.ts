@@ -432,7 +432,7 @@ test.describe('the read view of the profile in layout A', () => {
     // R1-93 (owner answer Q7 b): the state of permanent residence comes first.
     await chooseResidenceState(page);
     await page.locator('#fatherName').fill('Abdul Karim');
-    await page.locator('#motherName').fill('রহিমা বিবি');
+    await page.locator('#motherName').fill('Rahima Bibi');
     await page.locator('#gender').selectOption({ label: 'Male' });
     await page.locator('#category').selectOption({ label: 'Unreserved (UR)' });
     await page.locator('#maritalStatus').selectOption({ label: 'Unmarried' });

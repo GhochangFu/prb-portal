@@ -168,6 +168,25 @@ describe('the name and the date of birth in the personal form', () => {
     ]);
   });
 
+  it('TC-R1-159-10 a new name in Bengali letters is refused on the English page, a stored one stays', async () => {
+    const BENGALI = 'রিনা রায়'.normalize('NFC');
+    for (const name of ['name', 'fatherName', 'motherName']) {
+      const root = form('en');
+      fireEvent.input(input(root, name), { target: { value: BENGALI } });
+      await submit(root);
+      expect(input(root, name).getAttribute('aria-invalid'), name).toBe('true');
+      const message = root.querySelector('.rb-errsum a')?.textContent ?? '';
+      expect(message, name).toContain('English letters');
+      expect(message, name).not.toContain('Bengali');
+      cleanup();
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    fetchMock.mockResolvedValue(answer(200, {}));
+    await submit(form('en', { personal: { ...PERSONAL, name: BENGALI, motherName: BENGALI } }));
+    expect(bodyOf(0)).toMatchObject({ name: BENGALI, motherName: BENGALI });
+  });
+
   it('TC-R1-152-23 409 identity_locked: read only with the stored values, the other answers stay', async () => {
     fetchMock.mockResolvedValue(answer(409, { error: 'identity_locked' }));
     const root = form('en');

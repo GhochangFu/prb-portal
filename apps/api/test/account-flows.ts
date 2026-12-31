@@ -385,11 +385,18 @@ export async function resetAndChangeFlow(
   expect(otp.status).toBe(202);
   expect(otp.text).toBe(ACC);
   const code = await codeAfter(w, 'sms', addressOf('sms', B1_MOBILE), before);
-  const verify = await c('post', RESET_VERIFY, { body: { login: registrationNumber, code } });
+  const verify = await c('post', RESET_VERIFY, {
+    body: { login: registrationNumber, dateOfBirth: B1_DOB, code },
+  });
   expect(verify.status).toBe(200);
   const resetToken = (verify.body as { verificationToken: string }).verificationToken;
   const done = await c('post', RESET_COMPLETE, {
-    body: { login: registrationNumber, verificationToken: resetToken, newPassword: P3 },
+    body: {
+      login: registrationNumber,
+      dateOfBirth: B1_DOB,
+      verificationToken: resetToken,
+      newPassword: P3,
+    },
   });
   expect(done.status).toBe(204);
 

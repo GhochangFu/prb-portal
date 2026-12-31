@@ -10,6 +10,8 @@ import type request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { UUID_V4 } from './helpers.js';
 import {
+  A1,
+  A2,
   ACC,
   ACCOUNT,
   IPA,
@@ -66,7 +68,8 @@ function resetOtp(
 }
 
 function resetVerify(app: ApiApp, body: Record<string, unknown>): Promise<request.Response> {
-  return app.send('post', RESET_VERIFY, { body });
+  // The date of birth of A1, when the body has no other one (R1-159).
+  return app.send('post', RESET_VERIFY, { body: { dateOfBirth: A1.dateOfBirth, ...body } });
 }
 
 function complete(
@@ -74,8 +77,11 @@ function complete(
   login: string,
   verificationToken: string,
   newPassword: string,
+  dateOfBirth = A1.dateOfBirth,
 ): Promise<request.Response> {
-  return app.send('post', RESET_COMPLETE, { body: { login, verificationToken, newPassword } });
+  return app.send('post', RESET_COMPLETE, {
+    body: { login, dateOfBirth, verificationToken, newPassword },
+  });
 }
 
 function loginOf(app: ApiApp, login: string, password: string): Promise<request.Response> {
@@ -375,7 +381,9 @@ describe('the password reset', () => {
     expectError(await complete(c, login, t1e, P4), 422, 'verification_invalid');
 
     // (g) No token key: 400.
-    const missing = await c.send('post', RESET_COMPLETE, { body: { login, newPassword: P4 } });
+    const missing = await c.send('post', RESET_COMPLETE, {
+      body: { login, dateOfBirth: A1.dateOfBirth, newPassword: P4 },
+    });
     expectError(missing, 400, 'bad_request');
 
     expect(await storedHash(w, a1.id)).toBe(changed);
@@ -600,6 +608,94 @@ describe('the password reset', () => {
     });
     expect(c.logs.text).not.toContain('9876500001');
     expect(c.logs.text).not.toContain(code);
+  });
+
+  it('TC-R1-159-01 a right code with a wrong date of birth gives no token', async () => {
+    const w = world();
+    await w.seedA1();
+    await w.startW();
+    const c = await w.c();
+
+    // The right code of A1 with the date of birth of A2: the person has the phone and no token.
+    expect((await resetOtp(c, { login: '9876500001' })).status).toBe(202);
+    const code = await codeAfter(w, 0);
+    const wrongDate = await resetVerify(c, {
+      login: '9876500001',
+      code,
+      dateOfBirth: A2.dateOfBirth,
+    });
+    expectError(wrongDate, 422, 'verification_invalid');
+    expect(wrongDate.text).not.toContain('verificationToken');
+    // The code is used up: the right date of birth needs a new code.
+    expectError(await resetVerify(c, { login: '9876500001', code }), 422, 'otp_invalid');
+
+    // A wrong code with a wrong date of birth is a wrong code.
+    w.at(61);
+    const sent = w.fs.sent.length;
+    expect((await resetOtp(c, { login: '9876500001' })).status).toBe(202);
+    const next = await codeAfter(w, sent);
+    const wrong = next === '000000' ? '111111' : '000000';
+    expectError(
+      await resetVerify(c, { login: '9876500001', code: wrong, dateOfBirth: A2.dateOfBirth }),
+      422,
+      'otp_invalid',
+    );
+    expect((await resetVerify(c, { login: '9876500001', code: next })).status).toBe(200);
+
+    const lines = eventsOf(c, 'password_reset_refused');
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatchObject({ reason: 'date_of_birth', step: 'verify', ip: IPA });
+    expectNoSecret(c.logs.text, [A1.dateOfBirth, A2.dateOfBirth, code, '9876500001']);
+  });
+
+  it('TC-R1-159-02 the complete refuses a wrong date of birth and uses up the token', async () => {
+    const w = world();
+    const a1 = await w.seedA1();
+    await w.startW();
+    const c = await w.c();
+    const original = await storedHash(w, a1.id);
+    // A token from the OTP service: the reset verify did not check the date of birth.
+    const token = await resetToken(w, 0, 0);
+
+    // The password has personal data: the answer does not show it.
+    expectError(
+      await complete(c, '9876500001', token, 'ananyamondal', A2.dateOfBirth),
+      422,
+      'verification_invalid',
+    );
+    // 1 date of birth for 1 token.
+    expectError(await complete(c, '9876500001', token, P3), 422, 'verification_invalid');
+    expect(await storedHash(w, a1.id)).toBe(original);
+    expect(await w.auditEvents('account.password_reset')).toHaveLength(0);
+    const lines = eventsOf(c, 'password_reset_refused');
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatchObject({
+      accountId: a1.id,
+      reason: 'date_of_birth',
+      step: 'complete',
+    });
+
+    // The right date of birth with a new token.
+    const next = await resetToken(w, 61, 61);
+    expect((await complete(c, '9876500001', next, P3)).status).toBe(204);
+  });
+
+  it('TC-R1-159-03 a verify or a complete without a date of birth is refused (400)', async () => {
+    const w = world();
+    await w.seedA1();
+    const c = await w.c();
+    const login = '9876500001';
+    for (const dateOfBirth of [undefined, '', '14/08/2003', 20030814]) {
+      const extra = dateOfBirth === undefined ? {} : { dateOfBirth };
+      const verify = await c.send('post', RESET_VERIFY, {
+        body: { login, code: '123456', ...extra },
+      });
+      expectError(verify, 400, 'bad_request');
+      const done = await c.send('post', RESET_COMPLETE, {
+        body: { login, verificationToken: randomToken(), newPassword: P3, ...extra },
+      });
+      expectError(done, 400, 'bad_request');
+    }
   });
 
   it('TC-R1-110-96 a password reset sends the password text with the registration number', async () => {

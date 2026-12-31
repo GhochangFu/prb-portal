@@ -64,6 +64,14 @@ export function otpBoxes(page: Page): Locator {
   return page.locator('.rb-otp input');
 }
 
+/** The 3 parts of the date of birth (YYYY-MM-DD) of the sign-up and of the reset. */
+export async function fillBirthDate(page: Page, dateOfBirth: string): Promise<void> {
+  const [year = '', month = '', day = ''] = dateOfBirth.split('-');
+  await page.locator('#dob-day').fill(day);
+  await page.locator('#dob-month').fill(month);
+  await page.locator('#dob-year').fill(year);
+}
+
 /** Types the 6 digits in box 1: each digit moves the focus to the next box. */
 export async function typeOtp(page: Page, code: string): Promise<void> {
   await otpBoxes(page).first().click();

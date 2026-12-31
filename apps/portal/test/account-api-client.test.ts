@@ -140,20 +140,26 @@ const HELPERS: Helper[] = [
   },
   {
     name: 'verifyResetOtp',
-    run: () => verifyResetOtp({ login: '9876500001', code: '1' }),
+    run: () => verifyResetOtp({ login: '9876500001', dateOfBirth: '2003-08-14', code: '1' }),
     method: 'POST',
     path: '/candidate/v1/password-reset/verify',
-    keys: ['code', 'login'],
+    keys: ['code', 'dateOfBirth', 'login'],
     okStatus: 200,
     okBody: VERIFIED,
     context: 'resetVerify',
   },
   {
     name: 'completeReset',
-    run: () => completeReset({ login: '9876500001', verificationToken: TOKEN, newPassword: 'p' }),
+    run: () =>
+      completeReset({
+        login: '9876500001',
+        dateOfBirth: '2003-08-14',
+        verificationToken: TOKEN,
+        newPassword: 'p',
+      }),
     method: 'POST',
     path: '/candidate/v1/password-reset/complete',
-    keys: ['login', 'newPassword', 'verificationToken'],
+    keys: ['dateOfBirth', 'login', 'newPassword', 'verificationToken'],
     okStatus: 204,
     okBody: null,
     context: 'resetComplete',
@@ -379,12 +385,16 @@ describe('the client helpers of the account screens', () => {
 
     // Only the fields of the interface.
     fetchMock.mockResolvedValueOnce(answer(200, VERIFIED));
-    expect(await verifyResetOtp({ login: '9876500001', code: '1' })).toStrictEqual({
+    expect(
+      await verifyResetOtp({ login: '9876500001', dateOfBirth: '2003-08-14', code: '1' }),
+    ).toStrictEqual({
       ok: true,
       value: { verificationToken: TOKEN },
     });
     fetchMock.mockResolvedValueOnce(answer(422, { error: 'otp_invalid', requestId: 'r' }));
-    expect(await verifyResetOtp({ login: '9876500001', code: '1' })).toStrictEqual({
+    expect(
+      await verifyResetOtp({ login: '9876500001', dateOfBirth: '2003-08-14', code: '1' }),
+    ).toStrictEqual({
       ok: false,
       kind: 'code',
       status: 422,

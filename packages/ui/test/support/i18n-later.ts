@@ -691,11 +691,55 @@ export function beforeR1153Account(text: string): string {
     .replace('অ্যাডমিট কার্ডে বা শংসাপত্রে', 'অ্যাডমিট কার্ডে');
 }
 
-/** The messages before R1-85 (which came after R1-103) and before R1-131, R1-142, R1-144, R1-147, R1-150, R1-151, R1-152, R1-153 and R1-157: with no new key, and with the old text. */
+/** R1-159: the 2 new account keys (the date of birth in the password reset). */
+export const R1_159_ACCOUNT_KEYS: readonly string[] = [
+  'account.error.resetDetails',
+  'account.reset.dateOfBirth.hint',
+];
+
+/**
+ * The old texts that R1-159 changes (owner requests of 2026-12-31): names only in English letters on the
+ * English pages, and the Aadhaar-linked mobile number. Only the exact new text gets its old text.
+ */
+const R1_159_OLD: Readonly<Record<string, string>> = {
+  "Father's name can have only English letters, spaces, full stops, apostrophes and hyphens":
+    "Father's name can have only letters, spaces, full stops, apostrophes and hyphens",
+  "Write your father's name in English letters":
+    "Write your father's name in English or in Bengali, not in both",
+  "Mother's name can have only English letters, spaces, full stops, apostrophes and hyphens":
+    "Mother's name can have only letters, spaces, full stops, apostrophes and hyphens",
+  "Write your mother's name in English letters":
+    "Write your mother's name in English or in Bengali, not in both",
+  "Husband's name can have only English letters, spaces, full stops, apostrophes and hyphens":
+    "Husband's name can have only letters, spaces, full stops, apostrophes and hyphens",
+  "Write your husband's name in English letters":
+    "Write your husband's name in English or in Bengali, not in both",
+  'Names: only English letters, spaces, full stops, apostrophes and hyphens.':
+    'Names: only letters, spaces, full stops, apostrophes and hyphens. English or Bengali letters, not both.',
+  'Enter your name in English letters. Use 100 characters or fewer.':
+    'Enter your name in English letters or in Bengali letters, not both. Use 100 characters or fewer.',
+  'Write it in English letters. No title such as Sri or Smt.':
+    'Write it in English letters or in Bengali letters, not both. No title such as Sri or Smt.',
+  'Preferably, enter your Aadhaar-linked mobile number. 10 digits. We send a 6-digit code to this number.':
+    '10 digits. We send a 6-digit code to this number.',
+  'সম্ভব হলে আধারের সঙ্গে যুক্ত মোবাইল নম্বর লিখুন। ১০টি অঙ্ক। আমরা এই নম্বরে ৬ অঙ্কের একটি কোড পাঠাই।':
+    '১০টি অঙ্ক। আমরা এই নম্বরে ৬ অঙ্কের একটি কোড পাঠাই।',
+};
+
+/** The messages before R1-159: with no new key, and with the old texts. */
+export function beforeR1159(messages: Readonly<Record<string, string>>): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(messages)
+      .filter(([key]) => !R1_159_ACCOUNT_KEYS.includes(key))
+      .map(([key, text]) => [key, R1_159_OLD[text] ?? text]),
+  );
+}
+
+/** The messages before R1-85 (which came after R1-103) and before R1-131, R1-142, R1-144, R1-147, R1-150, R1-151, R1-152, R1-153, R1-157 and R1-159: with no new key, and with the old text. */
 function beforeR185(messages: Readonly<Record<string, string>>): Record<string, string> {
   const before: Record<string, string> = {};
   const lang = messages['footer.policyTerms'] === 'Terms of use' ? 'en' : 'bn';
-  for (const [key, text] of Object.entries(messages)) {
+  for (const [key, text] of Object.entries(beforeR1159(messages))) {
     if (
       [
         ...R1_85_KEYS,

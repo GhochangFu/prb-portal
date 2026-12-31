@@ -207,10 +207,13 @@ describe('no secret in an output', () => {
       await c('post', RESET_OTP, {
         body: { login: NEW_MOBILE, botCheck: { ...loginChallenge, nonce: 'z' } },
       }),
-      await c('post', RESET_VERIFY, { body: { login: NEW_MOBILE, code: bad } }),
+      await c('post', RESET_VERIFY, {
+        body: { login: NEW_MOBILE, dateOfBirth: '2003-08-14', code: bad },
+      }),
       await c('post', RESET_COMPLETE, {
         body: {
           login: registrationNumber,
+          dateOfBirth: '2003-08-14',
           verificationToken: flow.resetToken,
           newPassword: P4,
         },

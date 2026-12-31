@@ -30,14 +30,14 @@ test.describe('the edit form of the personal details', () => {
     const answers = recordAnswers(page);
     await chooseResidenceState(page);
     await page.getByLabel("Father's name").fill('Abdul  Karim');
-    await page.getByLabel("Mother's name").fill('রহিমা বিবি');
+    await page.getByLabel("Mother's name").fill('Rahima Bibi');
     await page.getByLabel('Gender').selectOption({ label: 'Male' });
     await page.getByLabel('Category').selectOption({ label: 'Unreserved (UR)' });
     await page.getByLabel('Marital status').selectOption({ label: 'Unmarried' });
     await page.getByRole('button', { name: 'Save', exact: true }).click();
 
     await expect(rowValue(page, 'personal', "Father's name")).toHaveText('ABDUL KARIM');
-    await expect(rowValue(page, 'personal', "Mother's name")).toHaveText('রহিমা বিবি');
+    await expect(rowValue(page, 'personal', "Mother's name")).toHaveText('RAHIMA BIBI');
     await expect(page.locator('.rb-inner-head .rb-badge')).toHaveText('2 of 5 sections complete');
     await expect(page.getByRole('status')).toHaveText('Personal details saved.');
     const puts = answers.filter((answer) => answer.method === 'PUT');

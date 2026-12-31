@@ -723,3 +723,14 @@ describe('the answers of C in the registration flow', () => {
     expect(heading()).toBe('Your email ID');
   }
 });
+
+describe('the mobile number of the registration', () => {
+  it('TC-R1-159-08 the hint asks for the Aadhaar-linked mobile number', () => {
+    const hint = document.getElementById(
+      (byId('mobile').getAttribute('aria-describedby') ?? '').split(' ')[0] ?? '',
+    );
+    expect(hint?.textContent).toBe(
+      'Preferably, enter your Aadhaar-linked mobile number. 10 digits. We send a 6-digit code to this number.',
+    );
+  });
+});

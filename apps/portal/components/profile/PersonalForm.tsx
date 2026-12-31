@@ -37,7 +37,7 @@ import {
   type Lang,
 } from '@prb/ui';
 import { useState, type ReactElement } from 'react';
-import { checkDateOfBirth, checkName } from '../../lib/account-rules';
+import { checkDateOfBirth, checkName, isNewBengaliName } from '../../lib/account-rules';
 import { at, type AccountMessageKey } from '../account/messages';
 import { NO_APPLICATIONS, type ProfileApplications } from './applications';
 import { ChangeNotice } from './ChangeNotice';
@@ -58,6 +58,8 @@ const IDENTITY_ERRORS: ReadonlyMap<string, AccountMessageKey> = new Map([
   ['dateOfBirth.required', 'account.error.dateOfBirthRequired'],
   ['dateOfBirth.date_of_birth_invalid', 'account.error.dateOfBirth'],
 ]);
+
+const NAME_FIELDS = ['name', 'fatherName', 'motherName', 'husbandName'] as const;
 
 type Identity = { name: string; dateOfBirth: string };
 type FieldError = { path: string; code: string };
@@ -165,7 +167,14 @@ export function PersonalForm({
         locked === null && (body.permanentStateCode ?? null) === null
           ? [{ path: STATE_FIELD, code: 'required' as const }]
           : [];
-      const fields = [...wrong, ...noState, ...(checked.ok ? [] : checked.fields)];
+      // R1-159: the English page takes a new name only in English letters. A stored name stays.
+      const found = [...wrong, ...noState, ...(checked.ok ? [] : checked.fields)];
+      const bengali = NAME_FIELDS.filter(
+        (path) =>
+          isNewBengaliName(textOf(data, path), personal[path], lang) &&
+          !found.some((field) => field.path === path),
+      ).map((path) => ({ path, code: 'name_invalid' as const }));
+      const fields = [...found, ...bengali];
       return fields.length === 0 ? { ok: true, body } : { ok: false, fields };
     },
   });

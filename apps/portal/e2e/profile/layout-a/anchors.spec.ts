@@ -187,7 +187,7 @@ test.describe('the anchors of the profile forms in layout A', () => {
     for (const lang of LANGS) {
       const profile = langPath('/profile', lang);
       const changes: Record<string, () => Promise<void>> = {
-        '?edit=personal': () => page.locator('#motherName').fill('রহিমা বিবি'),
+        '?edit=personal': () => page.locator('#motherName').fill('Rahima Bibi'),
         '?edit=address': async () => {
           await expect(page.locator('#permanent-policeStationCode')).toHaveValue('TP111');
           await page.locator('#permanent-pinCode').fill('713304');
@@ -200,7 +200,7 @@ test.describe('the anchors of the profile forms in layout A', () => {
       const saved: Record<string, () => Promise<void>> = {
         '?edit=personal': () =>
           expect(rowValue(page, 'personal', t(lang, 'profile.field.motherName'))).toHaveText(
-            'রহিমা বিবি',
+            'RAHIMA BIBI',
           ),
         '?edit=address': () =>
           expect(rowValue(page, 'address', t(lang, 'profile.field.permanentAddress'))).toHaveText(

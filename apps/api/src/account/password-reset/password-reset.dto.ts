@@ -22,6 +22,11 @@ export class PasswordResetVerifyDto {
   @Matches(/^[\s\S]{1,30}$/)
   login!: string;
 
+  // YYYY-MM-DD: the date of birth of the account (R1-159). The service compares it.
+  @IsString()
+  @Matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/)
+  dateOfBirth!: string;
+
   // 6 ASCII digits.
   @IsString()
   @Matches(/^[0-9]{6}$/)
@@ -32,6 +37,11 @@ export class PasswordResetCompleteDto {
   @IsString()
   @Matches(/^[\s\S]{1,30}$/)
   login!: string;
+
+  // YYYY-MM-DD: the date of birth of the account (R1-159). The service compares it.
+  @IsString()
+  @Matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/)
+  dateOfBirth!: string;
 
   // 1 to 100 units. checkVerification then checks the form: a token of a bad form gives the same
   // 422 as a used token.

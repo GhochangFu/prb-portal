@@ -5,7 +5,7 @@ import type { Page, Request } from '@playwright/test';
 import bn from '../../i18n/account.bn.json' with { type: 'json' };
 import en from '../../i18n/account.en.json' with { type: 'json' };
 import { A1, ORIGIN, type World } from '../profile/world';
-import { logInOnPage, otpBoxes, sendAndVerify, typeOtp } from './flows';
+import { fillBirthDate, logInOnPage, otpBoxes, sendAndVerify, typeOtp } from './flows';
 import { record } from './recorder';
 import { type AccountWorld, codeFor, expect, NEWPW, test, wrongCode } from './support';
 
@@ -45,9 +45,15 @@ function answerOf(page: Page, path: string) {
   return page.waitForResponse((res) => pathOf(res.url()) === path);
 }
 
-async function sendOtp(page: Page, login: string, lang: 'en' | 'bn' = 'en'): Promise<number> {
+async function sendOtp(
+  page: Page,
+  login: string,
+  lang: 'en' | 'bn' = 'en',
+  dateOfBirth = A1.dateOfBirth,
+): Promise<number> {
   const t = textsOf(lang);
   await page.locator('#login').fill(login);
+  await fillBirthDate(page, dateOfBirth);
   const answer = answerOf(page, RESET_OTP);
   await mainButton(page, t['account.action.sendOtp']).click();
   const status = (await answer).status();
@@ -394,7 +400,7 @@ test('TC-R1-44-60 a token that is not valid goes back to the code step', async (
   await accounts.expireVerificationTokens();
   expect(await resetPassword(page, NEWPW)).toBe(422);
   const main = page.getByRole('main');
-  await expect(main).toContainText(en['account.error.verificationInvalid']);
+  await expect(main).toContainText(en['account.error.resetDetails']);
   await expect(page.locator('#login')).toHaveValue(A1.mobile);
   await expect(mainButton(page, en['account.action.sendOtp'])).toBeVisible();
   await expect(page.locator('#password')).toHaveCount(0);
@@ -404,6 +410,30 @@ test('TC-R1-44-60 a token that is not valid goes back to the code step', async (
     data: { login: A1.mobile, password: A1.password },
   });
   expect(old.status()).toBe(200);
+});
+
+test('TC-R1-159-07 a person who has the phone and a wrong date of birth cannot reset the password', async ({
+  page,
+  world,
+  accounts,
+}) => {
+  const account = await world.seedAccount(A1);
+  await page.goto('/reset-password');
+  const main = page.getByRole('main');
+  let before = (await world.messages()).length;
+  expect(await sendOtp(page, A1.mobile, 'en', '1999-01-31')).toBe(202);
+  expect(await verify(page, await codeFor(world, A1_SMS, before))).toBe(422);
+  await expect(main.getByRole('alert')).toContainText(en['account.error.resetDetails']);
+  await expect(page.locator('#password')).toHaveCount(0);
+  expect(await resetEvents(accounts, account.id)).toHaveLength(0);
+
+  // The candidate corrects the date on the same page.
+  await accounts.clearOtpCooldowns();
+  before = (await world.messages()).length;
+  expect(await sendOtp(page, A1.mobile)).toBe(202);
+  expect(await verify(page, await codeFor(world, A1_SMS, before))).toBe(200);
+  expect(await resetPassword(page, NEWPW)).toBe(204);
+  expect(await resetEvents(accounts, account.id)).toHaveLength(1);
 });
 
 test('TC-R1-44-61 a double click resets 1 time', async ({ page, world, accounts }) => {

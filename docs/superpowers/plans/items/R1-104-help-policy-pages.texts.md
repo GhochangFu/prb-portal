@@ -145,7 +145,7 @@ Check the mobile number or the e-mail address. For an e-mail, look also in the s
 
 ### I forgot my password.
 
-Select "Forgot your password?" on the log-in page. We send a code to your mobile number, and then you can set a new password.
+Select "Forgot your password?" on the log-in page. Enter your date of birth too. We send a code to your mobile number, and then you can set a new password.
 
 ### Why can I not log in after some wrong tries?
 
@@ -173,7 +173,7 @@ Call the helpline. The staff check who you are, with `[GAP: the accepted proof]`
 
 ### How must I write my name?
 
-Write it as in your Madhyamik admit card, in English letters or in Bengali letters, not both. Do not write a title such as Sri or Smt.
+Write it as in your Madhyamik admit card, in English letters. Do not write a title such as Sri or Smt.
 
 ### Can I change my state of permanent residence?
 

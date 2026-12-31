@@ -85,8 +85,11 @@ export function completeReset(
   login: string,
   verificationToken: string,
   newPassword: string,
+  dateOfBirth = '2003-08-14',
 ): Promise<request.Response> {
-  return c.send('post', RESET_COMPLETE, { body: { login, verificationToken, newPassword } });
+  return c.send('post', RESET_COMPLETE, {
+    body: { login, dateOfBirth, verificationToken, newPassword },
+  });
 }
 
 // The parts of the row that a refused write must not change.

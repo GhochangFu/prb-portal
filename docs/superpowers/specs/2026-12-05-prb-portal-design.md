@@ -958,7 +958,8 @@ The new system must not have any of the legacy problems of 00-summary §5. In pa
 
 - No dynamic SQL from user input. All queries use parameters.
 - Each endpoint checks the login and the permission on the server.
-- Passwords are stored as hashes (Argon2id or bcrypt). The password reset uses OTP.
+- Passwords are stored as hashes (Argon2id or bcrypt). The password reset uses OTP and the date
+  of birth of the candidate (R1-159, owner decision of 2026-12-31).
 - OTPs come from a cryptographic random source. The server never sends an OTP back to the browser.
   An OTP expires, has a limit on tries, and is valid one time.
 - The text of each SMS and email is saved in `notification_log` of the central database, with the

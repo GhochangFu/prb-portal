@@ -3,7 +3,7 @@
 import type { Page } from '@playwright/test';
 import { axeViolations, V1280, V390 } from '../helpers';
 import { A1, ORIGIN } from '../profile/world';
-import { fillSignUpDetails, otpBoxes } from './flows';
+import { fillBirthDate, fillSignUpDetails, otpBoxes } from './flows';
 import { expect, N1, test } from './support';
 
 function mainButton(page: Page, name: string) {
@@ -64,6 +64,7 @@ for (const viewport of [V390, V1280]) {
     await world.seedAccount(A1);
     await page.goto('/reset-password');
     await page.locator('#login').fill(A1.mobile);
+    await fillBirthDate(page, A1.dateOfBirth);
     await mainButton(page, 'Send OTP').click();
     await check('reset');
 
@@ -118,6 +119,7 @@ for (const viewport of [V390, V1280]) {
     await world.seedAccount(A1);
     await page.goto('/reset-password');
     await page.locator('#login').fill(A1.mobile);
+    await fillBirthDate(page, A1.dateOfBirth);
     await mainButton(page, 'Send OTP').click();
     await check('reset');
     // The contact change: the button before the OTP panel, by its place.
