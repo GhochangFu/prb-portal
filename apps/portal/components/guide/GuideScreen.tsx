@@ -16,10 +16,17 @@ import type { ReactElement } from 'react';
 import { advertHref } from '../../lib/drive-paths';
 import type { Guide } from '../../lib/guide-format';
 import { stepAnchor } from '../../lib/guide-step';
-import { hasEnglishParts, isOtherVersion, type ViewStep, viewSteps } from '../../lib/guide-view';
+import {
+  hasEnglishParts,
+  isOtherVersion,
+  viewRules,
+  type ViewStep,
+  viewSteps,
+} from '../../lib/guide-view';
 import { keepTogether } from '../home/texts';
 import { GuidePlayer } from './GuidePlayer';
 import { GuideText } from './GuideText';
+import { RecruitmentRules } from './RecruitmentRules';
 import { StepPlayer } from './StepPlayer';
 
 interface GuideScreenProps {
@@ -83,6 +90,7 @@ function Contents({ lang, steps }: { lang: Lang; steps: readonly ViewStep[] }): 
 
 export function GuideScreen({ lang, advertisement, guide }: GuideScreenProps): ReactElement {
   const steps = viewSteps(guide, lang);
+  const rules = viewRules(guide, advertisement.configVersion, lang);
   const total = formatNumber(steps.length, lang);
   return (
     <div className="rb-home rb-ad rb-guide">
@@ -98,6 +106,7 @@ export function GuideScreen({ lang, advertisement, guide }: GuideScreenProps): R
         ) : null}
         {hasEnglishParts(steps) ? <Notice tone="info">{t(lang, 'text.onlyEnglish')}</Notice> : null}
         <Notice tone="info">{t(lang, 'guide.invented')}</Notice>
+        {rules === null ? null : <RecruitmentRules lang={lang} rules={rules} />}
         <Contents lang={lang} steps={steps} />
         <GuidePlayer>
           {steps.map((step, index) => (

@@ -89,9 +89,8 @@ test('TC-R1-96-43 TC-R1-96-52 the candidate flow has no CSP message and the corr
   await expectTab(page, 'Advertisements', 'page');
   const drive = page.locator('main article').filter({ hasText: NAME });
   await drive.getByRole('link', { name: /Start application/ }).click();
-  await expect(page).toHaveURL(ORIGIN + W);
+  await expect(page).toHaveURL(`${ORIGIN}${W}?section=personal`);
   await expectTab(page, 'Advertisements', 'true');
-  await main(page).getByRole('button', { name: 'Start application', exact: true }).click();
 
   // The steps with fields.
   await expect(stepCard(page)).toBeVisible();

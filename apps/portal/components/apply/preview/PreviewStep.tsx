@@ -7,6 +7,7 @@
 // (the heading has it, and the live region reads the message).
 import { PLACE_MAX, type DraftView } from '@prb/application/form';
 import {
+  Button,
   ErrorSummary,
   formatNumber,
   Icon,
@@ -132,8 +133,7 @@ export function PreviewStep({
         title={title}
         step={step}
         total={total}
-        primaryLabel={t(lang, 'preview.submit')}
-        busy={submit.busy}
+        foot={false}
       >
         {noticeText === undefined ? null : (
           // The box takes the focus, and a screen reader reads it then: the notice has no live
@@ -254,6 +254,13 @@ export function PreviewStep({
                 />
               )}
               <LockNote lang={lang} view={view} />
+              {/* R1-160: the button is below the last thing to do, not below the long list. */}
+              <div className="rb-preview-submit">
+                <Button variant="primary" type="submit" block busy={submit.busy}>
+                  {t(lang, 'preview.submit')}
+                </Button>
+                <p className="rb-stepcard-note">{t(lang, 'field.requiredNote')}</p>
+              </div>
             </div>
           </div>
         </div>

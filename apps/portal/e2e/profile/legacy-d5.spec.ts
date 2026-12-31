@@ -45,8 +45,7 @@ test.describe('rule D5 in the browser', () => {
 
     // The start goes to step 1 of the form.
     await start.click();
-    await expect(page).toHaveURL(`${ORIGIN}/drives/${DBW}/apply`);
-    await page.getByRole('button', { name: 'Start application' }).click();
+    await expect(page).toHaveURL(`${ORIGIN}/drives/${DBW}/apply?section=personal`);
     await expect(
       page.getByRole('main').getByRole('heading', { level: 2, name: 'Personal details' }),
     ).toBeVisible();

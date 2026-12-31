@@ -21,6 +21,8 @@ export interface StepCardProps {
   busy?: boolean | undefined;
   /** With it, the foot has the secondary button "Save draft". */
   onSaveDraft?: (() => void) | undefined;
+  /** false: no foot. The host has its own submit button in the body (the preview, R1-160). */
+  foot?: boolean | undefined;
   children: ReactNode;
 }
 
@@ -56,19 +58,21 @@ export function StepCard(props: StepCardProps): ReactElement {
         </p>
       </div>
       <div className="rb-stepcard-body">{children}</div>
-      <div className="rb-stepcard-foot">
-        <div className="rb-stepcard-actions">
-          <Button variant="primary" type="submit" busy={busy}>
-            {props.primaryLabel ?? t(lang, 'apply.saveContinue')}
-          </Button>
-          {onSaveDraft === undefined ? null : (
-            <Button variant="secondary" onClick={onSaveDraft}>
-              {t(lang, 'apply.saveDraft')}
+      {props.foot === false ? null : (
+        <div className="rb-stepcard-foot">
+          <div className="rb-stepcard-actions">
+            <Button variant="primary" type="submit" busy={busy}>
+              {props.primaryLabel ?? t(lang, 'apply.saveContinue')}
             </Button>
-          )}
+            {onSaveDraft === undefined ? null : (
+              <Button variant="secondary" onClick={onSaveDraft}>
+                {t(lang, 'apply.saveDraft')}
+              </Button>
+            )}
+          </div>
+          <p className="rb-stepcard-note">{t(lang, 'field.requiredNote')}</p>
         </div>
-        <p className="rb-stepcard-note">{t(lang, 'field.requiredNote')}</p>
-      </div>
+      )}
     </section>
   );
 }

@@ -752,6 +752,7 @@ function beforeR185(messages: Readonly<Record<string, string>>): Record<string, 
         ...R1_152_KEYS,
         ...R1_153_KEYS,
         ...R1_157_KEYS,
+        ...R1_160_KEYS,
       ].includes(key)
     )
       continue;
@@ -866,3 +867,6 @@ export const R1_157_KEYS: readonly string[] = [
   'profile.rules.address',
   'profile.rules.education',
 ];
+
+/** The new key of R1-160. */
+export const R1_160_KEYS: readonly string[] = ['guide.rules'];

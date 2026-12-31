@@ -127,6 +127,16 @@ afterEach(() => {
 });
 
 describe('the preview step', () => {
+  it('TC-R1-160-11 1 submit button, below the last thing that the candidate confirms', () => {
+    const { container } = show(viewD4());
+    const buttons = [...container.querySelectorAll('button[type="submit"]')];
+    expect(buttons.map((button) => button.textContent)).toEqual(['Submit application']);
+    const column = container.querySelector('.rb-preview-confirm');
+    expect(column?.contains(buttons[0] ?? null)).toBe(true);
+    expect(column?.lastElementChild?.contains(buttons[0] ?? null)).toBe(true);
+    expect(container.querySelector('.rb-stepcard-foot')).toBeNull();
+  });
+
   it('TC-R1-16-14 hidden fields and empty optional answers', async () => {
     const base = viewD4();
     const t1: Field = {

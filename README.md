@@ -2611,6 +2611,10 @@ GUIDE_OTP_CODE=<code> node apps/portal/guide/cli.ts --base-url <address> --drive
 - The labels, the help texts and the places of the fields come from the pages. The sentences are in
   `apps/portal/guide/texts/general.json` (all drives) and in the drive file (1 drive). The drive file has
   the values of the invented candidate too.
+- `rules` in the drive file (R1-160, optional): the rules of the recruitment in clear words, in groups with a
+  title. The script copies them to the guide. The page of the guide shows them before the steps, and the
+  page of the advertisement shows them in place of its list "Other rules". They show only when the guide is
+  for the published version of the drive. A person writes them, so compare them with the drive file.
 - The script stops before a picture that shows a one-time code, a password, 12 digits as an Aadhaar
   number, or the word "General" as a category.
 - The guide has a screen for the details and the documents, the larger view of a file, and the draft PDF

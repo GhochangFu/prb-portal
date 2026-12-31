@@ -20,11 +20,14 @@ import {
   t,
 } from '@prb/ui';
 import type { ReactElement, ReactNode } from 'react';
-import { applyLogInHref, guideHref, officialPdfHref, startHref } from '../../lib/drive-paths';
+import type { ViewRules } from '../../lib/guide-view';
+import { applyLogInHref, guideHref, officialPdfHref } from '../../lib/drive-paths';
 import { ApplicationNumber } from '../applications/ApplicationNumber';
 import { ownApplicationLink } from '../applications/own-application';
 import { stateKeyOf } from '../applications/state-text';
 import { Rule } from '../home/KeepReady';
+import { StartLink } from '../apply/StartLink';
+import { RecruitmentRules } from '../guide/RecruitmentRules';
 import { AdvertisementNo, Tile } from '../home/OpenDrives';
 import { feeText, keepTogether, timeLeftText } from '../home/texts';
 
@@ -128,9 +131,9 @@ function Actions({
   return (
     <div className="rb-home-hero-actions">
       {signedIn ? (
-        <Button variant="primary" href={startHref(driveCode, lang)}>
+        <StartLink lang={lang} driveCode={driveCode}>
           {t(lang, 'drives.start')}
-        </Button>
+        </StartLink>
       ) : (
         <>
           <Button variant="primary" href={applyLogInHref(driveCode, lang)}>
@@ -396,6 +399,7 @@ export function AdvertScreen({
   now,
   pdfFailed = false,
   hasGuide = false,
+  clearRules = null,
 }: PartProps & {
   signedIn: boolean;
   /** The application of the candidate in this drive (R1-143). */
@@ -406,6 +410,8 @@ export function AdvertScreen({
   pdfFailed?: boolean;
   /** R1-144: the drive has a guide "How to apply". */
   hasGuide?: boolean;
+  /** R1-160: the rules in clear words, from the guide. They replace the list of the rules. */
+  clearRules?: ViewRules | null;
 }): ReactElement {
   const { officialPdf, posts, choices, fees, ages, rules, moreRules } = advertisement;
   const part = { lang, advertisement };
@@ -424,6 +430,11 @@ export function AdvertScreen({
             <Notice tone="warning">{t(lang, 'advert.pdfFailed')}</Notice>
           </div>
         ) : null}
+        {clearRules === null ? null : (
+          <div className="rb-ad-full">
+            <RecruitmentRules lang={lang} rules={clearRules} moreRules={moreRules} />
+          </div>
+        )}
         <div className="rb-ad-col">
           {officialPdf === null ? null : (
             <OfficialPdf lang={lang} driveCode={advertisement.driveCode} pdf={officialPdf} />
@@ -454,7 +465,7 @@ export function AdvertScreen({
           {/* R1-151: no fee card when there is no fee for each candidate. */}
           {fees.every(({ paise }) => paise === 0) ? null : <Fees {...part} />}
           {ages.length === 0 ? null : <Ages {...part} />}
-          {rules.length === 0 && !moreRules ? null : <Rules {...part} />}
+          {clearRules !== null || (rules.length === 0 && !moreRules) ? null : <Rules {...part} />}
           <Files {...part} />
         </div>
         <p className="rb-ad-note">{t(lang, 'advert.check')}</p>

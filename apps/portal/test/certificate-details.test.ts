@@ -157,6 +157,9 @@ describe('TC-R1-153-25 the details with their document', () => {
     });
     const preview = render(createElement(PreviewGroups, { lang: 'en', view, edit: false }));
     expect(preview.container.textContent).not.toContain('Certificate details');
+    // TC-R1-160-10 The row of a document with details is the full width.
+    expect(group(preview.container, EWS).closest('.rb-preview-wide')).not.toBeNull();
+    expect(group(preview.container, EWS).className).toBe('rb-preview-doc');
     expect(group(preview.container, EWS).textContent).toContain('TEST/ews/1');
     expect(group(preview.container, EWS).textContent).toContain('1 April 2026');
     const files = render(createElement(ReadOnlyFiles, { lang: 'en', view }));
