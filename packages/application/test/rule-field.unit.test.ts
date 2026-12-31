@@ -32,15 +32,23 @@ const ruleOf = (view: DraftView, id: string) =>
 
 describe('the answer that breaks a rule', () => {
   it('TC-R1-157-01 a rule that is not met has the ID of the answer', () => {
-    expect(ruleOf(viewOf({ bengali: false }), 'bengali')).toMatchObject({
+    expect(ruleOf(viewOf({ bengali: false }), 'bengali_required')).toMatchObject({
       outcome: 'does_not_meet',
       fieldId: 'bengali',
     });
   });
 
   it('TC-R1-157-01 a rule that is met or not known has no field', () => {
-    expect(ruleOf(viewOf({ bengali: true }), 'bengali')).not.toHaveProperty('fieldId');
-    expect(ruleOf(viewOf({}), 'bengali')).not.toHaveProperty('fieldId');
+    expect(ruleOf(viewOf({ bengali: true }), 'bengali_required')).not.toHaveProperty('fieldId');
+    expect(ruleOf(viewOf({}), 'bengali_required')).not.toHaveProperty('fieldId');
+  });
+
+  it('TC-R1-157-01 the age rule and a rule of 2 answers', () => {
+    const view = viewOf({ bengali: false, efr_community: 'gorkha' });
+    // The community rules read the category of the profile: the answer is the community, or none.
+    for (const rule of view.eligibility.rules) {
+      if (rule.outcome !== 'does_not_meet') expect(rule).not.toHaveProperty('fieldId');
+    }
   });
 
   it('TC-R1-157-01 each field is a visible answer and not a profile value', () => {

@@ -6,6 +6,7 @@ import { communityFieldOf, type DraftView } from '@prb/application/form';
 import { ChoiceGroup, DateOfBirth, SelectField, TextField, t, type Lang } from '@prb/ui';
 import type { ReactElement } from 'react';
 import { isProfileField, type FieldConfig } from './display';
+import { joinHints, limitHintOf } from './hints';
 import { ProfileValue } from './ProfileValue';
 import { controlOf, inlineChoices, shownOptions } from './span';
 
@@ -39,9 +40,11 @@ export function FieldControl({
     return <ProfileValue lang={lang} field={field} view={view} error={error} />;
   }
   const label = field.label[lang];
-  const help = field.help?.[lang];
-  const hint =
-    help === undefined || extraHint === undefined ? (help ?? extraHint) : `${help} ${extraHint}`;
+  const hint = joinHints(
+    field.help?.[lang],
+    extraHint,
+    field.type === 'number' ? undefined : limitHintOf(lang, field),
+  );
   const stored = Object.hasOwn(view.values, field.id) ? view.values[field.id] : undefined;
   switch (field.type) {
     case 'yes_no':
@@ -122,19 +125,26 @@ export function FieldControl({
       );
     case 'number':
       return (
-        <TextField
-          id={field.id}
-          name={field.id}
-          lang={lang}
-          label={label}
-          hint={hint}
-          error={error}
-          required={field.required}
-          // A number with decimals needs the '.' key: the numeric keypad of a phone has none.
-          inputMode={field.decimals > 0 ? 'decimal' : 'numeric'}
-          width="sm"
-          defaultValue={scalarText(stored)}
-        />
+        <>
+          <TextField
+            id={field.id}
+            name={field.id}
+            lang={lang}
+            label={label}
+            hint={hint}
+            error={error}
+            required={field.required}
+            // A number with decimals needs the '.' key: the numeric keypad of a phone has none.
+            inputMode={field.decimals > 0 ? 'decimal' : 'numeric'}
+            width="sm"
+            defaultValue={scalarText(stored)}
+            describedBy={`${field.id}-limit`}
+          />
+          {/* Below the box (R1-157): the boxes of a row of the grid stay level. */}
+          <p className="rb-hint rb-hint-limit" id={`${field.id}-limit`}>
+            {limitHintOf(lang, field)}
+          </p>
+        </>
       );
     case 'text':
       return (

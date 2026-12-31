@@ -7,6 +7,7 @@ import { FieldGrid, FieldGridItem, t, type Lang } from '@prb/ui';
 import type { ReactElement } from 'react';
 import type { FieldConfig } from '../display';
 import { FieldControl } from '../FieldControl';
+import { joinHints, lengthHintOf } from '../hints';
 import { numberDetailOf } from './details';
 
 export function DetailFields({
@@ -33,7 +34,10 @@ export function DetailFields({
               field={field}
               view={view}
               error={errorOf(field.id)}
-              extraHint={field.id === numberId ? t(lang, 'upload.details.numberHint') : undefined}
+              extraHint={joinHints(
+                field.id === numberId ? t(lang, 'upload.details.numberHint') : undefined,
+                lengthHintOf(lang, field),
+              )}
             />
           </FieldGridItem>
         ))}

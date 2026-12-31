@@ -15,7 +15,7 @@ import {
 import type { ProfileSection } from '@prb/eligibility';
 import { formatDateTime, t, type Lang } from '@prb/ui';
 import { useRouter } from 'next/navigation';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { saveDraftSection } from '../../lib/candidate-api.client';
 import { requestSettle } from './ApplyLive';
@@ -23,7 +23,7 @@ import { UPLOADS_STEP, applyLogInHref, sectionHref } from '../../lib/drive-paths
 import { isProfileField } from './display';
 import { browserDayOf } from '../../lib/browser-day';
 import { readSectionValues } from './formValues';
-import { fieldErrorText } from './messages';
+import { brokenRuleText, fieldErrorText } from './messages';
 import { formStepsOf } from './steps';
 
 export interface ShownError {
@@ -111,6 +111,23 @@ export function shownErrorsOf(
   return shown;
 }
 
+/** An answer that breaks a rule, with the text of the rule. */
+export interface BrokenRule extends ShownError {
+  rule: string;
+}
+
+/** The rules that are not met, each at the answer that breaks it (R1-157). */
+export function brokenRulesOf(lang: Lang, view: DraftView): BrokenRule[] {
+  return view.eligibility.rules
+    .filter((rule) => rule.outcome === 'does_not_meet')
+    .map((rule) => ({
+      field: controlId(view.form, rule.fieldId ?? ''),
+      fieldId: rule.fieldId ?? '',
+      rule: brokenRuleText(lang, rule),
+      message: t(lang, 'apply.error.rule', { rule: brokenRuleText(lang, rule) }),
+    }));
+}
+
 export function useDraftSave(options: {
   lang: Lang;
   view: DraftView;
@@ -131,6 +148,14 @@ export function useDraftSave(options: {
   // true from the start of a run to its end: a second press in this time sends no second request
   // (the state `busy` changes only at the next render).
   const running = useRef(false);
+  // R1-157: the answers are saved and the page stays. The next save needs the new version of the view.
+  const waiting = useRef(false);
+  useEffect(() => {
+    if (!waiting.current) return;
+    waiting.current = false;
+    running.current = false;
+    setBusy(false);
+  }, [view.version]);
 
   const show = (issues: readonly FieldIssue[]): void => {
     setErrors(shownErrorsOf(lang, view.form, issues, view.examYears));
@@ -171,6 +196,17 @@ export function useDraftSave(options: {
     });
     switch (result.status) {
       case 'saved': {
+        const own = new Set(answerFields(view, sectionId).map((field) => field.id));
+        const broken = brokenRulesOf(lang, result.view).filter(({ fieldId }) => own.has(fieldId));
+        if (broken.length > 0) {
+          // R1-157: the candidate cannot apply with this answer. The page says it now, and not at the
+          // submit after all uploads.
+          setErrors(broken);
+          waiting.current = result.view.version !== view.version;
+          router.refresh();
+          if (waiting.current) return true;
+          break;
+        }
         const next = nextSection();
         // The form of the next step takes the focus (useSettleOnMount). The step card of the next
         // step shows the saved text in its head (W4); the upload step has a step card too (R1-60

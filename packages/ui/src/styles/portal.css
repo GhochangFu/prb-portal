@@ -5186,3 +5186,11 @@ html[lang='bn'] .rb-portal .rb-ad-note {
     justify-self: stretch;
   }
 }
+
+/* The rules of the fields below, before the first field (R1-157), and the limit below a number box. */
+.rb-portal .rb-compact .rb-field-rules {
+  margin: 0 0 var(--density-gap-row);
+}
+.rb-portal .rb-compact .rb-hint-limit {
+  margin-top: 0.25rem;
+}

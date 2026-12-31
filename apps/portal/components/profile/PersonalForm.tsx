@@ -241,10 +241,14 @@ export function PersonalForm({
         errorOf={save.errorOf}
         onStateChange={setChosen}
       />
+      <p className="rb-hint rb-field-rules" id="rb-names-rules">
+        {t(lang, 'profile.rules.names')}
+      </p>
       <FieldGrid>
         <FieldGridItem span={2}>
           <TextField
             id="fatherName"
+            describedBy="rb-names-rules"
             name="fatherName"
             icon="user"
             lang={lang}
@@ -257,6 +261,7 @@ export function PersonalForm({
         <FieldGridItem span={2}>
           <TextField
             id="motherName"
+            describedBy="rb-names-rules"
             name="motherName"
             icon="user"
             lang={lang}
@@ -365,6 +370,7 @@ export function PersonalForm({
           <FieldGridItem>
             <TextField
               id="husbandName"
+              describedBy="rb-names-rules"
               name="husbandName"
               icon="user"
               lang={lang}

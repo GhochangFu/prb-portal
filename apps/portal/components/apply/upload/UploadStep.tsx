@@ -27,7 +27,7 @@ import { useDocumentTitle } from '../../account/useDocumentTitle';
 import { PREVIEW_STEP, sectionHref, UPLOADS_STEP } from '../../../lib/drive-paths';
 import { requestSettle, useSettleOnMount } from '../ApplyLive';
 import { stepPositionOf } from '../steps';
-import type { ShownError } from '../useDraftSave';
+import { brokenRulesOf, type BrokenRule, type ShownError } from '../useDraftSave';
 import { useSavedShown } from '../useSavedShown';
 import { tickedOf } from './declarations';
 import { hasShownDetails, shownDetailsOf } from './details';
@@ -45,6 +45,9 @@ import { fieldIdOf } from './slot';
 import { useDeclaration } from './useDeclaration';
 import { useDetails } from './useDetails';
 import { useUploadQueue } from './useUpload';
+
+/** The message with the rules that an answer of an earlier step breaks (R1-157). */
+const RULES_ID = 'rb-upload-rules';
 
 const KINDS: readonly PictureKind[] = ['photo', 'signature'];
 
@@ -219,15 +222,39 @@ export function UploadStep({
     setDetailErrors(wrong);
     const found = problems(wrong);
     if (found.length > 0) setErrors(found);
+    // R1-157: the last check, after the save: each rule is met.
+    const finish = (): void => {
+      const broken = details.broken().map(ownWay);
+      if (broken.length === 0) {
+        setComplete(true);
+        return;
+      }
+      setDetailErrors(broken);
+      setErrors(broken.map((error) => detailStepError(lang, view, error)));
+    };
     if (!details.active) {
-      if (found.length === 0) setComplete(true);
+      if (found.length === 0) finish();
       return;
     }
     // The good values of the details are saved, also when something is missing.
     void details.save().then((saved) => {
-      if (saved && found.length === 0) setComplete(true);
+      if (saved && found.length === 0) finish();
     });
   };
+
+  const detailIds = new Set(view.documents.flatMap((document) => document.details ?? []));
+  // This page has no box for these: the summary links to the message at the top.
+  const ownWay = (error: BrokenRule): ShownError =>
+    detailIds.has(error.fieldId)
+      ? error
+      : {
+          ...error,
+          field: RULES_ID,
+          message: t(lang, 'submit.error.rules', { rules: error.rule }),
+        };
+  const earlier = brokenRulesOf(lang, view)
+    .filter(({ fieldId }) => !detailIds.has(fieldId))
+    .map(ownWay);
 
   const tickError = declarations.photo.error ?? declarations.signature.error;
   // A tick that is still saving is not stored yet (item gate): the way to the preview waits for
@@ -269,6 +296,16 @@ export function UploadStep({
             : undefined
         }
       >
+        {earlier.length === 0 ? null : (
+          // R1-157: before the uploads: a rule that no detail of this page can change.
+          <div className="rb-notice-wrap" id={RULES_ID} tabIndex={-1}>
+            <Notice tone="danger">
+              {earlier.map((error) => (
+                <p key={error.message}>{error.message}</p>
+              ))}
+            </Notice>
+          </div>
+        )}
         {/* Not announced: the warning is not news. */}
         <Notice tone="danger">{t(lang, 'upload.warning.recentPhoto')}</Notice>
         {details.notice === undefined ? null : (

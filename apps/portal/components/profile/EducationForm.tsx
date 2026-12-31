@@ -46,6 +46,9 @@ function yearOf(text: string): number {
   return Number.isInteger(year) ? year : 0;
 }
 
+/** The text with the rules, before the first qualification (R1-157). */
+const RULES_ID = 'rb-education-rules';
+
 export function EducationForm({
   lang,
   profileComplete,
@@ -98,6 +101,9 @@ export function EducationForm({
       save={save}
       changeNotice={<ChangeNotice lang={lang} applications={applications} />}
     >
+      <p className="rb-hint rb-field-rules" id={RULES_ID}>
+        {t(lang, 'profile.rules.education')}
+      </p>
       {rows.map(({ key, item }, index) => {
         const id = `items-${String(index)}`;
         const name = `items.${String(index)}`;
@@ -140,6 +146,7 @@ export function EducationForm({
                   lang={lang}
                   required
                   inputMode="numeric"
+                  describedBy={RULES_ID}
                   label={t(lang, 'field.year')}
                   defaultValue={item === undefined ? '' : String(item.year)}
                   error={save.errorOf(`${id}-year`)}
@@ -150,6 +157,7 @@ export function EducationForm({
                   id={`${id}-rollNumber`}
                   name={`${name}.rollNumber`}
                   lang={lang}
+                  describedBy={RULES_ID}
                   label={t(lang, 'profile.field.rollNumber')}
                   defaultValue={item?.rollNumber ?? ''}
                   error={save.errorOf(`${id}-rollNumber`)}
@@ -161,7 +169,7 @@ export function EducationForm({
                   name={`${name}.marks`}
                   lang={lang}
                   inputMode="decimal"
-                  describedBy={`${id}-oneof`}
+                  describedBy={RULES_ID}
                   label={t(lang, 'profile.field.marks')}
                   defaultValue={
                     item?.marks === null || item === undefined ? '' : String(item.marks)
@@ -175,7 +183,7 @@ export function EducationForm({
                   name={`${name}.grade`}
                   lang={lang}
                   maxLength={LIMITS.grade}
-                  describedBy={`${id}-oneof`}
+                  describedBy={RULES_ID}
                   label={t(lang, 'profile.field.grade')}
                   defaultValue={item?.grade ?? ''}
                   error={save.errorOf(`${id}-grade`)}

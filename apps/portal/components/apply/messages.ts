@@ -3,6 +3,7 @@
 // from apply.* of @prb/ui in the language of the page.
 import type { DraftRuleItem, FieldIssue, FormModel } from '@prb/application/form';
 import { formatDate, t, toBengaliDigits, type Lang, type MessageKey } from '@prb/ui';
+import { rowsOf } from '../drives/rows';
 import type { FieldConfig } from './display';
 
 type CrossRule = FormModel['crossFieldRules'][number];
@@ -159,4 +160,11 @@ export function ruleRowText(lang: Lang, rule: DraftRuleItem): string {
   const years = rule.params?.years;
   if (key === undefined || typeof years !== 'number') return rule.text[lang];
   return t(lang, key, { years: numberText(years, lang) });
+}
+
+/** R1-157: a rule that is not met, with the value and its reason. */
+export function brokenRuleText(lang: Lang, rule: DraftRuleItem): string {
+  const value = rowsOf([rule], lang)[0]?.value ?? '';
+  const text = ruleRowText(lang, rule);
+  return value === '' ? text : `${text} (${value})`;
 }
