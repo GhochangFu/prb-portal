@@ -24,5 +24,8 @@ This file is written in ASD-STE100 Simplified Technical English. Test cases:
 - The profile: 1 text with the rules at the start of the names, the address and the education. The
   place of the last step has its length.
 
+The personal form has 1 more line. It still fits the first screen (TC-R1-78-07), and its fixed height
+(TC-R1-97-60) grows by 36 px in English and 38 px in Bengali.
+
 The rules, the server checks and the submit do not change. The edit window has the hints and keeps its
 own refusal.

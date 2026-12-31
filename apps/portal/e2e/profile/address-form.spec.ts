@@ -27,6 +27,8 @@ async function describedText(page: Page, field: Locator): Promise<Locator> {
   return page.locator(
     ids
       .split(' ')
+      // R1-157: the box also names the rules above it.
+      .filter((id) => !id.endsWith('-rules'))
       .map((id) => `[id="${id}"]`)
       .join(', '),
   );
