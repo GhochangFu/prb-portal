@@ -5,6 +5,7 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { request as newRequest, type Page, type Request } from '@playwright/test';
+import { registrationNumber } from '@prb/accounts';
 import pg from 'pg';
 import { test as base } from '../profile/fixtures';
 import { readState } from '../profile/state';
@@ -30,6 +31,12 @@ export const N2: AccountInput = {
   password: 'নীল-আকাশ-২০২৭-ঘর',
 };
 export const NEWPW = 'Monsoon-Window-88';
+
+// The number of the first account that a test registers through the API: the API has the real clock,
+// so the number has the IST year of today. An account of seedAccount has the year of T0.
+export function firstNumberToday(): string {
+  return registrationNumber(new Date(), 1);
+}
 
 // The 6 digits of an OTP code in a message.
 const CODE_PATTERN = /\b([0-9]{6})\b/;
