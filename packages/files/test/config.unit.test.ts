@@ -43,7 +43,7 @@ describe('loadFilesConfig', () => {
       uploadLinkTtlSeconds: 300,
       readLinkTtlSeconds: 60,
       uploadConfirmTtlSeconds: 1800,
-      uploadLinksPerHour: 20,
+      uploadLinksPerHour: 60,
     });
   });
 

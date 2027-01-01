@@ -724,6 +724,11 @@ const R1_159_OLD: Readonly<Record<string, string>> = {
     '10 digits. We send a 6-digit code to this number.',
   'সম্ভব হলে আধারের সঙ্গে যুক্ত মোবাইল নম্বর লিখুন। ১০টি অঙ্ক। আমরা এই নম্বরে ৬ অঙ্কের একটি কোড পাঠাই।':
     '১০টি অঙ্ক। আমরা এই নম্বরে ৬ অঙ্কের একটি কোড পাঠাই।',
+  // R1-167: the message about too many uploads gives the correct waiting time.
+  'Too many uploads in 1 hour. Wait some time, at most 1 hour, and try again. The files that you already uploaded are saved.':
+    'Too many uploads. Wait a minute and try again.',
+  '১ ঘণ্টায় অনেক বেশি আপলোড হয়েছে। কিছু সময়, সর্বোচ্চ ১ ঘণ্টা, অপেক্ষা করে আবার চেষ্টা করুন। আপনার আগে আপলোড করা ফাইলগুলি সংরক্ষিত আছে।':
+    'অনেক বেশি আপলোড হয়েছে। এক মিনিট অপেক্ষা করে আবার চেষ্টা করুন।',
 };
 
 /** The messages before R1-159: with no new key, and with the old texts. */

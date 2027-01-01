@@ -33,6 +33,8 @@ beforeAll(async () => {
 beforeEach(async () => {
   setEnv({
     FILES_S3_BUCKET: objects.filesBucket,
+    // The default is 60 (R1-167); the tests of the limit use fewer links.
+    UPLOAD_LINKS_PER_HOUR: '20',
     FILES_S3_ENDPOINT: objects.endpoint,
     FILES_S3_PUBLIC_ENDPOINT: objects.endpoint,
     FILES_S3_REGION: objects.region,

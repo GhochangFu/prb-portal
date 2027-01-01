@@ -129,7 +129,7 @@
   "upload.error.source_small": "This picture is too small. Choose a larger picture.",
   "upload.error.source_large": "This picture is too large. Choose a smaller picture.",
   "upload.error.upload_expired": "The upload time is over. Try again.",
-  "upload.error.too_many_uploads": "Too many uploads. Wait a minute and try again.",
+  "upload.error.too_many_uploads": "Too many uploads in 1 hour. Wait some time, at most 1 hour, and try again. The files that you already uploaded are saved.",
   "upload.error.document_not_needed": "This document is not needed for your application.",
   "upload.error.draft_changed": "Your application changed in another window. Open it again.",
   "upload.error.drive_not_open": "This advertisement is not open for applications.",
