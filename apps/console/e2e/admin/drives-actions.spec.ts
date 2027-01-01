@@ -554,7 +554,9 @@ test('TC-R1-92-64 the PRB admin approves the list with the application that came
   const main = page.getByRole('main');
   await expect(main).toContainText('Submitted applications in the drive: 6');
   await expect(main).toContainText('Applications checked: 6');
-  await expect(main).toContainText('Changed under an older version after this list: 1');
+  await expect(main).toContainText(
+    'Changes under an older version after this list (submitted, edited or cancelled): 1',
+  );
   const tick = page.getByRole('checkbox', { name: DRIVE_TEXT.includeLate });
   await expect(tick).not.toBeChecked();
   await expectNoAxeViolations(page);
