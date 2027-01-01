@@ -437,9 +437,10 @@ describe('the version page of a version from a draft (R1-108)', () => {
           ['candidates', 'v2.candidates.json'],
           ['open-points', 'open-points.json'],
         ] as const) {
-          expect(html, state).toContain(
-            `<a href="/drives/${CODE}/versions/2/files/${name}">Download ${file}</a>`,
-          );
+          const link = html
+            .match(/<a [^>]*>.*?<\/a>/g)
+            ?.find((a) => a.includes(`href="/drives/${CODE}/versions/2/files/${name}"`));
+          expect(link, state).toContain(`Download ${file}`);
         }
         expect(html, state).toContain(
           'The technical team adds these files to git after the publish. The publish does not wait for it.',

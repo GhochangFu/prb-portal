@@ -1,5 +1,6 @@
 // The values of 1 master row (R1-107), in the pattern of HoldDetail of R1-68: the code, the 2 names,
 // the parents and the commissionerate as "name (code)", and the status as a word.
+import { DetailCard } from '@prb/ui';
 import type { ReactElement, ReactNode } from 'react';
 import {
   MASTER_LIST_META,
@@ -32,16 +33,5 @@ export function MasterRowView({ row }: { row: MasterRow }): ReactElement {
     });
   }
   values.push({ label: MASTER_TEXT.status, value: masterStatusText(row.active) });
-  return (
-    <div className="rb-review">
-      <dl>
-        {values.map(({ label, value }) => (
-          <div key={label} className="rb-review-row">
-            <dt>{label}</dt>
-            <dd>{value}</dd>
-          </div>
-        ))}
-      </dl>
-    </div>
-  );
+  return <DetailCard rows={values} />;
 }

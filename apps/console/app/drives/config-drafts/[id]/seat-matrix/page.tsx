@@ -3,7 +3,7 @@
 // as it is stored, also when the check refuses it. The admin group checks the role again and writes
 // the audit event of the read. With check=1 the page also runs the check of the present state and
 // shows the errors of the matrix at their fields. `rows` is only a number of empty rows.
-import { Button, DataTable, Notice, PageStrip } from '@prb/ui';
+import { Button, ConsoleTable, Notice, PageStrip } from '@prb/ui';
 import type { Metadata } from 'next';
 import type { ReactElement } from 'react';
 import '../../../../../components/drive-drafts/drive-drafts.css';
@@ -144,7 +144,7 @@ function MatrixText({
       {matrix.kinds.length === 0 ? (
         <p>{DRAFT_TEXT.noKinds}</p>
       ) : (
-        <DataTable
+        <ConsoleTable
           caption={DRAFT_TEXT.kindsHeading}
           columns={[
             { key: 'code', label: rowLabel(DRAFT_TEXT.kindLabels.code) },

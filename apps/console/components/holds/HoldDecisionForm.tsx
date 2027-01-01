@@ -6,7 +6,7 @@
 // checks first: the ErrorSummary takes the focus (the decision error first), each bad field has
 // aria-invalid, the title starts with "Error: ", and the typed text stays. The pattern of
 // PairActionForm of R1-26.
-import { ChoiceGroup, ErrorSummary, Icon } from '@prb/ui';
+import { ChoiceGroup, DetailCard, ErrorSummary, Icon } from '@prb/ui';
 import { useEffect, useRef, type ReactElement, type SyntheticEvent } from 'react';
 import { holdFormErrorText, holdFormErrors, type HoldFormError } from '../../lib/hold-view';
 import { HOLD_TEXT } from '../../lib/messages';
@@ -66,8 +66,7 @@ export function HoldDecisionForm({
   };
 
   return (
-    <section aria-labelledby="decide-heading">
-      <h2 id="decide-heading">{HOLD_TEXT.formHeading}</h2>
+    <DetailCard headingId="decide-heading" title={HOLD_TEXT.formHeading}>
       <form method="post" action={url} className="rb-form" noValidate onSubmit={onSubmit}>
         <ErrorSummary key={errors.attempt} errors={summary} />
         <input type="hidden" name="token" value={token} />
@@ -113,6 +112,6 @@ export function HoldDecisionForm({
           <SubmitOnceButton label={HOLD_TEXT.save} variant="primary" submitted={once.submitted} />
         </div>
       </form>
-    </section>
+    </DetailCard>
   );
 }

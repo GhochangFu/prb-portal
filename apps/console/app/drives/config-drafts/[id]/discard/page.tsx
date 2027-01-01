@@ -1,7 +1,7 @@
 // The page that discards a configuration draft (R1-108): only for a super admin, with a reason. The
 // admin group checks the role, the reason and the revision again. After a missing reason the query
 // has a code of a closed list, never the typed text.
-import { Notice, PageStrip } from '@prb/ui';
+import { DetailCard, Notice, PageStrip } from '@prb/ui';
 import type { Metadata } from 'next';
 import { forbidden } from 'next/navigation';
 import type { ReactElement } from 'react';
@@ -65,8 +65,7 @@ export default async function DraftDiscardPage({
         <a href={`/drives/config-drafts/${id}`}>{DRAFT_TEXT.backToDraftPage}</a>
       </p>
       {open ? (
-        // In a box, not a direct child of <main>: the form then has the width of the other forms.
-        <div>
+        <DetailCard tone="danger">
           <ReasonForm
             url={`/drives/config-drafts/${id}/act`}
             action="discard"
@@ -81,7 +80,7 @@ export default async function DraftDiscardPage({
             variant="danger"
             serverError={errorOf(await searchParams)}
           />
-        </div>
+        </DetailCard>
       ) : (
         <Notice tone="warning">{DRAFT_TEXT.discardClosed}</Notice>
       )}

@@ -4,7 +4,15 @@
 // the source of its draft and its files for git (R1-108), and the action controls. A drive code or a version that does not have its form gives 404 with no
 // call to the admin group. The console decides only which controls it shows (allows() of
 // @prb/staff); the admin group decides what is allowed. The notice of an action comes from the query (a closed list).
-import { Button, Notice, PageStrip, ReviewList } from '@prb/ui';
+import {
+  Button,
+  DetailCard,
+  DetailGrid,
+  Notice,
+  PageStrip,
+  PartsList,
+  type PagePart,
+} from '@prb/ui';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import type { ReactElement, ReactNode } from 'react';
@@ -15,7 +23,12 @@ import { SeatMatrixTable } from '../../../../../components/drives/SeatMatrixTabl
 import { StatusMessage } from '../../../../../components/drives/StatusMessage';
 import { TestCandidateTable } from '../../../../../components/drives/TestCandidateTable';
 import { VersionFiles } from '../../../../../components/drives/VersionFiles';
-import { LangText, PersonName, timeOrNone } from '../../../../../components/drives/VersionTable';
+import {
+  LangText,
+  PersonName,
+  timeOrNone,
+  VersionState,
+} from '../../../../../components/drives/VersionTable';
 import {
   DRIVE_CODE,
   VERSION_NUMBER,
@@ -30,7 +43,6 @@ import {
   formErrorOf,
   formatIstDateTime,
   readNotice,
-  stateWord,
   versionControls,
   type FormError,
   type ReasonNotice,
@@ -109,7 +121,7 @@ function withdrawRows(view: VersionView): { label: string; value: ReactNode }[] 
 
 function detailRows(view: VersionView): { label: string; value: ReactNode }[] {
   return [
-    { label: DRIVE_TEXT.stateLabel, value: stateWord(view.state) },
+    { label: DRIVE_TEXT.stateLabel, value: <VersionState state={view.state} /> },
     ...(view.state === 'withdrawn' ? withdrawRows(view) : []),
     { label: DRIVE_TEXT.recordedLabel, value: formatIstDateTime(view.recordedAt) },
     { label: DRIVE_TEXT.preparedByLabel, value: step(view.preparedBy, view.preparedAt) },
@@ -190,7 +202,7 @@ function Controls({
     );
   } else if (kind === 'decide') {
     controls = (
-      <>
+      <DetailGrid>
         <ActionForm
           url={url}
           action="approve"
@@ -203,18 +215,20 @@ function Controls({
             <code>{view.contentHash}</code>
           </p>
         </ActionForm>
-        <ReasonForm
-          url={url}
-          action="refuse"
-          token={tokenOf('refuse')}
-          id="refuse-reason"
-          label={TEXT.refuse}
-          fieldLabel={TEXT.refusalReason}
-          required
-          variant="danger"
-          serverError={reasonError}
-        />
-      </>
+        <DetailCard tone="danger">
+          <ReasonForm
+            url={url}
+            action="refuse"
+            token={tokenOf('refuse')}
+            id="refuse-reason"
+            label={TEXT.refuse}
+            fieldLabel={TEXT.refusalReason}
+            required
+            variant="danger"
+            serverError={reasonError}
+          />
+        </DetailCard>
+      </DetailGrid>
     );
   } else if (kind === 'publish') {
     controls = (
@@ -243,13 +257,11 @@ function Controls({
   if (controls === null) return null;
   return (
     <>
-      <section aria-labelledby="actions-heading">
-        <h2 id="actions-heading">{TEXT.actionsHeading}</h2>
+      <DetailCard id="actions" title={TEXT.actionsHeading}>
         {controls}
-      </section>
+      </DetailCard>
       {kind === 'publish' ? (
-        <section aria-labelledby="withdraw-heading">
-          <h2 id="withdraw-heading">{DRIVE_TEXT.withdrawVersion}</h2>
+        <DetailCard id="withdraw" title={DRIVE_TEXT.withdrawVersion} tone="danger">
           <ReasonForm
             url={url}
             action="withdraw"
@@ -263,10 +275,23 @@ function Controls({
             variant="danger"
             serverError={withdrawReasonError}
           />
-        </section>
+        </DetailCard>
       ) : null}
     </>
   );
+}
+
+// The list of the parts has each card of the page, in the same order.
+function partsOf(view: VersionView, kind: ReturnType<typeof versionControls>): PagePart[] {
+  return [
+    { id: 'details', title: DRIVE_TEXT.detailsTitle },
+    ...(kind === undefined ? [] : [{ id: 'actions', title: TEXT.actionsHeading }]),
+    ...(kind === 'publish' ? [{ id: 'withdraw', title: DRIVE_TEXT.withdrawVersion }] : []),
+    { id: 'files', title: DRIVE_TEXT.filesHeading },
+    { id: 'candidates', title: DRIVE_TEXT.candidatesHeading },
+    { id: 'seat-matrix', title: DRIVE_TEXT.seatMatrixHeading },
+    ...(view.recheck === null ? [] : [{ id: 'recheck', title: DRIVE_TEXT.recheckHeading }]),
+  ];
 }
 
 export default async function VersionPage({
@@ -301,39 +326,39 @@ export default async function VersionPage({
         </p>
       ) : null}
       <Origin view={view} />
-      <ReviewList title={DRIVE_TEXT.detailsTitle} rows={detailRows(view)} locked />
-      <Controls
-        view={view}
-        path={path}
-        kind={kind}
-        tokenOf={(action) => formTokenOf(call.token, code, version, action)}
-        reasonError={formError?.form === 'refuse' ? formError.error : undefined}
-        withdrawReasonError={withdrawError(formError, kind)}
-      />
-      <VersionFiles
-        driveCode={code}
-        version={view.version}
-        hasTestSet={view.testCandidates.status !== 'missing'}
-      />
-      <section aria-labelledby="candidates-heading">
-        <h2 id="candidates-heading">{DRIVE_TEXT.candidatesHeading}</h2>
-        <TestCandidateTable report={view.testCandidates} labels={view.labels} />
-      </section>
-      <SeatMatrixTable seatMatrix={view.seatMatrix} />
-      {recheck === null ? null : (
-        <section aria-labelledby="recheck-heading">
-          <h2 id="recheck-heading">{DRIVE_TEXT.recheckHeading}</h2>
-          <p>
-            {DRIVE_TEXT.recheckSummary(
-              recheckStateWord(recheck.state),
-              formatIstDateTime(recheck.madeAt),
-            )}
-          </p>
-          <p>
-            <a href={`${path}/recheck`}>{DRIVE_TEXT.viewRecheck}</a>
-          </p>
-        </section>
-      )}
+      <PartsList label={DRIVE_TEXT.partsLabel} parts={partsOf(view, kind)}>
+        <DetailCard id="details" title={DRIVE_TEXT.detailsTitle} rows={detailRows(view)} />
+        <Controls
+          view={view}
+          path={path}
+          kind={kind}
+          tokenOf={(action) => formTokenOf(call.token, code, version, action)}
+          reasonError={formError?.form === 'refuse' ? formError.error : undefined}
+          withdrawReasonError={withdrawError(formError, kind)}
+        />
+        <VersionFiles
+          driveCode={code}
+          version={view.version}
+          hasTestSet={view.testCandidates.status !== 'missing'}
+        />
+        <DetailCard id="candidates" title={DRIVE_TEXT.candidatesHeading}>
+          <TestCandidateTable report={view.testCandidates} labels={view.labels} />
+        </DetailCard>
+        <SeatMatrixTable seatMatrix={view.seatMatrix} />
+        {recheck === null ? null : (
+          <DetailCard id="recheck" title={DRIVE_TEXT.recheckHeading}>
+            <p>
+              {DRIVE_TEXT.recheckSummary(
+                recheckStateWord(recheck.state),
+                formatIstDateTime(recheck.madeAt),
+              )}
+            </p>
+            <p>
+              <a href={`${path}/recheck`}>{DRIVE_TEXT.viewRecheck}</a>
+            </p>
+          </DetailCard>
+        )}
+      </PartsList>
     </>
   );
 }

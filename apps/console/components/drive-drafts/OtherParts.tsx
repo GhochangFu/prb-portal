@@ -1,13 +1,12 @@
 // The parts of a configuration draft that the console cannot change (R1-108, decision P10), with no
 // control: the age bands, the eligibility rules, the form, the documents, the declarations and the
 // seat matrix. The values come from the stored tree, also when the draft has errors.
-import { DataTable, type DataTableColumn } from '@prb/ui';
+import { ConsoleTable, type DataTableColumn, DetailCard } from '@prb/ui';
 import type { ReactElement, ReactNode } from 'react';
 import { DRAFT_TEXT } from '../../lib/draft-messages';
 import type { DraftOtherParts } from '../../lib/draft-view';
 import { SeatMatrixTable } from '../drives/SeatMatrixTable';
 import { LangText } from '../drives/VersionTable';
-import './drive-drafts.css';
 
 const ID: DataTableColumn = { key: 'id', label: DRAFT_TEXT.idColumn };
 const CONDITION: DataTableColumn = { key: 'condition', label: DRAFT_TEXT.condition };
@@ -37,20 +36,19 @@ function Part({
   rows: readonly Readonly<Record<string, ReactNode>>[];
 }): ReactElement {
   return (
-    <div>
-      <h2>{title}</h2>
+    <DetailCard title={title}>
       {rows.length === 0 ? (
         <p>{none}</p>
       ) : (
-        <DataTable caption={title} columns={columns} rows={rows} />
+        <ConsoleTable caption={title} columns={columns} rows={rows} captionHidden />
       )}
-    </div>
+    </DetailCard>
   );
 }
 
 export function OtherParts({ parts }: { parts: DraftOtherParts }): ReactElement {
   return (
-    <div className="draft-other-parts">
+    <>
       <Part
         title={DRAFT_TEXT.ageBands}
         none={DRAFT_TEXT.noAgeBands}
@@ -132,17 +130,16 @@ export function OtherParts({ parts }: { parts: DraftOtherParts }): ReactElement 
         rows={parts.declarations.map((item) => ({ id: item.id, ...labels(item) }))}
       />
       {parts.seatMatrix === null ? (
-        <section aria-labelledby="seat-matrix-heading">
-          <h2 id="seat-matrix-heading">{DRAFT_TEXT.seatMatrix}</h2>
+        <DetailCard headingId="seat-matrix-heading" title={DRAFT_TEXT.seatMatrix}>
           <p>
             {parts.seatMatrixState === 'none'
               ? DRAFT_TEXT.noSeatMatrix
               : DRAFT_TEXT.seatMatrixHidden}
           </p>
-        </section>
+        </DetailCard>
       ) : (
         <SeatMatrixTable seatMatrix={parts.seatMatrix} />
       )}
-    </div>
+    </>
   );
 }

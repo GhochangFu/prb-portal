@@ -2,7 +2,7 @@
 // then the 5 sections of the readable changes, each with a table or "No change". The same version
 // 2 times gives the form with the error (status 200) and no call of the compare. A missing or bad
 // value of `from` or `to`, or a version that the drive does not have, gives the form with no table.
-import { PageStrip } from '@prb/ui';
+import { DetailCard, PageStrip } from '@prb/ui';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import type { ReactElement } from 'react';
@@ -58,14 +58,13 @@ function Sections({ compare }: { compare: CompareView }): ReactElement {
         const changes = compare.sections[key];
         const id = `section-${key}`;
         return (
-          <section key={key} aria-labelledby={id}>
-            <h2 id={id}>{DRIVE_WORDS.section[key]}</h2>
+          <DetailCard key={key} headingId={id} title={DRIVE_WORDS.section[key]}>
             {changes.length === 0 ? (
               <p>{TEXT.noChange}</p>
             ) : (
               <ChangeTable section={key} changes={changes} from={compare.from} to={compare.to} />
             )}
-          </section>
+          </DetailCard>
         );
       })}
     </>
@@ -110,13 +109,15 @@ export default async function ComparePage({
       <p>
         <a href={`/drives/${code}`}>{DRIVE_TEXT.allVersions}</a>
       </p>
-      <CompareForm
-        code={code}
-        versions={numbers}
-        from={known(from) ? Number(from) : undefined}
-        to={known(to) ? Number(to) : undefined}
-        error={same ? DRIVE_TEXT.sameVersion : undefined}
-      />
+      <DetailCard>
+        <CompareForm
+          code={code}
+          versions={numbers}
+          from={known(from) ? Number(from) : undefined}
+          to={known(to) ? Number(to) : undefined}
+          error={same ? DRIVE_TEXT.sameVersion : undefined}
+        />
+      </DetailCard>
       {compare === undefined ? null : (
         <>
           {compare.identical ? <p>{DRIVE_TEXT.sameContent}</p> : null}

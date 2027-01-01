@@ -105,7 +105,7 @@ describe('PartsList', () => {
   it('TC-R1-161-33 2 parts with 1 id throw', () => {
     expect(() =>
       dom(
-        <PartsList label="Parts" parts={[PARTS[0]!, PARTS[0]!]}>
+        <PartsList label="Parts" parts={[...PARTS, ...PARTS]}>
           <p />
         </PartsList>,
       ),

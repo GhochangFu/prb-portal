@@ -4,7 +4,7 @@
 // admin (corrigendum.approve) gets the forms "Approve the re-check" (an optional reason) and
 // "Refuse the re-check" (a reason) while the list waits for the approval. The admin group decides
 // what is allowed.
-import { PageStrip, formatNumber } from '@prb/ui';
+import { DetailCard, DetailGrid, formatNumber, PageStrip } from '@prb/ui';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import type { ReactElement } from 'react';
@@ -84,31 +84,34 @@ export default async function RecheckPage({
       <p>{DRIVE_TEXT.applicationsChecked(formatNumber(recheck.checked))}</p>
       <RecheckTables recheck={recheck} />
       {canDecide ? (
-        <section aria-labelledby="decision-heading">
-          <h2 id="decision-heading">{TEXT.decisionHeading}</h2>
-          <ReasonForm
-            url={url}
-            action="recheck-approve"
-            token={formTokenOf(call.token, code, version, 'recheck-approve')}
-            id="recheck-approve-reason"
-            label={TEXT.approveRecheck}
-            fieldLabel={TEXT.approvalReason}
-            required={false}
-            variant="primary"
-            serverError={formError?.form === 'approve' ? formError.error : undefined}
-          />
-          <ReasonForm
-            url={url}
-            action="recheck-refuse"
-            token={formTokenOf(call.token, code, version, 'recheck-refuse')}
-            id="recheck-refuse-reason"
-            label={TEXT.refuseRecheck}
-            fieldLabel={TEXT.refusalReason}
-            required
-            variant="danger"
-            serverError={formError?.form === 'refuse' ? formError.error : undefined}
-          />
-        </section>
+        <DetailCard headingId="decision-heading" title={TEXT.decisionHeading}>
+          <DetailGrid>
+            <ReasonForm
+              url={url}
+              action="recheck-approve"
+              token={formTokenOf(call.token, code, version, 'recheck-approve')}
+              id="recheck-approve-reason"
+              label={TEXT.approveRecheck}
+              fieldLabel={TEXT.approvalReason}
+              required={false}
+              variant="primary"
+              serverError={formError?.form === 'approve' ? formError.error : undefined}
+            />
+            <DetailCard tone="danger">
+              <ReasonForm
+                url={url}
+                action="recheck-refuse"
+                token={formTokenOf(call.token, code, version, 'recheck-refuse')}
+                id="recheck-refuse-reason"
+                label={TEXT.refuseRecheck}
+                fieldLabel={TEXT.refusalReason}
+                required
+                variant="danger"
+                serverError={formError?.form === 'refuse' ? formError.error : undefined}
+              />
+            </DetailCard>
+          </DetailGrid>
+        </DetailCard>
       ) : null}
       <p>
         <a href={versionPath}>{DRIVE_TEXT.goToVersion(recheck.toVersion)}</a>

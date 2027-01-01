@@ -2,7 +2,7 @@
 // The 5 forms of the basic data of a configuration draft (R1-108): the names, the dates, the edit
 // window, the posts and the fees. The ID of an input is the name of its field, so the link of an
 // error goes to it. The loader judges the values, not the browser (decision P14).
-import { Button, ChoiceGroup, DateOfBirth, TextField } from '@prb/ui';
+import { Button, ChoiceGroup, DateOfBirth, FormGrid, TextField } from '@prb/ui';
 import type { ReactElement } from 'react';
 import { DRAFT_TEXT } from '../../lib/draft-messages';
 import { fieldLabel, type DraftBasic } from '../../lib/draft-view';
@@ -115,28 +115,30 @@ export function DraftForms({
               defaultValues={[String(window !== null)]}
             />
             <div className="draft-window">
-              <DateTimeField
-                id="edit-window-opensAt"
-                stored={window?.opensAt ?? ''}
-                error={errorOf('edit-window-opensAt')}
-              />
-              <DateTimeField
-                id="edit-window-closesAt"
-                stored={window?.closesAt ?? ''}
-                error={errorOf('edit-window-closesAt')}
-              />
-              <TextField
-                id="edit-window-maxEdits"
-                name="edit-window-maxEdits"
-                label={fieldLabel('edit-window-maxEdits')}
-                hint={DRAFT_TEXT.maxEditsHint}
-                error={errorOf('edit-window-maxEdits')}
-                width="xs"
-                inputMode="numeric"
-                autoComplete="off"
-                defaultValue={window?.maxEdits == null ? '' : String(window.maxEdits)}
-                required
-              />
+              <FormGrid>
+                <DateTimeField
+                  id="edit-window-opensAt"
+                  stored={window?.opensAt ?? ''}
+                  error={errorOf('edit-window-opensAt')}
+                />
+                <DateTimeField
+                  id="edit-window-closesAt"
+                  stored={window?.closesAt ?? ''}
+                  error={errorOf('edit-window-closesAt')}
+                />
+                <TextField
+                  id="edit-window-maxEdits"
+                  name="edit-window-maxEdits"
+                  label={fieldLabel('edit-window-maxEdits')}
+                  hint={DRAFT_TEXT.maxEditsHint}
+                  error={errorOf('edit-window-maxEdits')}
+                  width="xs"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  defaultValue={window?.maxEdits == null ? '' : String(window.maxEdits)}
+                  required
+                />
+              </FormGrid>{' '}
             </div>
             <SaveButton label={DRAFT_TEXT.saveEditWindow} submitted={submitted} />
           </>

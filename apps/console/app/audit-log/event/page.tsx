@@ -4,7 +4,7 @@
 // goes to the list of the Referer when it is the list page of the console, with the known
 // parameters only (planner decision D13). proxy.ts checked the session and audit.read; the admin
 // group checks each call again and writes the read event.
-import { Notice, PageStrip, ReviewList } from '@prb/ui';
+import { DetailCard, Notice, PageStrip } from '@prb/ui';
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import { forbidden, notFound, redirect } from 'next/navigation';
@@ -205,15 +205,14 @@ export default async function AuditEventPage({
   return (
     <>
       {header}
-      <ReviewList title={AUDIT_TEXT.recordHeading} rows={detailRows(target, fields)} />
-      <section>
-        <h2 id={VALUES_HEADING_ID}>{AUDIT_TEXT.valuesHeading}</h2>
+      <DetailCard title={AUDIT_TEXT.recordHeading} rows={detailRows(target, fields)} />
+      <DetailCard headingId={VALUES_HEADING_ID} named={false} title={AUDIT_TEXT.valuesHeading}>
         <AuditValueTable
           rows={valueRows(oldJson, newJson)}
           source={target.source}
           labelledBy={VALUES_HEADING_ID}
         />
-      </section>
+      </DetailCard>
       {back}
     </>
   );

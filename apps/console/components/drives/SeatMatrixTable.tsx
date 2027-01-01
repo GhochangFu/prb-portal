@@ -6,7 +6,7 @@
 // name and its Bengali name (lang="bn"). The codes of the posts and the kinds come from the file:
 // a kind column has the key "kind:<code>", each row is made with Object.fromEntries, and a value is
 // read only from an own key.
-import { DataTable, formatNumber, type DataTableColumn } from '@prb/ui';
+import { ConsoleTable, type DataTableColumn, DetailCard, formatNumber } from '@prb/ui';
 import type { ReactElement, ReactNode } from 'react';
 import type {
   DriveNames,
@@ -152,7 +152,11 @@ function PostTable({
     row(DRIVE_TEXT.seatTotal, post.total, post.horizontal, post.byGender),
   ];
   return (
-    <DataTable caption={DRIVE_TEXT.seatPostCaption(post.names.en)} columns={columns} rows={rows} />
+    <ConsoleTable
+      caption={DRIVE_TEXT.seatPostCaption(post.names.en)}
+      columns={columns}
+      rows={rows}
+    />
   );
 }
 
@@ -162,10 +166,9 @@ export function SeatMatrixTable({
   seatMatrix: SeatMatrixView | null;
 }): ReactElement {
   return (
-    <section aria-labelledby="seat-matrix-heading">
-      <h2 id="seat-matrix-heading">{DRIVE_TEXT.seatMatrixHeading}</h2>
+    <DetailCard id="seat-matrix" title={DRIVE_TEXT.seatMatrixHeading}>
       {seatMatrix === null ? <p>{DRIVE_TEXT.noSeatMatrix}</p> : <Matrix view={seatMatrix} />}
-    </section>
+    </DetailCard>
   );
 }
 
@@ -195,20 +198,20 @@ function Matrix({ view }: { view: SeatMatrixView }): ReactElement {
   ];
   return (
     <>
-      <DataTable
+      <ConsoleTable
         caption={DRIVE_TEXT.seatVerticalCaption}
         columns={verticalColumns(categories)}
         rows={verticalRows}
       />
       {view.horizontalKinds.length === 0 ? null : (
-        <DataTable
+        <ConsoleTable
           caption={DRIVE_TEXT.seatHorizontalCaption}
           columns={[POST_COLUMN, ...kindColumns(view)]}
           rows={horizontalRows}
         />
       )}
       {split.length === 0 ? null : (
-        <DataTable
+        <ConsoleTable
           caption={DRIVE_TEXT.seatGenderCaption}
           columns={[POST_COLUMN, ...GENDER_COLUMNS]}
           rows={genderRows}

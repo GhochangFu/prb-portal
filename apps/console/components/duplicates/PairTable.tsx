@@ -14,7 +14,7 @@ function Cell({ cell }: { cell: PairCell }): ReactElement {
 export function PairTable({ rows }: { rows: readonly PairRow[] }): ReactElement {
   return (
     <div
-      className="rb-table-wrap"
+      className="rb-table-wrap rb-console-table rb-console-nocaption"
       role="region"
       tabIndex={0}
       aria-label={DUPLICATE_TEXT.pairCaption}

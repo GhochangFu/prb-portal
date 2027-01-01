@@ -241,6 +241,7 @@ export const DRIVE_TEXT = {
   // 1 version.
   versionNotFound: 'Version not found',
   detailsTitle: 'Version details',
+  partsLabel: 'Parts of this page',
   stateLabel: 'State',
   recordedLabel: 'Recorded',
   preparedByLabel: 'Prepared by',

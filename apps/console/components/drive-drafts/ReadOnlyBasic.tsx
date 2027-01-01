@@ -1,6 +1,6 @@
 // The basic data of a configuration draft as text (R1-108), for a reader who cannot change it. A
 // draft can have values that the check refuses (decision P14): such a value shows as it is stored.
-import { formatDate, formatNumber, formatPaise, ReviewList } from '@prb/ui';
+import { DetailCard, formatDate, formatNumber, formatPaise } from '@prb/ui';
 import type { ReactElement, ReactNode } from 'react';
 import { DRAFT_TEXT } from '../../lib/draft-messages';
 import {
@@ -71,46 +71,38 @@ export function ReadOnlyBasic({ basic }: { basic: DraftBasic }): ReactElement {
     ];
   });
   return (
-    <div className="draft-values">
-      <ReviewList
+    <div className="rb-console-details">
+      <DetailCard
         title={DRAFT_TEXT.namesHeading}
         rows={[
           { label: fieldLabel('names-nameEn'), value: text(basic.names.en) },
           { label: fieldLabel('names-nameBn'), value: text(basic.names.bn) },
           { label: fieldLabel('names-advertisementNo'), value: text(basic.advertisementNo) },
         ]}
-        locked
       />
-      <ReviewList
+      <DetailCard
         title={DRAFT_TEXT.datesHeading}
         rows={[
           { label: fieldLabel('dates-opensAt'), value: time(basic.opensAt) },
           { label: fieldLabel('dates-closesAt'), value: time(basic.closesAt) },
           { label: fieldLabel('dates-ageReferenceDate'), value: date(basic.ageReferenceDate) },
         ]}
-        locked
       />
-      <ReviewList
-        title={DRAFT_TEXT.editWindowHeading}
-        rows={editWindowRows(basic.editWindow)}
-        locked
-      />
+      <DetailCard title={DRAFT_TEXT.editWindowHeading} rows={editWindowRows(basic.editWindow)} />
       {posts.length === 0 ? (
-        <section aria-labelledby="posts-heading">
-          <h2 id="posts-heading">{DRAFT_TEXT.postsHeading}</h2>
+        <DetailCard headingId="posts-heading" title={DRAFT_TEXT.postsHeading}>
           <p>{DRAFT_TEXT.noPosts}</p>
-        </section>
+        </DetailCard>
       ) : (
-        <ReviewList title={DRAFT_TEXT.postsHeading} rows={posts} locked />
+        <DetailCard title={DRAFT_TEXT.postsHeading} rows={posts} />
       )}
-      <ReviewList
+      <DetailCard
         title={DRAFT_TEXT.feesHeading}
         rows={[
           { label: fieldLabel('fees-enabled'), value: yesNo(basic.esahaj.enabled) },
           { label: fieldLabel('fees-chargePaise'), value: amount(basic.esahaj.chargePaise) },
           ...fees,
         ]}
-        locked
       />
     </div>
   );

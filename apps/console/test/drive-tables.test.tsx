@@ -31,9 +31,12 @@ function textOf(html: string): string {
 
 // The texts of the cells of each body row of each table of the HTML.
 function bodyRows(html: string): string[][] {
-  const bodies = Array.from(html.matchAll(/<tbody>(.*?)<\/tbody>/g), (match) => match[1] ?? '');
+  const bodies = Array.from(
+    html.matchAll(/<tbody\b[^>]*>(.*?)<\/tbody>/g),
+    (match) => match[1] ?? '',
+  );
   return bodies.flatMap((body) =>
-    Array.from(body.matchAll(/<tr>(.*?)<\/tr>/g), (row) =>
+    Array.from(body.matchAll(/<tr\b[^>]*>(.*?)<\/tr>/g), (row) =>
       Array.from((row[1] ?? '').matchAll(/<td[^>]*>(.*?)<\/td>/g), (cell) => textOf(cell[1] ?? '')),
     ),
   );
@@ -592,7 +595,9 @@ describe('the version table of a drive', () => {
       ],
     ]);
     expect(html).toContain('<span lang="bn">সৌরভ পাল</span>');
-    expect(html).toContain('<a href="/drives/kp_cons_2024/versions/2">View version 2</a>');
+    expect(html).toContain(
+      '<a class="rb-console-open" href="/drives/kp_cons_2024/versions/2">View version 2</a>',
+    );
   });
 
   it('TC-R1-29-89 (cells) the time of the publish request and the time the version went live are 2 facts', () => {

@@ -8,9 +8,10 @@
 import {
   Button,
   ChoiceGroup,
+  DetailCard,
   ErrorSummary,
+  FormGrid,
   Notice,
-  ReviewList,
   SelectField,
   TextField,
 } from '@prb/ui';
@@ -58,12 +59,14 @@ function Result({ created, page }: { created: Created; page: string }): ReactEle
     heading.current?.focus();
   }, []);
   return (
-    <section aria-labelledby="contact-result-heading">
-      <h2 id="contact-result-heading" tabIndex={-1} ref={heading}>
-        {CONTACT_TEXT.resultHeading}
-      </h2>
+    <DetailCard
+      headingId="contact-result-heading"
+      title={CONTACT_TEXT.resultHeading}
+      focusable
+      titleRef={heading}
+    >
       <p>{CONTACT_TEXT.resultBody}</p>
-      <ReviewList
+      <DetailCard
         title={CONTACT_TEXT.request}
         rows={[
           { label: CONTACT_TEXT.state, value: stateWord('waiting') },
@@ -74,7 +77,7 @@ function Result({ created, page }: { created: Created; page: string }): ReactEle
       <p>
         <a href={page}>{CONTACT_TEXT.showRequests}</a>
       </p>
-    </section>
+    </DetailCard>
   );
 }
 
@@ -218,8 +221,7 @@ export function ContactForm({
           }}
         />
       )}
-      <section aria-labelledby="contact-form-heading">
-        <h2 id="contact-form-heading">{CONTACT_TEXT.formHeading}</h2>
+      <DetailCard headingId="contact-form-heading" title={CONTACT_TEXT.formHeading}>
         <Notice tone="warning">{CONTACT_TEXT.noCode}</Notice>
         <form
           ref={form}
@@ -231,79 +233,81 @@ export function ContactForm({
           onSubmit={onSubmit}
         >
           <ErrorSummary key={errors.attempt} errors={errors.summary} />
-          <div
-            className={lostError === undefined ? 'rb-field' : 'rb-field rb-field-error'}
-            onChange={onKind}
-          >
-            <KindChoice hasEmail={hasEmail} error={lostError} />
-          </div>
-          {lost === 'both' ? <BothWait drives={closingDrives} /> : null}
-          {/* A field that the kind does not need is hidden: its entry stays, and is not sent. */}
-          <div hidden={!needsMobile(lost)}>
-            <TextField
-              id={FIELD.newMobile}
-              name="newMobile"
-              label={CONTACT_TEXT.newMobile}
-              hint={CONTACT_TEXT.newMobileHint}
-              type="tel"
-              inputMode="tel"
-              autoComplete="off"
-              width="md"
+          <FormGrid>
+            <div
+              className={lostError === undefined ? 'rb-field' : 'rb-field rb-field-error'}
+              onChange={onKind}
+            >
+              <KindChoice hasEmail={hasEmail} error={lostError} />
+            </div>
+            {lost === 'both' ? <BothWait drives={closingDrives} /> : null}
+            {/* A field that the kind does not need is hidden: its entry stays, and is not sent. */}
+            <div hidden={!needsMobile(lost)}>
+              <TextField
+                id={FIELD.newMobile}
+                name="newMobile"
+                label={CONTACT_TEXT.newMobile}
+                hint={CONTACT_TEXT.newMobileHint}
+                type="tel"
+                inputMode="tel"
+                autoComplete="off"
+                width="md"
+                required
+                error={errors.errorOf(FIELD.newMobile)}
+              />
+            </div>
+            <div hidden={!needsEmail(lost)}>
+              <TextField
+                id={FIELD.newEmail}
+                name="newEmail"
+                label={CONTACT_TEXT.newEmail}
+                type="email"
+                inputMode="email"
+                autoComplete="off"
+                spellCheck={false}
+                required
+                error={errors.errorOf(FIELD.newEmail)}
+              />
+            </div>
+            <SelectField
+              id={FIELD.proofKind}
+              name="proofKind"
+              label={CONTACT_TEXT.proofKind}
+              placeholder={CONTACT_TEXT.proofPlaceholder}
               required
-              error={errors.errorOf(FIELD.newMobile)}
+              options={PROOFS.map((proof) => ({ value: proof.kind, label: proof.label }))}
+              error={errors.errorOf(FIELD.proofKind)}
             />
-          </div>
-          <div hidden={!needsEmail(lost)}>
             <TextField
-              id={FIELD.newEmail}
-              name="newEmail"
-              label={CONTACT_TEXT.newEmail}
-              type="email"
-              inputMode="email"
+              id={FIELD.proofReference}
+              name="proofReference"
+              label={CONTACT_TEXT.proofReference}
+              hint={CONTACT_TEXT.proofReferenceHint}
               autoComplete="off"
               spellCheck={false}
               required
-              error={errors.errorOf(FIELD.newEmail)}
+              error={errors.errorOf(FIELD.proofReference)}
             />
-          </div>
-          <SelectField
-            id={FIELD.proofKind}
-            name="proofKind"
-            label={CONTACT_TEXT.proofKind}
-            placeholder={CONTACT_TEXT.proofPlaceholder}
-            required
-            options={PROOFS.map((proof) => ({ value: proof.kind, label: proof.label }))}
-            error={errors.errorOf(FIELD.proofKind)}
-          />
-          <TextField
-            id={FIELD.proofReference}
-            name="proofReference"
-            label={CONTACT_TEXT.proofReference}
-            hint={CONTACT_TEXT.proofReferenceHint}
-            autoComplete="off"
-            spellCheck={false}
-            required
-            error={errors.errorOf(FIELD.proofReference)}
-          />
-          <ReasonField
-            id={FIELD.reason}
-            label={CONTACT_TEXT.reason}
-            hint={CONTACT_TEXT.reasonHint}
-            error={errors.errorOf(FIELD.reason)}
-          />
-          <div className="rb-actions">
-            <Button
-              variant="primary"
-              type="submit"
-              disabled={!hydrated}
-              busy={errors.busy}
-              inactive={errors.busy}
-            >
-              {CONTACT_TEXT.send}
-            </Button>
-          </div>
+            <ReasonField
+              id={FIELD.reason}
+              label={CONTACT_TEXT.reason}
+              hint={CONTACT_TEXT.reasonHint}
+              error={errors.errorOf(FIELD.reason)}
+            />
+            <div className="rb-actions">
+              <Button
+                variant="primary"
+                type="submit"
+                disabled={!hydrated}
+                busy={errors.busy}
+                inactive={errors.busy}
+              >
+                {CONTACT_TEXT.send}
+              </Button>
+            </div>
+          </FormGrid>
         </form>
-      </section>
+      </DetailCard>
       {history}
     </>
   );

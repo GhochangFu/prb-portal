@@ -1,7 +1,7 @@
 // Where a master row is in use (R1-107): the number of profiles (a count only, never a candidate),
 // the rows below it, and the drive versions that name it. A value that does not apply to the list
 // says so.
-import { formatNumber } from '@prb/ui';
+import { DetailCard, formatNumber } from '@prb/ui';
 import type { ReactElement } from 'react';
 import { stateWord } from '../../lib/drive-view';
 import {
@@ -19,8 +19,7 @@ function childText(list: MasterListKey, count: MasterCount): string {
 export function MasterUse({ use }: { use: MasterDetailAnswer['use'] }): ReactElement {
   const { profiles, residents, subdivisions, policeStations, driveVersions } = use;
   return (
-    <section aria-labelledby="use">
-      <h2 id="use">{MASTER_TEXT.useHeading}</h2>
+    <DetailCard headingId="use" title={MASTER_TEXT.useHeading}>
       <ul>
         <li>
           {MASTER_TEXT.profiles(
@@ -48,6 +47,6 @@ export function MasterUse({ use }: { use: MasterDetailAnswer['use'] }): ReactEle
           )}
         </>
       )}
-    </section>
+    </DetailCard>
   );
 }

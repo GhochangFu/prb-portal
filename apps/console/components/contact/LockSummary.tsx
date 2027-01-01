@@ -17,10 +17,11 @@ export function LockSummary({
   const { lock } = loaded.value;
   return (
     <>
-      <LockState lock={lock} />
-      <p>
-        <a href={lockHref(candidateId)}>{LOCK_TEXT[lock === null ? 'lock' : 'unlock'].heading}</a>
-      </p>
+      <LockState lock={lock}>
+        <p>
+          <a href={lockHref(candidateId)}>{LOCK_TEXT[lock === null ? 'lock' : 'unlock'].heading}</a>
+        </p>
+      </LockState>
     </>
   );
 }

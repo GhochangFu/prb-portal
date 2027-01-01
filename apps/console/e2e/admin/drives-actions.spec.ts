@@ -84,9 +84,12 @@ function detail(page: Page, label: string): Locator {
 // A button or a link of the main part with the exact name.
 function control(page: Page, name: string): Locator {
   const main = page.getByRole('main');
+  // The list of the parts has a link with the same name as its card (R1-161).
   return main
     .getByRole('button', { name, exact: true })
-    .or(main.getByRole('link', { name, exact: true }));
+    .or(
+      main.locator('a:not(.rb-console-parts a)').and(page.getByRole('link', { name, exact: true })),
+    );
 }
 
 // Selects the control and waits for the page of the notice.

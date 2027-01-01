@@ -1,7 +1,7 @@
 // The versions of 1 drive (R1-29, design §8.3): the names of the drive, the version list with the
 // state of each version, and the form "Compare 2 versions". A drive code that does not have the form
 // of a drive code gives 404 with no call to the admin group.
-import { PageStrip } from '@prb/ui';
+import { DetailCard, PageStrip } from '@prb/ui';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import type { ReactElement } from 'react';
@@ -48,10 +48,9 @@ export default async function DrivePage({ params }: { params: Params }): Promise
       </p>
       <VersionTable code={code} versions={list.versions} />
       {numbers.length < 2 ? null : (
-        <section aria-labelledby="compare-heading">
-          <h2 id="compare-heading">{DRIVE_TEXT.compareHeading}</h2>
+        <DetailCard headingId="compare-heading" title={DRIVE_TEXT.compareHeading}>
           <CompareForm code={code} versions={numbers} from={from} to={highest} />
-        </section>
+        </DetailCard>
       )}
     </>
   );

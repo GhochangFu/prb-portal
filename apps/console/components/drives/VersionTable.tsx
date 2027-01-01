@@ -3,11 +3,12 @@
 // time of the publish request and the time the version went live are 2 columns: a version that
 // waits for the re-check approval has a publish request, but it never went live ("None"). A
 // superseded version keeps the time it went live; its state word says it is replaced.
-import { DataTable } from '@prb/ui';
+import { ConsoleTable, StateBadge } from '@prb/ui';
 import type { ReactElement, ReactNode } from 'react';
 import type { PersonView, VersionEntry } from '../../lib/admin-api.server';
 import { formatIstDateTime, stateWord } from '../../lib/drive-view';
 import { DRIVE_TEXT } from '../../lib/messages';
+import { versionTone } from '../../lib/state-tone';
 import { langOf } from '../../lib/navigation';
 
 /** A text of the API: in an element with lang="bn" when it has a Bengali character. */
@@ -25,6 +26,11 @@ export function timeOrNone(at: string | null): string {
   return at === null ? DRIVE_TEXT.none : formatIstDateTime(at);
 }
 
+/** The word of the state of a version, with its tone. */
+export function VersionState({ state }: { state: string }): ReactElement {
+  return <StateBadge tone={versionTone(state)}>{stateWord(state)}</StateBadge>;
+}
+
 export function VersionTable({
   code,
   versions,
@@ -33,7 +39,7 @@ export function VersionTable({
   versions: readonly VersionEntry[];
 }): ReactElement {
   return (
-    <DataTable
+    <ConsoleTable
       caption={DRIVE_TEXT.versionsCaption}
       columns={[
         { key: 'version', label: DRIVE_TEXT.versionColumn },
@@ -45,11 +51,11 @@ export function VersionTable({
       ]}
       rows={versions.map((entry) => ({
         version: (
-          <a href={`/drives/${code}/versions/${String(entry.version)}`}>
+          <a className="rb-console-open" href={`/drives/${code}/versions/${String(entry.version)}`}>
             {DRIVE_TEXT.viewVersion(entry.version)}
           </a>
         ),
-        state: stateWord(entry.state),
+        state: <VersionState state={entry.state} />,
         prepared: <PersonName person={entry.preparedBy} />,
         decided: <PersonName person={entry.decidedBy} />,
         requested: timeOrNone(entry.publishedAt),

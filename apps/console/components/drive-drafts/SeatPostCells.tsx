@@ -2,7 +2,7 @@
 // category. More than 5 posts are folded (owner answer Q8), each with its name and its total. The
 // same tables have the inputs of the form or, for a reader, the values. A wide table scrolls in its
 // own box.
-import { DataTable, formatNumber, Icon, TextField, type DataTableColumn } from '@prb/ui';
+import { ConsoleTable, type DataTableColumn, formatNumber, Icon, TextField } from '@prb/ui';
 import type { ReactElement, ReactNode } from 'react';
 import { DRAFT_TEXT } from '../../lib/draft-messages';
 import type { DraftBasic } from '../../lib/draft-view';
@@ -178,7 +178,8 @@ function Post({
         </>
       )}
       {matrix.present ? <p>{DRAFT_TEXT.seatPostSum(formatNumber(sum))}</p> : null}
-      <DataTable
+      <ConsoleTable
+        cards={false}
         caption={DRIVE_TEXT.seatPostCaption(name)}
         columns={columnsOf(matrix, errorOf !== undefined || post.split)}
         rows={post.cells.map((cell, c) =>

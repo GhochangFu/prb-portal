@@ -3,7 +3,7 @@
 // authenticator app of the last 5 minutes. The form is next to the form of the action, so the
 // entries of that form stay. A wrong code is an error of the field: the session goes on. A code is
 // never kept after an error.
-import { Button, ErrorSummary, Notice, TextField } from '@prb/ui';
+import { Button, DetailCard, ErrorSummary, Notice, TextField } from '@prb/ui';
 import { useEffect, useRef, type ReactElement, type SyntheticEvent } from 'react';
 import { postContact } from '../../lib/admin-api.client';
 import { contactErrorOf, FIELD } from '../../lib/contact-view';
@@ -56,8 +56,7 @@ export function RenewStep({
   };
 
   return (
-    <section aria-labelledby="contact-renew-heading">
-      <h2 id="contact-renew-heading">{CONTACT_TEXT.renewHeading}</h2>
+    <DetailCard headingId="contact-renew-heading" title={CONTACT_TEXT.renewHeading}>
       <p>{CONTACT_TEXT.renewLead}</p>
       <form
         ref={form}
@@ -86,7 +85,7 @@ export function RenewStep({
           </Button>
         </div>
       </form>
-    </section>
+    </DetailCard>
   );
 }
 

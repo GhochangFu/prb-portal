@@ -2,7 +2,7 @@
 // text of a closed list. A super admin can cancel a request that waits, but not when its version is
 // already recorded (R31). The page has no script for the state: the link loads it again. A discarded
 // draft has no result to act on.
-import { Button, Notice, type NoticeTone } from '@prb/ui';
+import { Button, DetailCard, Notice, type NoticeTone } from '@prb/ui';
 import type { ReactElement } from 'react';
 import { DRAFT_TEXT } from '../../lib/draft-messages';
 import { requestText, type DraftView, type SendRequest } from '../../lib/draft-view';
@@ -32,8 +32,7 @@ export function RequestState({
   const page = `/drives/config-drafts/${id}`;
   const { title, texts } = requestText(request, now);
   return (
-    <section className="draft-request" aria-labelledby="request-heading">
-      <h2 id="request-heading">{DRAFT_TEXT.requestHeading}</h2>
+    <DetailCard headingId="request-heading" title={DRAFT_TEXT.requestHeading}>
       <Notice tone={TONES[request.state]} title={title}>
         {texts.map((text) => (
           <p key={text}>{text}</p>
@@ -66,6 +65,6 @@ export function RequestState({
           </Button>
         </form>
       ) : null}
-    </section>
+    </DetailCard>
   );
 }

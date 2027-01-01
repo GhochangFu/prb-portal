@@ -1,15 +1,21 @@
 // The staff lock of a candidate account (R1-116): the state as a word, and for a locked account the
 // time in IST, the staff member and the reason as plain text.
-import { ReviewList } from '@prb/ui';
-import type { ReactElement } from 'react';
+import { DetailCard } from '@prb/ui';
+import type { ReactElement, ReactNode } from 'react';
 import { formatTime } from '../../lib/helpdesk-view';
 import type { LockDetails } from '../../lib/lock-view';
 import { LOCK_TEXT } from '../../lib/messages';
 import { langOf } from '../../lib/navigation';
 
-export function LockState({ lock }: { lock: LockDetails | null }): ReactElement {
+export function LockState({
+  lock,
+  children,
+}: {
+  lock: LockDetails | null;
+  children?: ReactNode;
+}): ReactElement {
   return (
-    <ReviewList
+    <DetailCard
       title={LOCK_TEXT.heading}
       rows={[
         { label: LOCK_TEXT.state, value: lock === null ? LOCK_TEXT.notLocked : LOCK_TEXT.locked },
@@ -24,6 +30,8 @@ export function LockState({ lock }: { lock: LockDetails | null }): ReactElement 
               },
             ]),
       ]}
-    />
+    >
+      {children}
+    </DetailCard>
   );
 }

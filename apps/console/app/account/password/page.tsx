@@ -1,6 +1,6 @@
 // The password change (a session page, proxy.ts). It is the only page of a staff member who must
 // change the first password.
-import { PageStrip } from '@prb/ui';
+import { DetailCard, PageStrip } from '@prb/ui';
 import type { Metadata } from 'next';
 import { PasswordForm } from '../../../components/sign-in/PasswordForm';
 import { readReturnTo } from '../../../lib/return-to';
@@ -13,7 +13,9 @@ export default async function PasswordPage({ searchParams }: { searchParams: Sea
   return (
     <>
       <PageStrip title="Change the password" />
-      <PasswordForm returnTo={readReturnTo(queryValue(params, 'returnTo'))} />
+      <DetailCard>
+        <PasswordForm returnTo={readReturnTo(queryValue(params, 'returnTo'))} />
+      </DetailCard>
     </>
   );
 }

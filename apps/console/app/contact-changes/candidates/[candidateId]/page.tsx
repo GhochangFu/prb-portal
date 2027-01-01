@@ -2,7 +2,7 @@
 // values, the form, and the earlier requests (ruling R8). An ID of a bad form gives 404 with no
 // call. The admin group checks candidate.contact_change and writes the audit event of each read.
 // The title has no name and no number.
-import { PageStrip, ReviewList } from '@prb/ui';
+import { DetailCard, PageStrip } from '@prb/ui';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { cache, type ReactElement } from 'react';
@@ -54,7 +54,7 @@ export default async function ContactCandidatePage({
       <p>
         <a href={FIND_PATH}>{CONTACT_TEXT.backToFind}</a>
       </p>
-      <ReviewList
+      <DetailCard
         title={CONTACT_TEXT.candidateSection}
         rows={[
           {
