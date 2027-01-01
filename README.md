@@ -994,7 +994,7 @@ The test `TC-R1-04-64` fails when a file outside `packages/summary/src` uses the
 
 `prb_app` has these rights: `select` and `update (processed_at)` on `summary_outbox`;
 `select`, `insert` and `update` on `candidate_summary` and `drive_statistic_run`; also `delete` on
-`drive_statistic`. `prb_read` has no right on the 4 tables. All writes are audited (see "Audit
+`drive_statistic`. `prb_read` has `select` on `candidate_summary` (R1-170) and no right on the other 3 tables. All writes are audited (see "Audit
 rows").
 
 ### The triggers of `application`
@@ -5832,7 +5832,10 @@ search all outputs for these values, and `packages/repo-tests` checks the source
    drive database: before `create-drive --host` on that server, and again on each password
    change. A new password for `prb_app`, `prb_admin`, `prb_migrator`, `prb_otp_dir` or `prb_recorder`: run `cli bootstrap` with the new values
    on each server, then start the services again with the new URL.
-5. The SQL team (R1-33) uses `v_application` through the role `prb_read`.
+5. The SQL team (R1-33) uses `v_application` through the role `prb_read`. The view has each column of
+   `application`, also `extra_fields` with all form answers (R1-170). The role also reads
+   `candidate_summary` in `prb_central`, to find the applications of all drives in 1 query. It has no
+   right on the table `application`.
 6. A registry row (`drive_database`) can stay in the state `creating` if a process stops between
    the claim and the final state. To see it, select the rows of `drive_database` where `state` is
    `creating`. There is no tool yet to repair or remove such a row. This is an open point for
@@ -6167,6 +6170,11 @@ distinct from 0) <> (payment_state is not distinct from 'not_required')`. A PRB 
     **To go back:** the old release works with the new tables, but it reads no application. Do not publish a
     corrigendum with it. When a run was `running` or `failed`, the old release shows it as an empty list: do
     not approve it there.
+
+33. **The deployment of R1-170 (the read role).** Run `pnpm --filter @prb/db migrate` (central
+    `0045_read_role_summary`, drive `0045_read_view_answers`), outside the application window of each
+    drive. It makes `v_application` again in each drive and changes no data. Any order with the release
+    is correct: no service reads the view.
 
 ## Source control
 

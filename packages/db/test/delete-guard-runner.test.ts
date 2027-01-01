@@ -355,6 +355,7 @@ describe('R1-42 the migration runner', () => {
         '0041_profile_obc_community',
         '0042_account_identity_change',
         '0044_recheck_run',
+        '0045_read_role_summary',
       ],
     });
     const drives = await migrateAllDrives({ url: world.migratorUrl });
@@ -379,6 +380,7 @@ describe('R1-42 the migration runner', () => {
             '0032_admin_drive_login',
             '0039_summary_edit_count',
             '0043_application_draft_pdf',
+            '0045_read_view_answers',
           ],
         },
         {
@@ -399,6 +401,7 @@ describe('R1-42 the migration runner', () => {
             '0032_admin_drive_login',
             '0039_summary_edit_count',
             '0043_application_draft_pdf',
+            '0045_read_view_answers',
           ],
         },
       ],

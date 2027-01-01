@@ -273,6 +273,7 @@ describe('the central table notification_log', () => {
         '0041_profile_obc_community',
         '0042_account_identity_change',
         '0044_recheck_run',
+        '0045_read_role_summary',
       ],
     });
     await withClient(async (client) => {

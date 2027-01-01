@@ -149,7 +149,7 @@ describe('flat views', () => {
     ]);
     const columns = await viewColumns('drive_a');
     expect(columns.map((row) => row.column_name)).toEqual([
-      ...(await tableColumns('drive_a')).filter((name) => name !== 'extra_fields'),
+      ...(await tableColumns('drive_a')),
       'father_occupation',
       'prev_attempts',
     ]);
@@ -280,6 +280,11 @@ describe('flat views', () => {
     await sqlUser();
     await asSqlUser(async (client) => {
       expect((await client.query('select * from v_application')).rows).toHaveLength(1);
+      // R1-170: each form answer, also one that is no column of the view.
+      expect(
+        (await client.query("select extra_fields ->> 'prev_attempts' as answer from v_application"))
+          .rows,
+      ).toEqual([{ answer: '2' }]);
       expect(
         await sqlState(
           client.query("insert into v_application (application_no, name) values ('Z-1', 'z')"),

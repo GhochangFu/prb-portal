@@ -235,6 +235,8 @@ describe('the central summary tables', () => {
       drive_statistic: ['SELECT', 'INSERT', 'UPDATE', 'DELETE'],
       drive_statistic_run: ['SELECT', 'INSERT', 'UPDATE'],
     };
+    // R1-170: prb_read reads the summary only.
+    const expectedRead: Record<string, string[]> = { candidate_summary: ['SELECT'] };
     await withClient(async (client) => {
       for (const table of TABLES) {
         for (const role of ['prb_app', 'prb_read']) {
@@ -246,7 +248,7 @@ describe('the central summary tables', () => {
             );
             if (result.rows[0]?.ok === true) granted.push(privilege);
           }
-          const wanted = role === 'prb_app' ? (expectedApp[table] ?? []) : [];
+          const wanted = (role === 'prb_app' ? expectedApp : expectedRead)[table] ?? [];
           expect(granted, `${role} ${table}`).toEqual(PRIVILEGES.filter((p) => wanted.includes(p)));
         }
       }

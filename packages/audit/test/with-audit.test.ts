@@ -241,7 +241,8 @@ describe('withAudit', () => {
         // R1-12: prb_read has SELECT on each column of candidate_profile except
         // aadhaar_ciphertext (TC-R1-12-08 in @prb/db), and SELECT on the 5 master tables.
         candidate_profile: [],
-        candidate_summary: [],
+        // R1-170: the applications of all drives, for a person with SQL access.
+        candidate_summary: ['SELECT'],
         commissionerate: ['SELECT'],
         // R1-105: column rights only: no contact value, no proof reference and no free text.
         contact_request: [],

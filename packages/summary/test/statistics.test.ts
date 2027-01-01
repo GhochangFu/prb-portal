@@ -910,14 +910,21 @@ describe('runDriveStatistics', () => {
     });
   }, 300_000);
 
-  it('TC-R1-04-07 prb_read has no right on the summary tables', async () => {
+  it('TC-R1-04-07 prb_read reads the candidate summary and no other summary table', async () => {
     await sw.stateB1();
     await run();
     expect(await events()).toHaveLength(2);
     await world.sqlUser1();
 
+    // R1-170: the summary, read only.
+    await withLogin(world, SQL_USER_1, CENTRAL, async (client) => {
+      await expect(client.query('select * from candidate_summary')).resolves.toBeDefined();
+      expect([
+        await sqlState(client.query('update candidate_summary set version = version')),
+        await sqlState(client.query('delete from candidate_summary')),
+      ]).toEqual(['42501', '42501']);
+    });
     const central = await withLogin(world, SQL_USER_1, CENTRAL, async (client) => [
-      await sqlState(client.query('select * from candidate_summary')),
       await sqlState(client.query('select * from drive_statistic')),
       await sqlState(client.query('select * from drive_statistic_run')),
     ]);
@@ -929,7 +936,7 @@ describe('runDriveStatistics', () => {
       return { outbox, view: view.rows.map((r) => r.application_no) };
     });
 
-    expect(central).toEqual(['42501', '42501', '42501']);
+    expect(central).toEqual(['42501', '42501']);
     expect(drive).toEqual({ outbox: '42501', view: F1.map((r) => r.applicationNo) });
     const rights = async (database: string, tables: readonly string[]): Promise<string[]> =>
       withAdmin(world, database, async (client) => {
@@ -941,7 +948,7 @@ describe('runDriveStatistics', () => {
       });
     expect(
       await rights(CENTRAL, ['candidate_summary', 'drive_statistic', 'drive_statistic_run']),
-    ).toEqual([]);
+    ).toEqual(['candidate_summary SELECT']);
     expect(await rights(DRIVE_A, ['summary_outbox'])).toEqual([]);
   });
 });

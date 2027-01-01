@@ -652,6 +652,7 @@ describe('R1-117 databases that are there now', () => {
               ADMIN_LOGIN_DRIVE_MIGRATION,
               '0039_summary_edit_count',
               '0043_application_draft_pdf',
+              '0045_read_view_answers',
             ],
           },
         ],

@@ -126,6 +126,7 @@ describe('migration 0003 on the databases of R1-03', () => {
       '0041_profile_obc_community',
       '0042_account_identity_change',
       '0044_recheck_run',
+      '0045_read_role_summary',
     ]);
     const drives = await migrateAllDrives({ url: world.migratorUrl });
     // The drive also gets the file 0004 (R1-04 Q6 answer (2026-12-07): no DELETE for prb_app).
@@ -152,6 +153,7 @@ describe('migration 0003 on the databases of R1-03', () => {
             '0032_admin_drive_login',
             '0039_summary_edit_count',
             '0043_application_draft_pdf',
+            '0045_read_view_answers',
           ],
         },
       ],
@@ -227,7 +229,9 @@ describe('migration 0003 on the databases of R1-03', () => {
           r.name !== '0041_profile_obc_community' &&
           // R1-152: a grant and a trigger of candidate_account.
           r.name !== '0042_account_identity_change' &&
-          r.name !== '0044_recheck_run',
+          r.name !== '0044_recheck_run' &&
+          // R1-170: a grant to prb_read.
+          r.name !== '0045_read_role_summary',
       ),
     ).toEqual(historyBefore.central);
     expect(
@@ -249,7 +253,9 @@ describe('migration 0003 on the databases of R1-03', () => {
           r.name !== '0018_application_edit' &&
           r.name !== '0032_admin_drive_login' &&
           r.name !== '0039_summary_edit_count' &&
-          r.name !== '0043_application_draft_pdf',
+          r.name !== '0043_application_draft_pdf' &&
+          // R1-170: the view v_application is made again.
+          r.name !== '0045_read_view_answers',
       ),
     ).toEqual(historyBefore.drive);
 
