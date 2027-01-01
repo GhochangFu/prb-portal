@@ -120,13 +120,11 @@ test('TC-R1-161-37 the pages of a drive, of a version and of its publish', async
     // A PDF that waits for the approval of another super admin, then the public PDF.
     const uploader = await signedIn(browser, world, 'SA1');
     await uploader.goto(`/drives/${CODE}/official-pdf`);
-    await uploader
-      .getByLabel(PDF_TEXT.fileLabel)
-      .setInputFiles({
-        name: 'a.pdf',
-        mimeType: 'application/pdf',
-        buffer: Buffer.from(PDF(2_000)),
-      });
+    await uploader.getByLabel(PDF_TEXT.fileLabel).setInputFiles({
+      name: 'a.pdf',
+      mimeType: 'application/pdf',
+      buffer: Buffer.from(PDF(2_000)),
+    });
     await uploader.getByRole('button', { name: PDF_TEXT.upload, exact: true }).click();
     await uploader.waitForURL('**/official-pdf?notice=uploaded');
     await uploader.context().close();
