@@ -571,6 +571,15 @@ describe('the views of a draft', () => {
     const ews = parts.documents.find(({ id }) => id === 'ews_certificate');
     expect(ews?.details).toStrictEqual(['ews_no', 'ews_date', 'ews_authority']);
     expect(ews?.caption?.en).toContain('Annexure-C');
+    // R1-169: the text of the note, for the page of the draft.
+    const tree = objectOf(saved.config);
+    const list = (tree.rules as { documents: Record<string, unknown>[] }).documents;
+    const text169 = { en: 'Only for some.', bn: 'শুধু কারও জন্য।' };
+    Object.assign(list[0] ?? {}, {
+      note: { when: { op: 'is_true', field: 'ews' }, text: text169 },
+    });
+    expect(draftOtherParts(JSON.stringify(tree)).documents[0]?.note).toStrictEqual(text169);
+    expect(ews).not.toHaveProperty('note');
     expect(parts.fields.find(({ id }) => id === 'ews_date')?.notFuture).toBe(true);
     expect(parts.fields.find(({ id }) => id === 'ews_no')).not.toHaveProperty('notFuture');
   });

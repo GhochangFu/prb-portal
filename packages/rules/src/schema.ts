@@ -54,12 +54,15 @@ const DOCUMENT_KEYS = [
   'id',
   'label',
   'caption',
+  'note',
   'requiredIf',
   'contentTypes',
   'minKb',
   'maxKb',
   'details',
 ];
+/** The keys of `note` of a document (R1-169). Both are necessary. */
+const NOTE_KEYS = ['when', 'text'];
 /** The keys of 1 entry of `profileAreas` (R1-87). All 3 are necessary. */
 const AREA_KEYS = ['field', 'districts', 'subdivisions'];
 const AREA_LISTS = ['districts', 'subdivisions'] as const;
@@ -677,6 +680,25 @@ function checkDocumentDetails(document: SnapObject, at: string, errors: ErrorLis
   });
 }
 
+/** R1-169: the structure of `note`: a condition and a text. */
+function checkDocumentNote(document: SnapObject, at: string, state: SchemaState): void {
+  if (document.note === undefined) {
+    return;
+  }
+  const path = childPath(at, 'note');
+  const note = asObject(document.note, path, state.errors);
+  if (note === null) {
+    return;
+  }
+  leaf.checkKeys(note, NOTE_KEYS, path, state.errors);
+  if (note.when === undefined) {
+    state.errors.add(childPath(path, 'when'), 'missing');
+  } else {
+    checkCondition(note.when, childPath(path, 'when'), state);
+  }
+  checkLocalText(note.text, childPath(path, 'text'), LIMITS.helpLength, state.errors);
+}
+
 function checkDocuments(root: SnapObject, state: SchemaState): void {
   const list = asList(root.documents, 'documents', state.errors, 0, MAX_LIST);
   list?.forEach((entry, index) => {
@@ -691,6 +713,7 @@ function checkDocuments(root: SnapObject, state: SchemaState): void {
     if (document.caption !== undefined) {
       checkLocalText(document.caption, childPath(at, 'caption'), LIMITS.helpLength, state.errors);
     }
+    checkDocumentNote(document, at, state);
     checkOptionalCondition(document, 'requiredIf', at, state);
     checkDocumentLimits(document, at, state.errors);
     checkDocumentDetails(document, at, state.errors);

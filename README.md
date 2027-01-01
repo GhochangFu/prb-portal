@@ -5031,6 +5031,9 @@ the error paths get the prefix `rules.`), `posts` (optional) and `seatMatrix` (o
   as a page of the form. `showIf`, `requiredIf` and the eligibility rules work on them as on each
   other field, so a fixed date (the cut-off of an OBC certificate, the first day of an EWS certificate) is a
   rule of the file. The example is `packages/drives/test/fixtures/cert_test/v1.json`.
+- `note` (`when`, `text`) on a document (R1-169): a text for some candidates. The upload page shows it
+  only when the saved answers meet the condition `when`. The advertisement page shows it to each reader,
+  with the condition in front. Example: the caste certificate of a Rajbanshi candidate.
 - The fields `class_x_year`, `hs_year` and `graduation_year` (R1-152): when a drive has 1 of them as
   a `number` field, the year comes from the education section of the profile (`madhyamik`,
   `higher_secondary`, `graduation`; `EXAM_YEAR_FIELDS` of `@prb/eligibility`). The candidate does not

@@ -80,3 +80,31 @@ describe('TC-R1-153-91 the advertisement of a drive with certificate details', (
     expect(read?.advertisements[0]?.documents).toEqual(advertisement.documents);
   });
 });
+
+describe('TC-R1-169-04 the note of a document on the advertisement', () => {
+  it('has its condition in front, in both languages, and the portal keeps it', () => {
+    const file = JSON.parse(readFileSync(FILE, 'utf8')) as {
+      rules: { documents: Record<string, unknown>[] };
+    };
+    const sc = file.rules.documents.find((one) => one.id === 'sc_certificate');
+    if (sc === undefined) throw new Error('fixture');
+    sc.note = {
+      when: { op: 'is_true', field: 'driving_licence' },
+      text: { en: 'The certificate must show this.', bn: 'শংসাপত্রে এটি থাকতে হবে।' },
+    };
+    const result = loadDriveConfigText(JSON.stringify(file));
+    if (!result.ok) throw new Error(JSON.stringify(result.errors));
+    const { advertisement } = publicAdvertisementOf(result.facts, result.rules, null);
+    const notes = advertisement.documents.flatMap((one) =>
+      one.note === undefined ? [] : [one.note],
+    );
+    expect(notes).toHaveLength(1);
+    expect(notes[0]?.en).toBe(
+      'Do you have a driving licence? is Yes: The certificate must show this.',
+    );
+    expect(notes[0]?.bn).toMatch(/: শংসাপত্রে এটি থাকতে হবে।$/);
+    const answer = { now: '2026-06-01T00:00:00.000Z', advertisements: [advertisement] };
+    const read = parsePublicAdvertisementsResponse(JSON.parse(JSON.stringify(answer)));
+    expect(read?.advertisements[0]?.documents).toEqual(advertisement.documents);
+  });
+});

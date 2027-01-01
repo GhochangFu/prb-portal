@@ -173,3 +173,30 @@ describe('R1-153 a date that is not in the future', () => {
     );
   });
 });
+
+describe('R1-169 the note of a document', () => {
+  const note = (value: unknown) => (root: JsonObject) => {
+    Object.assign(documentsOf(root)[0] ?? {}, { note: value });
+  };
+  const when: JsonObject = { op: 'is_true', field: 'has_paper' };
+
+  it('TC-R1-169-01 a note is accepted and kept', () => {
+    const rules = parsed(config(note({ when, text: label('Only for some.') })));
+    expect(rules.documents[0]?.note).toEqual({ when, text: label('Only for some.') });
+    expect(rules.documents[1]).not.toHaveProperty('note');
+  });
+
+  it.each<[string, unknown, string, string]>([
+    ['no condition', { text: label('A') }, 'documents[0].note.when', 'missing'],
+    ['no Bengali text', { when, text: { en: 'A' } }, 'documents[0].note.text.bn', 'missing_label'],
+    ['another key', { when, text: label('A'), more: 1 }, 'documents[0].note.more', 'unknown_key'],
+    [
+      'a field that is not in the form',
+      { when: { op: 'is_true', field: 'not_there' }, text: label('A') },
+      'documents[0].note.when.field',
+      'unknown_field',
+    ],
+  ])('TC-R1-169-02 %s is an error', (_name, value, path, code) => {
+    expect(errorsOf(note(value))).toEqual([{ path, code }]);
+  });
+});

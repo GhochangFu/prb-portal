@@ -17,7 +17,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
-import { captionIdOf } from './DetailsRow';
+import { captionIdOf, noteIdOf } from './DetailsRow';
 import { DocumentPreview } from '../files/DocumentPreview';
 import { DownloadButton } from './DownloadButton';
 import { shownFileName } from './file-name';
@@ -295,6 +295,7 @@ function UploadRow(props: DocumentRowProps): ReactElement {
           headId,
           rulesId,
           ...(document.caption === undefined ? [] : [captionIdOf(document.slot)]),
+          ...(document.note === undefined ? [] : [noteIdOf(document.slot)]),
           ...(error === undefined ? [] : [errorId]),
         ].join(' ')}
         onChange={onChange}
