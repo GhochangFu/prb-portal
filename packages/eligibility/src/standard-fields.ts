@@ -45,7 +45,7 @@ export const SERVICE_GROUP_CODES = {
 export const HORIZONTAL_CODES = {
   exServiceman: 'exsm',
   homeGuardOrNvf: 'hgnvf',
-  msp: 'msp',
+  sportsPerson: 'msp',
 } as const;
 
 /** The value of the field serviceGroup or, when the form has no such value, the service group of the

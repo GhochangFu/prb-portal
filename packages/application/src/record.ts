@@ -133,7 +133,8 @@ export function applicationColumnsOf(
     isExServiceman: group === SERVICE_GROUP_CODES.exServiceman,
     isCivicVolunteer: group === SERVICE_GROUP_CODES.civicVolunteer,
     isHomeGuard: group === SERVICE_GROUP_CODES.homeGuard,
-    isMsp: values.get(STANDARD_FIELDS.mspClaim) === true || horizontal === HORIZONTAL_CODES.msp,
+    isMsp:
+      values.get(STANDARD_FIELDS.mspClaim) === true || horizontal === HORIZONTAL_CODES.sportsPerson,
     isSports: values.get(STANDARD_FIELDS.sportsClaim) === true,
     fee: 'rowId' in fee ? (fee.online / 100).toFixed(2) : null,
     extraFields,
