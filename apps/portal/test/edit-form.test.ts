@@ -302,6 +302,26 @@ describe('the edit form of a submitted application', () => {
     expect(legends).toEqual(['OTP from the SMS', 'OTP from the e-mail']);
   });
 
+  it('TC-R1-163-05 (edit) the line about the Updates tab shows 1 time, after the e-mail code', async () => {
+    const line =
+      'Did the code not come? Look in the "Updates" tab and the spam folder of your e-mail.';
+    requestEditOtp.mockResolvedValue({
+      ok: true,
+      value: { expiresInSeconds: 600, resendAfterSeconds: 60 },
+    });
+    const page = show(editView());
+    expect(page.container.textContent).not.toContain(line);
+    const send = button(page.container, 'Send OTP');
+    if (send === undefined) throw new Error('no Send OTP');
+    fireEvent.click(send);
+    await waitFor(() => {
+      expect(page.container.querySelectorAll('.rb-otp input')).toHaveLength(12);
+    });
+    const text = page.container.textContent;
+    expect(text.split(line)).toHaveLength(2);
+    expect(text.indexOf(line)).toBeGreaterThan(text.indexOf('OTP from the e-mail'));
+  });
+
   it('R1-22 P22 d after otp_invalid the OTP field is invalid and has the focus; the changed value stays', async () => {
     requestEditOtp.mockResolvedValue({
       ok: true,

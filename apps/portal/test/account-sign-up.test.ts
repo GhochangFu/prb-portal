@@ -454,6 +454,21 @@ describe('the answers of C in the registration flow', () => {
     expect(byId('mobile').readOnly).toBe(false);
   });
 
+  it('TC-R1-163-02 (sign-up) only the code from the email has the line about the Updates tab', async () => {
+    const line =
+      'Did the code not come? Look in the "Updates" tab and the spam folder of your e-mail.';
+    fillDetails();
+    await click('Send OTP');
+    expect(otpBoxes()).toHaveLength(6);
+    expect(container.textContent).not.toContain(line);
+    await enterCode();
+    expect(container.textContent).not.toContain(line);
+    fill('email', 'riya.das@example.test');
+    await click('Send OTP');
+    expect(otpBoxes()).toHaveLength(6);
+    expect(container.textContent.split(line)).toHaveLength(2);
+  });
+
   it('TC-R1-96-49 (sign-up) the email box has the envelope', async () => {
     await toStep2();
     const envelope = render(createElement(Icon, { name: 'mail' })).container.innerHTML;

@@ -87,12 +87,20 @@ function SendStep(props: {
   idPrefix: string;
   action: string;
   sentTo: string;
+  byEmail: boolean;
 }): ReactElement {
-  const { lang, control, hydrated, idPrefix, action, sentTo } = props;
+  const { lang, control, hydrated, idPrefix, action, sentTo, byEmail } = props;
   const { state } = control;
   if (state.phase === 'sent') {
     return (
-      <OtpPanel lang={lang} control={control} idPrefix={idPrefix} action={action} sentTo={sentTo} />
+      <OtpPanel
+        lang={lang}
+        control={control}
+        idPrefix={idPrefix}
+        action={action}
+        sentTo={sentTo}
+        byEmail={byEmail}
+      />
     );
   }
   return (
@@ -345,6 +353,7 @@ export function ContactChangeFlow(props: {
           control={control}
           hydrated={hydrated}
           idPrefix={`contact-${step}`}
+          byEmail={channel === 'email'}
           action={action}
           sentTo={mask(channel, step === 'old' ? current : newValue)}
         />

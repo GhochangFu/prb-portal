@@ -632,6 +632,7 @@ export function SignUpFlow({
             idPrefix="email"
             action={action}
             sentTo={maskEmail(email.current)}
+            byEmail
           />
         </section>
       ) : null}

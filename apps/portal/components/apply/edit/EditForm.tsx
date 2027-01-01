@@ -39,6 +39,7 @@ import { confirmEditUpload, requestEditUploadLink } from '../../../lib/candidate
 import type { EditView } from '../../../lib/edit-view';
 import { helpdeskContact } from '../../../lib/helpdesk-contact';
 import { browserDayOf } from '../../../lib/browser-day';
+import { EmailCodeHint } from '../../account/EmailCodeHint';
 import type { FieldConfig } from '../display';
 import { FieldControl } from '../FieldControl';
 import { readSectionValues } from '../formValues';
@@ -417,6 +418,7 @@ function EditFields({
             resendToken={control.sendId}
             onResend={resend}
           />
+          <EmailCodeHint lang={lang} />
           <p>
             <Button variant="primary" type="submit" busy={control.saving}>
               {t(lang, 'edit.save')}

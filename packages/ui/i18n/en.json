@@ -989,5 +989,6 @@
   "profile.rules.names": "Names: only English letters, spaces, full stops, apostrophes and hyphens.",
   "profile.rules.address": "PIN code: 6 digits. House, street and locality: 200 characters or fewer. Each other box: 100 characters or fewer.",
   "profile.rules.education": "Give each level 1 time, except Other. Year: 4 digits, from 1950 to this year. Roll number: 30 characters or fewer. Percentage of marks: from 0 to 100, with 2 decimals or fewer. Grade: 10 characters or fewer.",
-  "guide.rules": "Rules of this recruitment"
+  "guide.rules": "Rules of this recruitment",
+  "otp.emailWhere": "Did the code not come? Look in the \"Updates\" tab and the spam folder of your e-mail."
 }

@@ -119,7 +119,11 @@ describe('createZeptomailEmailAdapter: the request', () => {
     expect(request.headers.authorization).toBe(`Zoho-enczapikey ${KEY}`);
     expect(request.headers['content-type']).toBe('application/json');
     expect(bodyOf(request)).toStrictEqual({
-      from: { address: 'no-reply@prb.example.test' },
+      // TC-R1-163-06: the name that the candidate sees as the sender.
+      from: {
+        address: 'no-reply@prb.example.test',
+        name: 'West Bengal Police Recruitment Board',
+      },
       to: [{ email_address: { address: TO } }],
       subject: MESSAGE.subject,
       textbody: MESSAGE.text,
