@@ -116,7 +116,6 @@ const HOME_EN: Messages = {
   'home.notice.open': 'Applications are open: {name}',
   'home.notice.near': 'The last date is near: {name}. Apply by {date}.',
   'home.notice.edit': 'The edit window is open: {name}',
-  'home.notice.version': 'A new version of the advertisement is published: {name}',
   'home.search.label': 'Search in the notices',
   'home.search.clear': 'Clear the search',
   'home.search.none': 'No notice has "{query}".',
