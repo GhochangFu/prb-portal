@@ -347,6 +347,12 @@ export interface HelpdeskE2e {
    */
   profiles(ids: HIds): Promise<void>;
   /**
+   * A permanent address in West Bengal, in the district of masterWorld, for an account of
+   * `profiles` (its profile has version 2). The detail page shows the state and the district as
+   * groups in the group of the address (R1-161).
+   */
+  address(accountId: string): Promise<void>;
+  /**
    * The application_file rows of HW in the drive databases kpsi26 and wbpc26, and the object of
    * each checked file in the store S. Gives the checked files with their object keys.
    */
@@ -558,6 +564,32 @@ export function helpdeskWorld(world: World): HelpdeskE2e {
           [ids.H3],
         );
       });
+    },
+    async address(accountId) {
+      const values = {
+        permanent: {
+          stateCode: 'IN-WB',
+          line: '12/3 Station Road, Ushagram',
+          districtCode: 'TD1',
+          districtName: null,
+          policeStationCode: 'TP111',
+          policeStationName: null,
+          postOffice: 'Ushagram',
+          pinCode: '713303',
+          railwayStation: 'Asansol Junction',
+        },
+        communicationSameAsPermanent: true,
+        communication: null,
+      };
+      await asApp((db) =>
+        withAudit(
+          db,
+          { ...SEED_CONTEXT, objectType: 'candidate_profile', objectId: accountId },
+          async (trx) => {
+            await writeSection(trx, accountId, 2, { section: 'address', values }, new Date());
+          },
+        ),
+      );
     },
     async files(ids) {
       const store = createFileStore(

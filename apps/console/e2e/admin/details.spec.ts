@@ -1,7 +1,9 @@
 // R1-161, pull request 3: the look of the detail pages, the forms and the version page in the
 // browser: each part is in a card, no sideways scroll, the list of the parts, the fields side by
 // side, and the dangerous actions. With R1_161_LISTS=<directory> the checks also save pictures.
+import { PDF } from '@prb/files/test-support';
 import type { Page } from '@playwright/test';
+import { PDF_TEXT } from '../../lib/official-pdf-view';
 import { V390 } from '../helpers';
 import { auditWorld } from './audit-world';
 import { contactWorld, createRequest, E1, N1 } from './contact-world';
@@ -37,14 +39,15 @@ function outsideCards(page: Page): Promise<string[]> {
   });
 }
 
-/** The boxes that are 1 below the other with less than 12 px between them. */
+/** A box, and the form or the box next to it, with less than 12 px between them. */
 function touching(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const boxes = '.rb-console-detail, .rb-console-table, .rb-panel, .rb-notice, .rb-console-strip';
     const found: string[] = [];
-    for (const box of document.querySelectorAll<HTMLElement>(`main :is(${boxes})`)) {
+    for (const box of document.querySelectorAll<HTMLElement>(`main :is(${boxes}, form)`)) {
       const next = box.nextElementSibling;
       if (!(next instanceof HTMLElement) || next.offsetHeight === 0) continue;
+      if (!box.matches(boxes) && !next.matches(boxes)) continue;
       const gap = next.getBoundingClientRect().top - box.getBoundingClientRect().bottom;
       if (gap > -1 && gap < 11.5) {
         found.push(
@@ -114,6 +117,23 @@ test('TC-R1-161-37 the pages of a drive, of a version and of its publish', async
     ] as const) {
       await checkDetails(page, name, path);
     }
+    // A PDF that waits for the approval of another super admin, then the public PDF.
+    const uploader = await signedIn(browser, world, 'SA1');
+    await uploader.goto(`/drives/${CODE}/official-pdf`);
+    await uploader
+      .getByLabel(PDF_TEXT.fileLabel)
+      .setInputFiles({
+        name: 'a.pdf',
+        mimeType: 'application/pdf',
+        buffer: Buffer.from(PDF(2_000)),
+      });
+    await uploader.getByRole('button', { name: PDF_TEXT.upload, exact: true }).click();
+    await uploader.waitForURL('**/official-pdf?notice=uploaded');
+    await uploader.context().close();
+    await checkDetails(page, 'official-pdf-waiting', `/drives/${CODE}/official-pdf`);
+    await page.getByRole('button', { name: PDF_TEXT.approve, exact: true }).click();
+    await page.waitForURL('**/official-pdf?notice=approved');
+    await checkDetails(page, 'official-pdf-public', `/drives/${CODE}/official-pdf`);
     // The link of a version is on 1 line, also with large text.
     await page.setViewportSize({ width: 1024, height: 768 });
     await page.goto(`/drives/${CODE}`);
@@ -208,6 +228,7 @@ test('TC-R1-161-37 the pages of 1 candidate and of 1 contact change', async ({
   test.setTimeout(240_000);
   const contact = contactWorld(world);
   const helpdesk = helpdeskWorld(world);
+  const masters = masterWorld();
   await contact.reset();
   try {
     const ids = await contact.accounts();
@@ -225,10 +246,24 @@ test('TC-R1-161-37 the pages of 1 candidate and of 1 contact change', async ({
     await checkDetails(page, 'contact-lock', `${candidate}/lock`);
     await checkDetails(page, 'contact-request', `/contact-changes/requests/${request}`);
     await contact.reset();
-    const { H1 } = await helpdesk.hw();
-    await checkDetails(page, 'helpdesk-candidate', `/helpdesk/candidates/${H1}`);
+    await masters.m0();
+    const ids2 = await helpdesk.hw();
+    await helpdesk.profiles(ids2);
+    await helpdesk.address(ids2.H1);
+    await checkDetails(page, 'helpdesk-candidate', `/helpdesk/candidates/${ids2.H1}`);
+    // The name of a group in a group is above its list, so its values have room.
+    for (const width of [1440, 1024, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      const values = page.locator('.helpdesk-profile dd dd dd:not(:has(dl))');
+      await expect(values.filter({ hasText: 'West Bengal' }).first()).toBeVisible();
+      const widths = await values.evaluateAll((all) =>
+        all.map((value) => Math.round(value.getBoundingClientRect().width)),
+      );
+      expect(Math.min(...widths), `${String(width)} px`).toBeGreaterThanOrEqual(140);
+    }
     await page.context().close();
   } finally {
+    await masters.reset();
     await contact.reset();
   }
 });
@@ -318,7 +353,7 @@ test('TC-R1-161-38 each link of the list goes to its part, and the header does n
         const id = ((await link.getAttribute('href')) ?? '').slice(1);
         await link.focus();
         await page.keyboard.press('Enter');
-        await expect(page).toHaveURL(new RegExp(`#${id}$`));
+        await expect(page).toHaveURL((url) => url.hash === `#${id}`);
         const heading = page.locator(`#${id}-heading`);
         await expect(heading, at).toBeInViewport({ ratio: 1 });
         const covered = await heading.evaluate((element) => {

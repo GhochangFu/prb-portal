@@ -13,7 +13,7 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url));
 function sources(folder: string): string[] {
   return readdirSync(join(ROOT, folder), { recursive: true, encoding: 'utf8' })
     .filter((file) => file.endsWith('.tsx'))
-    .map((file) => join(folder, file));
+    .map((file) => join(folder, file).replaceAll('\\', '/'));
 }
 const read = (file: string): string => readFileSync(join(ROOT, file), 'utf8');
 const FILES = [...sources('app'), ...sources('components')];
