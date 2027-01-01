@@ -125,7 +125,7 @@ export class RecheckRunner implements OnModuleDestroy {
     deadMs: 60_000,
     /** The late check of the approval: the most applications and the most time. */
     lateLimit: 10_000,
-    lateMs: 5_000,
+    lateMs: 6_000,
   };
   private readonly central: Kysely<CentralTables>;
   private readonly stop = new AbortController();

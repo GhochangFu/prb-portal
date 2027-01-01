@@ -736,7 +736,7 @@ describe('the PRB admin decides the re-check list', () => {
     expect(res.headers['cache-control']).toBe('no-store');
     expect(res.body).toStrictEqual({
       driveCode: CODE,
-      recheckId: expect.stringMatching(/^[1-9][0-9]*$/),
+      recheckId: expect.stringMatching(/^[1-9][0-9]*$/) as string,
       fromVersion: 1,
       toVersion: 2,
       state: 'awaiting_approval',

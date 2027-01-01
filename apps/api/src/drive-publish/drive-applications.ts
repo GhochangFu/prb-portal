@@ -199,7 +199,7 @@ export function driveApplications(
           const rows = await trx
             .selectFrom('application')
             .select([
-              sql<number>`((id - 1) / ${sql.lit(MARK_CHUNK)})::int`.as('chunk'),
+              sql<number>`((id - 1) / ${MARK_CHUNK}::bigint)::int`.as('chunk'),
               sql<number>`count(*)::int`.as('count'),
               sql<number>`sum(${MARK})::int`.as('sum'),
             ])
@@ -223,16 +223,16 @@ export function driveApplications(
         const found =
           stored.size <= RANGE_CHUNKS
             ? sql`cross join lateral ${application}
-                and id > old.chunk::bigint * ${sql.lit(MARK_CHUNK)}
-                and id <= (old.chunk::bigint + 1) * ${sql.lit(MARK_CHUNK)}) as found`
+                and id > old.chunk::bigint * ${MARK_CHUNK}::bigint
+                and id <= (old.chunk::bigint + 1) * ${MARK_CHUNK}::bigint) as found`
             : sql`join ${application}) as found
-                on old.chunk = ((found.id - 1) / ${sql.lit(MARK_CHUNK)})::int`;
+                on old.chunk = ((found.id - 1) / ${MARK_CHUNK}::bigint)::int`;
         const rows = await sql<{ id: string; mark: number }>`select found.id, found.mark
           from unnest(${[...stored.keys()]}::int[], ${[...stored.values()]}::bytea[])
               as old (chunk, marks)
             ${found}
           where found.mark
-            <> get_byte(old.marks, ((found.id - 1) % ${sql.lit(MARK_CHUNK)})::int) & 15
+            <> get_byte(old.marks, ((found.id - 1) % ${MARK_CHUNK}::bigint)::int) & 15
           order by found.id`.execute(trx);
         return rows.rows.map((row) => ({ id: Number(row.id), mark: row.mark }));
       }),

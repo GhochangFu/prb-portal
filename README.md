@@ -5331,7 +5331,7 @@ It changes with each submit, each edit and a cancel. The approval reads the mark
   state `stale`. A publish when nothing changed gives `409` `invalid_state`.
 - The approval names the list that the PRB admin saw (`recheckId`). When a new list replaced it: `409`
   `recheck_stale`. A list with a decision does not change any more (a rule of the database).
-- More than 10,000 changed applications, or more than 5 s: `409` `recheck_too_many_late`. A super admin
+- More than 10,000 changed applications, or more than 6 s: `409` `recheck_too_many_late`. A super admin
   publishes again.
 - A candidate can submit in the moment between the last check and the approval, or finish a draft of the older version later. The page shows
   the count "Changes under an older version after this list", also after the approval.

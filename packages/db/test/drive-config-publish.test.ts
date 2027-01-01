@@ -399,8 +399,8 @@ describe('R1-29 the central tables of the configuration publish', () => {
       const insert = (state: string, heartbeat: string, failure: string | null): Run => {
         return (c) =>
           c.query(
-            `insert into drive_config_recheck (drive_code, from_version, to_version, state, made_at, checked, not_eligible, fee_changed, other_version, marker_count, heartbeat_at, failure) values ($1, 1, 2, $2, now(), 0, 0, 0, 0, 0, ${heartbeat}, $3)`,
-            [DRIVE, state, failure],
+            'insert into drive_config_recheck (drive_code, from_version, to_version, state, made_at, checked, not_eligible, fee_changed, other_version, marker_count, heartbeat_at, failure) values ($1, 1, 2, $2, now(), 0, 0, 0, 0, 0, case when $4::boolean then now() end, $3)',
+            [DRIVE, state, failure, heartbeat === 'now()'],
           );
       };
       const cases: [string, Run, string][] = [

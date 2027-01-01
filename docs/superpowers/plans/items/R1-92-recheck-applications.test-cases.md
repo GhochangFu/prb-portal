@@ -77,5 +77,5 @@ edited or cancelled after the list was made.
 | ID          | Level   | What                                                                                          | Limit                             |
 | ----------- | ------- | --------------------------------------------------------------------------------------------- | --------------------------------- |
 | TC-R1-92-70 | measure | Time and memory of 1 full run, and submits during it.                                         | No submit waits. Memory is flat.  |
-| TC-R1-92-71 | measure | The sums (warm and cold, wide rows), and an approval with 1,000 and 20,000 late applications. | Less than 10 s.                   |
+| TC-R1-92-71 | measure | The sums (warm and cold, wide rows), and an approval with 1,000 and 10,000 late applications. | Less than 10 s.                   |
 | TC-R1-92-72 | measure | A run in which each application has a fee difference.                                         | Write down the time and the size. |

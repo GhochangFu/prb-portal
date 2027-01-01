@@ -86,7 +86,7 @@ changes, as today. With the tick (`includeLate: true`):
 The body can name the list that the person saw (`recheckId`; the console sends it). Another open list
 gives `recheck_stale`, with and without the tick.
 
-More than 10,000 changed applications, or more than 5 s in step 3: 409 `recheck_too_many_late` ("make the
+More than 10,000 changed applications, or more than 6 s in step 3: 409 `recheck_too_many_late` ("make the
 list again"), so that the answer comes in the 10 s of the console. The PRB admin sees the late entries
 only after the approval: the text of the tick says so, and the page and the audit event give the numbers.
 To show them first is not possible for a change that touches each application (for example a fee): new
@@ -316,24 +316,52 @@ the findings that say the same.
 | `made_at`, `total` during the run, an old list with the tick                                            | B       | minor   | yes     | D5, D7, "Signatures"                                                                                              |
 | `channel` has no column; a host that hangs gives no 503 in 4 s; wrong source of a right; group size 500 | F       | minor   | yes     | Text corrected. A host that hangs shows as a failed run later                                                     |
 
+## Measured numbers (task 8)
+
+1,000,000 invented applications of about 2.1 kB (a table of 2.1 GB) in the real API with PostgreSQL 16 in
+a container. 1 machine with 4 cores and 15 GB had the API, the 2 databases and the test. The numbers of a
+server with another disk or a busy database are different.
+
+| Measure                                                                      | Age change (155,318 not eligible) | Fee change (all have a new fee) |
+| ---------------------------------------------------------------------------- | --------------------------------- | ------------------------------- |
+| Answer of the publish (`recheckRunning`)                                     | 4.1 s                             | 4.1 s                           |
+| The complete run                                                             | 6.6 minutes                       | 7.9 minutes                     |
+| CPU time of the process (with the test)                                      | 259 s                             | 252 s                           |
+| Memory of the process (with the test), before and at most                    | 347 MB, 580 MB                    | 352 MB, 738 MB                  |
+| Delay of the event loop: mean, 99 %, most                                    | 15, 55, 140 ms                    | 13, 42, 114 ms                  |
+| A small write in the drive database with no run: median, 95 %, most          | 3.7, 6.8, 39 ms                   | 3.7, 6.6, 35 ms                 |
+| The same write during the run                                                | 3.0, 39, 244 ms                   | 2.5, 6.0, 157 ms                |
+| 2 complete applications through the candidate API during the run (all steps) | 1.8 s, 1.7 s                      | 1.2 s, 1.0 s                    |
+| Entries, marks and audit log in the central database                         | 22 MB, 1.2 MB, 103 MB             | 159 MB, 1.2 MB, 660 MB          |
+| The sum of the marks: cold page cache, warm                                  | 1.3 s, 0.7 s                      | 1.1 s, 0.6 s                    |
+| The re-check page                                                            | 0.8 s                             | 1.0 s                           |
+| Approval with a change and no tick (`recheck_stale`)                         | 0.7 s                             | 0.6 s                           |
+| Late check: 1,000 changes in 1,000 groups                                    | not measured with the final code  | 1.8 s                           |
+| Late check: 9,982 changes                                                    | not measured with the final code  | 4.8 s                           |
+| Approval with the tick and 9,982 late fee changes                            | not measured with the final code  | 6.6 s                           |
+
+The first code needed 5.0 s for 1,000 changes and 11.6 s for 20,000. So the database now compares the
+marks, and the limit is 10,000 in place of 20,000. The limit of 6 s keeps the answer in the 10 s of the
+console. The cold number drops the page cache of this machine, not the cache of its host.
+
 ## Code and security review of the diff
 
 Tokens: code review 205,370; security review 158,370; spec and test review 174,390.
 
-| Finding                                                                         | Reader   | Level | Real or not | What changed                                                                                                               |
-| ------------------------------------------------------------------------------- | -------- | ----- | ----------- | -------------------------------------------------------------------------------------------------------------------------- |
-| Page loads can hold all drive connections, so a run fails                       | Both     | major | yes         | The database ends this read after 3 s; page loads at the same time share 1 read; a publish reads nothing while a run works |
-| The sum of the marks is not in the time limit of the request                    | Code     | major | @SUM@       | @SUM2@                                                                                                                     |
-| The approval does not name the list that the person saw                         | Security | minor | yes         | `recheckId` in the page, the form and the approval                                                                         |
-| A withdraw does not end the run                                                 | Both     | minor | yes         | The withdraw sets the run to `failed`                                                                                      |
-| The new rights make a list with a decision changeable                           | Security | minor | yes         | A trigger in migration 0044                                                                                                |
-| The right on `marker_last_id` is not needed                                     | Security | minor | yes         | Removed, with the code that wrote it                                                                                       |
-| A run with a bad row still writes all its entries                               | Security | minor | yes         | No entry is written after the first bad row                                                                                |
-| The audit event of a late approval does not count the ones with no clear result | Security | minor | yes         | `undecided` and `cancelled` in the event                                                                                   |
-| The warning of a failed run stays on a live version                             | Code     | minor | yes         | Shown only while the version can be published                                                                              |
-| A new exam year field gives no clear result, but the snapshot has the year      | Code     | minor | yes         | The re-check takes the year of the snapshot                                                                                |
-| No integration test for applications of 2 older versions                        | Spec     | major | yes         | TC-R1-92-48                                                                                                                |
-| The page does not say what is compared; 2 texts are not exact                   | Spec     | minor | yes         | Texts corrected                                                                                                            |
-| 6 weak tests                                                                    | Spec     | minor | yes         | Tests made stronger (24, 36, 43, 44, 56); TC-46: a submit during a run is in TC-70                                         |
-| A new necessary document shows nowhere                                          | Code     | minor | yes         | It counts as not decided                                                                                                   |
-| An edited category is lost when the new version splits the options              | Code     | minor | yes         | The edited answer stays                                                                                                    |
+| Finding                                                                         | Reader   | Level | Real or not | What changed                                                                                                                                                                                                                       |
+| ------------------------------------------------------------------------------- | -------- | ----- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Page loads can hold all drive connections, so a run fails                       | Both     | major | yes         | The database ends this read after 3 s; page loads at the same time share 1 read; a publish reads nothing while a run works                                                                                                         |
+| The sum of the marks is not in the time limit of the request                    | Code     | major | partly      | Measured: 1.3 s with a cold cache. The wait of the publish now counts from the start of the request, and the approval limits this read to 6 s. A publish on a much slower database can answer late; the version page shows the run |
+| The approval does not name the list that the person saw                         | Security | minor | yes         | `recheckId` in the page, the form and the approval                                                                                                                                                                                 |
+| A withdraw does not end the run                                                 | Both     | minor | yes         | The withdraw sets the run to `failed`                                                                                                                                                                                              |
+| The new rights make a list with a decision changeable                           | Security | minor | yes         | A trigger in migration 0044                                                                                                                                                                                                        |
+| The right on `marker_last_id` is not needed                                     | Security | minor | yes         | Removed, with the code that wrote it                                                                                                                                                                                               |
+| A run with a bad row still writes all its entries                               | Security | minor | yes         | No entry is written after the first bad row                                                                                                                                                                                        |
+| The audit event of a late approval does not count the ones with no clear result | Security | minor | yes         | `undecided` and `cancelled` in the event                                                                                                                                                                                           |
+| The warning of a failed run stays on a live version                             | Code     | minor | yes         | Shown only while the version can be published                                                                                                                                                                                      |
+| A new exam year field gives no clear result, but the snapshot has the year      | Code     | minor | yes         | The re-check takes the year of the snapshot                                                                                                                                                                                        |
+| No integration test for applications of 2 older versions                        | Spec     | major | yes         | TC-R1-92-48                                                                                                                                                                                                                        |
+| The page does not say what is compared; 2 texts are not exact                   | Spec     | minor | yes         | Texts corrected                                                                                                                                                                                                                    |
+| 6 weak tests                                                                    | Spec     | minor | yes         | Tests made stronger (24, 36, 43, 44, 56); TC-46: a submit during a run is in TC-70                                                                                                                                                 |
+| A new necessary document shows nowhere                                          | Code     | minor | yes         | It counts as not decided                                                                                                                                                                                                           |
+| An edited category is lost when the new version splits the options              | Code     | minor | yes         | The edited answer stays                                                                                                                                                                                                            |

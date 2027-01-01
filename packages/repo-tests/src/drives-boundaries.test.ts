@@ -221,6 +221,7 @@ describe('boundaries of @prb/drives and @prb/drive-config', () => {
       'readVersionConfig',
       'readVersionFile',
       'recheckApproverRefusal',
+      'recheckWorks',
       'refuseRecheck',
       'refuseVersion',
       'removeOfficialPdf',
