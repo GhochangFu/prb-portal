@@ -64,6 +64,7 @@ const publicAdvertisement = driveFacts.extend({
       label: localText,
       when: localText.nullable(),
       caption: localText.optional(),
+      note: localText.optional(),
       file: documentRule,
     }),
   ),

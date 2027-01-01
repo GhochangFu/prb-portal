@@ -374,6 +374,7 @@ export function draftOtherParts(config: string): DraftOtherParts {
       id: textAt(document, 'id'),
       label: labelAt(document, 'label'),
       ...(document.caption === undefined ? {} : { caption: labelAt(document, 'caption') }),
+      ...(document.note === undefined ? {} : { note: labelAt(objectAt(document, 'note'), 'text') }),
       ...(Array.isArray(document.details)
         ? { details: document.details.filter((id) => typeof id === 'string') }
         : {}),

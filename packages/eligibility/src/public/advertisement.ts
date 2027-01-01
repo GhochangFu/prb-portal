@@ -4,7 +4,14 @@
 import { documentUploadRule } from '@prb/drives';
 import type { DriveFacts } from '@prb/drives';
 import { conditionFields, evaluateCondition } from '@prb/rules';
-import type { AgeBand, Condition, FieldConfig, LocalText, RuleConfig } from '@prb/rules';
+import type {
+  AgeBand,
+  Condition,
+  DocumentConfig,
+  FieldConfig,
+  LocalText,
+  RuleConfig,
+} from '@prb/rules';
 import { EWS_LABEL, PROFILE_FIELDS, fieldOf, hasOption } from '../mapping.js';
 import { RuleTextError, conditionText, ruleText, serviceRunText } from '../texts.js';
 import type { AreaNames, RuleTextCause } from '../texts.js';
@@ -184,6 +191,15 @@ export function publicAdvertisementOf(
       : (tryText(id, () => conditionText(rules, id, when, areaNames)) ??
         textOf(GENERIC_GROUP_TEXT));
 
+  // R1-169: each candidate can read the page, so the note has its condition in front.
+  const noteOf = ({ id, note }: DocumentConfig): { note?: LocalText } => {
+    const when = groupOf(id, note?.when);
+    if (note === undefined || when === null) return {};
+    return {
+      note: { en: `${when.en}: ${note.text.en}`, bn: `${when.bn}: ${note.text.bn}` },
+    };
+  };
+
   const ages = shortBands(reachableBands(rules.age?.bands ?? [])).map(({ band, run }) => ({
     who: groupOf(band.id, band.when),
     minYears: band.minYears,
@@ -210,6 +226,7 @@ export function publicAdvertisementOf(
     label: textOf(document.label),
     when: groupOf(document.id, document.requiredIf),
     ...(document.caption === undefined ? {} : { caption: textOf(document.caption) }),
+    ...noteOf(document),
     file: documentRuleOf(documentUploadRule(facts.uploads, document)),
   }));
 

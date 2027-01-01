@@ -144,6 +144,8 @@ export interface DraftDocument {
   label: { en: string; bn: string };
   /** R1-153: a text of the drive file below the label. Absent: the drive has none. */
   caption?: { en: string; bn: string };
+  /** R1-169: a second text. Absent: the saved answers do not meet its condition. */
+  note?: { en: string; bn: string };
   /** R1-153: the ids of the form fields that the candidate types for this document. */
   details?: string[];
   /** The saved answers require it now. */

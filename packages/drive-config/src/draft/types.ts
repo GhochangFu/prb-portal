@@ -79,6 +79,8 @@ export interface DraftOtherParts {
     id: string;
     label: { en: string; bn: string };
     caption?: { en: string; bn: string };
+    /** The text that only some candidates see (R1-169). */
+    note?: { en: string; bn: string };
     /** The IDs of the fields of the certificate (R1-153). */
     details?: string[];
   }[];

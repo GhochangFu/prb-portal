@@ -117,11 +117,19 @@ export interface FeeRow {
   channels: Record<string, number>;
 }
 
+/** R1-169: a text of a document for some candidates. */
+export interface DocumentNote {
+  when: Condition;
+  text: LocalText;
+}
+
 export interface DocumentConfig {
   id: string;
   label: LocalText;
   /** R1-153: a text below the label on the upload page. */
   caption?: LocalText;
+  /** R1-169: a second text that shows only when the answers meet `when`. */
+  note?: DocumentNote;
   requiredIf?: Condition;
   /** 1 to 2 entries of `UPLOAD_LIMITS.documentTypes`, no repeat. */
   contentTypes?: string[];

@@ -16,6 +16,7 @@ export type {
   ApplicationResult,
   Condition,
   DocumentConfig,
+  DocumentNote,
   EligibilityResult,
   FeeResult,
   FeeRow,

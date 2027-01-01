@@ -50,6 +50,8 @@ const draftDocument = z.object({
   label: localText,
   // R1-153: only a document of a drive with these keys has them.
   caption: localText.exactOptional(),
+  // R1-169: only when the saved answers meet the condition of the note.
+  note: localText.exactOptional(),
   details: z.array(z.string()).exactOptional(),
   needed: z.boolean(),
   requiredIf: z.record(z.string(), z.unknown()).nullable(),

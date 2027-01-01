@@ -122,6 +122,22 @@ describe('TC-R1-153-25 the details with their document', () => {
     expect(part.querySelector('#ews_date-day')).not.toBeNull();
   });
 
+  it.each(['en', 'bn'] as const)(
+    'TC-R1-169-05 (%s) the note shows only when the view has it',
+    (lang) => {
+      const note = { en: 'The certificate must show this.', bn: 'শংসাপত্রে এটি থাকতে হবে।' };
+      const plain = certificateView('EWS');
+      expect(group(show(plain, lang).container, EWS).textContent).not.toContain(note[lang]);
+      cleanup();
+      const documents = plain.documents.map((item) =>
+        item.slot === EWS ? { ...item, note } : item,
+      );
+      const part = group(show({ ...plain, documents }, lang).container, EWS);
+      expect(part.textContent).toContain(note[lang]);
+      expect(part.querySelector('[id="rb-doc-note-document.ews_certificate"]')).not.toBeNull();
+    },
+  );
+
   it('a document with no details and no caption has no such part', () => {
     const { container } = show(certificateView('EWS'));
     expect(container.querySelector('[data-details="document.madhyamik"]')).toBeNull();
