@@ -60,7 +60,7 @@ export interface PublicDrivesResponse {
 export type TimeLeft =
   { unit: 'days' | 'hours' | 'minutes'; count: number } | { unit: 'under_minute' };
 
-export type NoticeType = 'open' | 'near' | 'edit' | 'version';
+export type NoticeType = 'open' | 'near' | 'edit';
 
 /** 1 notice of the home page. The portal makes the date text and the link. */
 export interface PublicNotice {

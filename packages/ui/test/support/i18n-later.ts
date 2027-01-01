@@ -363,7 +363,6 @@ export const R1_97_HOME_KEYS: readonly string[] = [
   'home.notice.open',
   'home.notice.near',
   'home.notice.edit',
-  'home.notice.version',
   'home.search.label',
   'home.search.clear',
   'home.search.none',

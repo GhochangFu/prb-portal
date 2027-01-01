@@ -755,7 +755,6 @@
   "home.notice.open": "আবেদন চলছে: {name}",
   "home.notice.near": "শেষ তারিখ এগিয়ে আসছে: {name}। {date}-এর মধ্যে আবেদন করুন।",
   "home.notice.edit": "আবেদন সংশোধনের সময় চলছে: {name}",
-  "home.notice.version": "বিজ্ঞপ্তির নতুন সংস্করণ প্রকাশিত হয়েছে: {name}",
   "home.search.label": "নোটিশে খুঁজুন",
   "home.search.clear": "অনুসন্ধান মুছুন",
   "home.search.none": "কোনো নোটিশে \"{query}\" নেই।",

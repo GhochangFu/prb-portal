@@ -66,10 +66,7 @@ describe('the texts of the home page', () => {
       'The last date is near: Drive {date} $& 1. Apply by 29 March 2024, 11:59 pm.',
     );
     expect(noticeText('en', notice('edit'))).toBe('The edit window is open: Drive {date} $& 1');
-    expect(noticeText('en', notice('version'))).toBe(
-      'A new version of the advertisement is published: Drive {date} $& 1',
-    );
-    for (const type of ['open', 'near', 'edit', 'version'] as const) {
+    for (const type of ['open', 'near', 'edit'] as const) {
       expect(noticeText('bn', notice(type))).toContain('ড্রাইভ');
       expect(noticeText('bn', notice(type))).not.toMatch(/[A-Za-z0-9{}]/);
     }
