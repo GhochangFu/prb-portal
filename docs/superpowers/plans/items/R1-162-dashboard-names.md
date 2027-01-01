@@ -1,0 +1,29 @@
+# R1-162: the dashboard shows names in place of codes
+
+This file is written in ASD-STE100 Simplified Technical English.
+
+**Problem (owner, 2027-01-01).** The lists of the dashboard show the codes of the statistics: `G`,
+`O`, `C` and `T` for the category, `M` for the gender and `8` for the district.
+
+**Change.** The route `GET /admin/v1/dashboard/drives/:driveCode/statistics` adds `name` to an item
+when its code has a name:
+
+- category, gender and post: the English label of the option in the published configuration of the
+  drive (`category`, `gender`, `post_option`). So each drive has its own correct words.
+- district: the English name in the master table, also for a district that is not active.
+
+A code with no name stays as it is. The statistics, the counts, the order and the audit events do not
+change. When the names cannot be read, the figures show with the codes and the log has 1 line
+`dashboard_names_error`.
+
+The category of an EWS candidate is Unreserved (UR), so the count "Unreserved (UR)" includes the EWS
+candidates, as before.
+
+**Test cases.**
+
+- TC-R1-162-01, -02 (`apps/api/test/dashboard-names.unit.test.ts`): known and unknown codes; a drive
+  with no readable configuration.
+- TC-R1-162-03 (`apps/console/test/dashboard-view.test.ts`): the text of a value.
+- TC-R1-162-04 (`apps/console/test/dashboard-figures.test.tsx`): the tables show the names.
+- TC-R1-162-05, -06 (`apps/api/test/dashboard-routes.test.ts`): the answer of the route with the
+  database; an error of the names leaves the codes.

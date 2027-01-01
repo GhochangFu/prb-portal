@@ -96,6 +96,24 @@ function figureRow(html: string): [string, string][] {
 }
 
 describe('dashboard figures', () => {
+  it('TC-R1-162-04 the tables show the names, not the codes', () => {
+    const html = render(
+      figures({
+        ...KPSI26_BODY,
+        byCategory: [{ value: 'G', name: 'Unreserved (UR)', count: 165 }],
+        byGender: [{ value: 'M', name: 'Male', count: 165 }],
+        byDistrict: [{ value: '8', name: 'Darjeeling', count: 165 }],
+        byPost: [{ value: 'SI', name: 'Sub-Inspector', count: 165 }],
+      }),
+    );
+    expect(bodyRows(html).slice(2)).toEqual([
+      [['Unreserved (UR)', '165']],
+      [['Male', '165']],
+      [['Darjeeling', '165']],
+      [['Sub-Inspector', '165']],
+    ]);
+  });
+
   it('TC-R1-24-53 (view) the figure row, the 6 tables in the order of the answer and the time', () => {
     const html = render(figures(KPSI26_BODY), new Date('2026-12-08T10:00:00.000Z'));
     expect(figureRow(html)).toEqual([

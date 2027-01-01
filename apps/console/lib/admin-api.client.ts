@@ -250,6 +250,7 @@ function isCountList(value: unknown): value is StatisticCount[] {
       (item) =>
         isObject(item) &&
         (typeof item.value === 'string' || item.value === null) &&
+        (item.name === undefined || typeof item.name === 'string') &&
         typeof item.count === 'number',
     )
   );

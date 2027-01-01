@@ -12,6 +12,8 @@ import {
 } from '@nestjs/common';
 import { errorFields, withAudit, type AuditContext } from '@prb/audit';
 import { CodedHttpException, LOGGER } from '@prb/http';
+import { listAreaMasters, type MasterItem } from '@prb/profile';
+import type { RuleConfig } from '@prb/rules';
 import { allows, type StaffAccount, type StaffGrant } from '@prb/staff';
 import {
   DRIVE_CODE_PATTERN,
@@ -20,10 +22,12 @@ import {
   type StatisticCount,
 } from '@prb/summary';
 import type { Logger } from 'pino';
+import { readCurrentDrive } from '../application/drive-reader.js';
 import type { AuditAction } from '../audit/request-audit.js';
 import type { StaffRuntime } from '../staff/staff.runtime.js';
 import { STAFF_RUNTIME } from '../staff/tokens.js';
 import { visibleDrives } from './drive-scope.js';
+import { withNames, type NamedCount } from './value-names.js';
 
 const PERMISSION = 'dashboard.read';
 const OBJECT_TYPE = 'drive';
@@ -45,10 +49,10 @@ export interface StatisticsBody {
   applications: number;
   byStage: StatisticCount[];
   byState: StatisticCount[];
-  byCategory: StatisticCount[];
-  byGender: StatisticCount[];
-  byDistrict: StatisticCount[];
-  byPost: StatisticCount[];
+  byCategory: NamedCount[];
+  byGender: NamedCount[];
+  byDistrict: NamedCount[];
+  byPost: NamedCount[];
 }
 
 function driveNotFound(): CodedHttpException {
@@ -95,7 +99,8 @@ export class DashboardService {
   // The counts of 1 ready drive. StaffGuard already checked dashboard.read for the drive. A code
   // that is not a ready drive: 404 drive_not_found and no audit event. A code that does not have
   // the form of a drive code does not go to the audit context (it can hold a NUL character). 1
-  // audit event dashboard.statistics_read.
+  // audit event dashboard.statistics_read. R1-162: the names of the codes come after the read of
+  // the figures, outside its transaction: an error of the names leaves the codes.
   statistics(call: DashboardCall, driveCode: string): Promise<StatisticsBody> {
     return this.guarded(call, async () => {
       if (!DRIVE_CODE_PATTERN.test(driveCode)) throw driveNotFound();
@@ -109,8 +114,44 @@ export class DashboardService {
         if (found === undefined) throw driveNotFound();
         return found;
       });
-      return { ...view, calculatedAt: view.calculatedAt?.toISOString() ?? null };
+      const [rules, districts] = await Promise.all([
+        this.rulesOf(call, driveCode),
+        this.districtsOf(call),
+      ]);
+      return {
+        ...view,
+        ...withNames(view, rules, districts),
+        calculatedAt: view.calculatedAt?.toISOString() ?? null,
+      };
     });
+  }
+
+  // The published configuration; undefined: the drive has none, or it cannot be read.
+  private async rulesOf(call: DashboardCall, driveCode: string): Promise<RuleConfig | undefined> {
+    try {
+      const drive = await readCurrentDrive(this.runtime.db, driveCode);
+      return drive.ok ? drive.rules : undefined;
+    } catch (error) {
+      this.namesFailed(call, error);
+      return undefined;
+    }
+  }
+
+  // Each district, active or not: an application can have a district that is not active now.
+  private async districtsOf(call: DashboardCall): Promise<readonly MasterItem[]> {
+    try {
+      return (await listAreaMasters(this.runtime.db)).districts;
+    } catch (error) {
+      this.namesFailed(call, error);
+      return [];
+    }
+  }
+
+  private namesFailed(call: DashboardCall, error: unknown): void {
+    this.logger.warn(
+      { event: 'dashboard_names_error', ...errorFields(error), requestId: call.requestId },
+      'dashboard names error',
+    );
   }
 
   // An HttpException goes to the caller. Each other error gives 1 log line (no value of a row)

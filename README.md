@@ -3951,7 +3951,9 @@ point 1). A refused read writes no audit event. The drive comes only from the pa
 - `GET /admin/v1/dashboard/drives/:driveCode/statistics` (access marker: the permission
   `dashboard.read` for the drive of the path): `200` `{ "driveCode", "calculatedAt",
 "applications", "byStage", "byState", "byCategory", "byGender", "byDistrict", "byPost" }`. Each
-  list has `{ "value", "count" }`. The guard checks the permission first: a caller with no
+  list has `{ "value", "count" }`. An item of the category, the gender, the district and the post
+  also has `"name"` when the code has an English name (R1-162): the option label of the published
+  configuration of the drive, or the name of the district in the master table. The guard checks the permission first: a caller with no
   permission gets `403` for each code, also for a code that is not a drive. A code that is not a
   ready drive gives `404` `drive_not_found` and writes no audit event.
 - The header `X-Prb-Background: 1` marks a background request (the automatic refresh of the

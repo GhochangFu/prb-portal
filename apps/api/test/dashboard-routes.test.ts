@@ -2,7 +2,10 @@
 // drives with the time of their last statistics run, and the counts of 1 drive as sums by each
 // column. Each value comes from 1 statement; a code from the path is a parameter only.
 import { withAudit } from '@prb/audit';
+import { publishForTest } from '@prb/drive-config/test-support';
+import { loadDriveConfigText } from '@prb/drives';
 import { sql } from 'kysely';
+import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
 import { StaffRouteCheck } from '../src/staff/route-check.js';
 import {
@@ -224,6 +227,69 @@ describe('the dashboard routes', () => {
       ],
     });
     expect(res.text).toContain(`"count":${String(MAX_INT)}`);
+  });
+
+  it('TC-R1-162-05 the answer has the names of the configuration and of the district', async () => {
+    const w = world();
+    const config = JSON.parse(
+      await readFile(new URL('../../../drives/wbp_cons_2024/v1.json', import.meta.url), 'utf8'),
+    ) as { driveCode: string; rules: { version: string } };
+    config.driveCode = 'kpsi26';
+    config.rules.version = 'kpsi26.v1';
+    const loaded = loadDriveConfigText(JSON.stringify(config));
+    if (!loaded.ok) throw new Error(JSON.stringify(loaded.errors));
+    await w.reset(async (c) => {
+      await c.query(
+        'insert into public.drive_config_version (drive_code, version, content_hash, content, rules_version) values ($1, 1, $2, $3, $4)',
+        ['kpsi26', loaded.contentHash, loaded.canonicalText, 'kpsi26.v1'],
+      );
+      await c.query(
+        "insert into public.district (code, name_en, name_bn, active) values ('998', 'Test district', 'টেস্ট', false)",
+      );
+    });
+    try {
+      await publishForTest(w.appDb, { driveCode: 'kpsi26', version: 1 });
+      await w.writeRows('kpsi26', [
+        statRow('application', 'submitted', 'C', 'M', '998', null, 4),
+        statRow('application', 'submitted', 'ZZ', 'F', '999', null, 2),
+      ]);
+      const { m, cookie } = await w.signedIn('PA1');
+      const res = await m.send('get', stats('kpsi26'), { cookie });
+      expect(res.status).toBe(200);
+      const body = res.body as Record<string, unknown>;
+      expect(body.byCategory).toStrictEqual([
+        { value: 'C', name: 'SC', count: 4 },
+        { value: 'ZZ', count: 2 },
+      ]);
+      expect(body.byGender).toStrictEqual([
+        { value: 'M', name: 'Male', count: 4 },
+        { value: 'F', name: 'Female', count: 2 },
+      ]);
+      expect(body.byDistrict).toStrictEqual([
+        { value: '998', name: 'Test district', count: 4 },
+        { value: '999', count: 2 },
+      ]);
+    } finally {
+      await w.reset(async (c) => {
+        await c.query("delete from public.drive_config_publish where drive_code = 'kpsi26'");
+        await c.query("delete from public.drive_config_version where drive_code = 'kpsi26'");
+        await c.query("delete from public.district where code = '998'");
+      });
+    }
+  });
+
+  it('TC-R1-162-06 an error of the names leaves the figures with the codes', async () => {
+    const w = world();
+    await seedST(w);
+    const { m, cookie } = await w.signedIn('PA1');
+    await w.reset((c) => c.query('revoke select on public.district from prb_app'));
+    try {
+      const res = await m.send('get', stats('kpsi26'), { cookie });
+      expect(res.status).toBe(200);
+      expect(res.body).toStrictEqual(KPSI26_BODY);
+    } finally {
+      await w.reset((c) => c.query('grant select on public.district to prb_app'));
+    }
   });
 
   it('TC-R1-24-50 the Bengali text of the data', async () => {
