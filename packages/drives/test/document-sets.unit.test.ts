@@ -1,7 +1,7 @@
 // R1-156: the drive check of the PDF uses the documents that 1 application can need together.
 import type { RuleConfig } from '@prb/rules';
 import { describe, expect, it } from 'vitest';
-import { documentSetsOf } from '../src/document-sets.js';
+import { applicationPartsOf, documentSetsOf } from '../src/document-sets.js';
 import { loadDriveConfigText } from '../src/loader.js';
 import { documentsDriveEdit } from './support/documents-table.js';
 import type { JsonObject } from './support/edit.js';
@@ -69,7 +69,7 @@ describe('TC-R1-156-01 the documents that 1 application can need together', () =
   });
 
   it('too many combinations: all documents together, as before', () => {
-    const many = Array.from({ length: 12 }, (_, i) => list(`f${String(i)}`, ['a', 'b', 'c']));
+    const many = Array.from({ length: 16 }, (_, i) => list(`f${String(i)}`, ['a', 'b', 'c']));
     const needs = Object.fromEntries(
       many.map(({ id }, i): [string, Need] => [
         `d${String(i)}`,
@@ -80,8 +80,51 @@ describe('TC-R1-156-01 the documents that 1 application can need together', () =
     expect(setsOf(both, many)).toEqual([Object.keys(both).join()]);
   });
 
+  it('TC-R1-166-01 options with the same effect count 1 time: 12 lists are not too many', () => {
+    const many = Array.from({ length: 12 }, (_, i) => list(`f${String(i)}`, ['a', 'b', 'c', 'd']));
+    const needs = Object.fromEntries(
+      many.map(({ id }, i): [string, Need] => [
+        `d${String(i)}`,
+        { op: 'eq', field: id, value: 'a' },
+      ]),
+    );
+    const other: Need = { op: 'eq', field: 'f0', value: 'b' };
+    const ids = Object.keys(needs);
+    expect(setsOf({ ...needs, other }, many)).toEqual(
+      [ids.join(), [...ids.slice(1), 'other'].join()].sort(),
+    );
+  });
+
   it('no documents: 1 empty set', () => {
     expect(setsOf({})).toEqual(['']);
+  });
+});
+
+describe('TC-R1-166-02 the lines that 1 application can print together', () => {
+  const field = (id: string, showIf?: Need) => ({ id, type: 'text', maxLength: 5, showIf });
+  const line = (id: string, hidden: 'omit' | 'not_applicable' = 'omit') => ({
+    field: id,
+    label: LABEL,
+    hidden,
+  });
+  it('omitted lines of 2 options are never together; the other lines always print', () => {
+    const rules = {
+      form: {
+        fields: [
+          ...FIELDS,
+          field('always'),
+          field('years', claim('x')),
+          field('event', claim('y')),
+          field('shown', claim('y')),
+        ],
+      },
+      documents: [{ id: 'paper', label: LABEL, requiredIf: claim('x') }],
+    } as unknown as RuleConfig;
+    const lines = [line('always'), line('years'), line('event'), line('shown', 'not_applicable')];
+    const parts = applicationPartsOf(rules, lines).map((part) =>
+      [...part.documents.map(({ id }) => id), ...part.lines.map((item) => item.field)].join(),
+    );
+    expect(parts.sort()).toEqual(['always,event,shown', 'paper,always,years,shown']);
   });
 });
 
