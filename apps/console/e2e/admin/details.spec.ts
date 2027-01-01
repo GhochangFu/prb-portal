@@ -403,10 +403,13 @@ test('TC-R1-161-40 a dangerous action has a red button in a card with a red edge
       const card = page.locator('.rb-console-danger', { has: page.locator('.rb-btn-danger') });
       await expect(card, path).toBeVisible();
       await expect(card.locator('textarea'), path).toBeVisible();
-      const red = await button.evaluate((e) => getComputedStyle(e).backgroundColor);
-      expect(await card.evaluate((e) => getComputedStyle(e).borderLeftColor), path).toBe(red);
+      // A form with a script turns its button on after the start: this waits for the red.
+      const red = await card.evaluate((e) => getComputedStyle(e).borderLeftColor);
+      await expect(button, path).toHaveCSS('background-color', red);
       // A button that is off, or whose form is sent, is not red.
       const off = await button.evaluate((e) => {
+        // The colour changes at once, not in a transition.
+        e.style.transition = 'none';
         e.setAttribute('aria-disabled', 'true');
         const { backgroundColor } = getComputedStyle(e);
         e.removeAttribute('aria-disabled');

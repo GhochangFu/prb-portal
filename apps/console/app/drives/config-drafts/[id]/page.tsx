@@ -5,7 +5,7 @@
 // (decision P5). The admin group checks the role again and writes the audit event of the read. The
 // notice of an action comes from the query (a closed list). With check=1 the page also runs the
 // check of the present state.
-import { DetailCard, DetailGrid, PageStrip } from '@prb/ui';
+import { Button, DetailCard, DetailGrid, PageStrip } from '@prb/ui';
 import type { Metadata } from 'next';
 import type { ReactElement, ReactNode } from 'react';
 import { CheckResult, type ShownCheck } from '../../../../components/drive-drafts/CheckResult';
@@ -148,29 +148,41 @@ export default async function DraftPage({
       <DetailGrid>
         <DetailCard headingId="seat-matrix-heading" title={DRAFT_TEXT.seatMatrix}>
           <p>
-            <a href={`${path}/seat-matrix`}>{DRAFT_TEXT.seatMatrixLink}</a>
+            <Button variant="secondary" href={`${path}/seat-matrix`}>
+              {DRAFT_TEXT.seatMatrixLink}
+            </Button>
           </p>
         </DetailCard>
         <DetailCard headingId="other-parts-heading" title={DRAFT_TEXT.otherPartsHeading}>
           <p>{DRAFT_TEXT.otherPartsRule}</p>
           <p>
-            <a href={`${path}/other-parts`}>{DRAFT_TEXT.otherPartsLink}</a>
+            <Button variant="secondary" href={`${path}/other-parts`}>
+              {DRAFT_TEXT.otherPartsLink}
+            </Button>
           </p>
         </DetailCard>
         {draft.state === 'open' ? (
           <DetailCard headingId="next-steps-heading" title={DRAFT_TEXT.nextStepsHeading}>
-            <p>
-              <a href={`${path}/results`}>{DRAFT_TEXT.resultsLink}</a>
-            </p>
-            <p>
-              <a href={`${path}/send`}>{DRAFT_TEXT.sendLink}</a>
-            </p>
+            <ul className="rb-console-buttons">
+              <li>
+                <Button variant="secondary" href={`${path}/results`}>
+                  {DRAFT_TEXT.resultsLink}
+                </Button>
+              </li>
+              <li>
+                <Button variant="secondary" href={`${path}/send`}>
+                  {DRAFT_TEXT.sendLink}
+                </Button>
+              </li>
+            </ul>
           </DetailCard>
         ) : null}
       </DetailGrid>
       {editable ? (
         <p>
-          <a href={`${path}/discard`}>{DRAFT_TEXT.discardLink}</a>
+          <Button variant="secondary" href={`${path}/discard`}>
+            {DRAFT_TEXT.discardLink}
+          </Button>
         </p>
       ) : null}
     </>

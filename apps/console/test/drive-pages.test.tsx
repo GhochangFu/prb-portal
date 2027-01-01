@@ -555,7 +555,17 @@ describe('the withdraw of an approved version (R1-56)', () => {
     for (const staff of [SA1, SA2, PA1]) {
       for (const view of [
         ...STATES,
-        { ...VIEW, recheck: { state: 'approved', madeAt: '2026-12-08T04:30:00.000Z' } },
+        {
+          ...VIEW,
+          recheck: {
+            state: 'approved',
+            madeAt: '2026-12-08T04:30:00.000Z',
+            checked: 6,
+            notEligible: 0,
+            feeChanged: 4,
+            otherVersion: 0,
+          },
+        },
       ]) {
         const html = await pageHtml(staff, view);
         const list =

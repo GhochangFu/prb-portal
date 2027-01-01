@@ -184,7 +184,9 @@ export function CreatedPanel({
       {/* No click handler on the links: a link that opens in a new tab must not remove the
           password from this page. */}
       <p>
-        <a href={staffHref(id)}>{TEXTS.open}</a>
+        <Button variant="secondary" href={staffHref(id)}>
+          {TEXTS.open}
+        </Button>
       </p>
       <p>
         <a href={LIST}>{TEXTS.toList}</a>

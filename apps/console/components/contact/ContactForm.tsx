@@ -75,7 +75,9 @@ function Result({ created, page }: { created: Created; page: string }): ReactEle
         ]}
       />
       <p>
-        <a href={page}>{CONTACT_TEXT.showRequests}</a>
+        <Button variant="secondary" href={page}>
+          {CONTACT_TEXT.showRequests}
+        </Button>
       </p>
     </DetailCard>
   );

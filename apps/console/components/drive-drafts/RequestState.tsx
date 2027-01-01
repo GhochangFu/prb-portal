@@ -47,7 +47,9 @@ export function RequestState({
       </Notice>
       {request.state === 'queued' || request.state === 'running' ? (
         <p>
-          <a href={page}>{DRAFT_TEXT.requestReload}</a>
+          <Button variant="secondary" href={page}>
+            {DRAFT_TEXT.requestReload}
+          </Button>
         </p>
       ) : null}
       {request.state === 'queued' && request.versionStored ? (

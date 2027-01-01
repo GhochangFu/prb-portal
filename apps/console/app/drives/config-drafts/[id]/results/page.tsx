@@ -3,7 +3,7 @@
 // reader sees the list. The admin group checks the role, the revision and each candidate again. An
 // error or a gap is not a result: then there is no list. After a missing reason the query has a code
 // of a closed list, never the typed text.
-import { DetailCard, formatNumber, Notice, PageStrip } from '@prb/ui';
+import { Button, DetailCard, formatNumber, Notice, PageStrip } from '@prb/ui';
 import type { Metadata } from 'next';
 import type { ReactElement } from 'react';
 import '../../../../../components/drive-drafts/drive-drafts.css';
@@ -80,7 +80,9 @@ export default async function DraftResultsPage(props: Props): Promise<ReactEleme
         <>
           <Notice tone="success">{DRAFT_TEXT.noResults}</Notice>
           <p>
-            <a href={`${page}/send`}>{DRAFT_TEXT.sendLink}</a>
+            <Button variant="secondary" href={`${page}/send`}>
+              {DRAFT_TEXT.sendLink}
+            </Button>
           </p>
         </>
       ) : (

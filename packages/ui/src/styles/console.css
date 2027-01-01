@@ -1235,7 +1235,7 @@ html:is([data-theme='dark'], [data-theme='contrast']) .rb-console-filters .rb-in
   border-collapse: separate;
   border-spacing: 0;
 }
-.rb-console-table .rb-table th {
+.rb-console-table .rb-table thead th {
   position: sticky;
   top: 0;
   z-index: 2;
@@ -1323,12 +1323,12 @@ html:is([data-theme='dark'], [data-theme='contrast']) .rb-console-filters .rb-in
 .rb-console-detail.rb-console-danger {
   border-left: 4px solid var(--danger);
 }
-.rb-console .rb-btn-danger {
+.rb-console .rb-btn-danger:not([disabled], [aria-disabled='true']) {
   border-color: var(--danger);
   background: var(--danger);
   color: var(--on-primary);
 }
-.rb-console .rb-btn-danger:hover {
+.rb-console .rb-btn-danger:hover:not([disabled], [aria-disabled='true']) {
   border-color: var(--danger-text);
   background: var(--danger-text);
 }

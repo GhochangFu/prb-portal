@@ -138,7 +138,7 @@ export function DraftForms({
                   defaultValue={window?.maxEdits == null ? '' : String(window.maxEdits)}
                   required
                 />
-              </FormGrid>{' '}
+              </FormGrid>
             </div>
             <SaveButton label={DRAFT_TEXT.saveEditWindow} submitted={submitted} />
           </>

@@ -160,17 +160,19 @@ function Forms({
             />
           ) : null}
           {actions.includes('refuse') ? (
-            <PairActionForm
-              url={url}
-              action="refuse"
-              token={tokenOf('refuse')}
-              id="refuse-reason"
-              fieldLabel={DUPLICATE_TEXT.reasonRefuse}
-              label={DUPLICATE_TEXT.refuse}
-              variant="secondary"
-              serverErrors={errorsOf('refuse')}
-              queue={queue}
-            />
+            <DetailCard tone="danger">
+              <PairActionForm
+                url={url}
+                action="refuse"
+                token={tokenOf('refuse')}
+                id="refuse-reason"
+                fieldLabel={DUPLICATE_TEXT.reasonRefuse}
+                label={DUPLICATE_TEXT.refuse}
+                variant="danger"
+                serverErrors={errorsOf('refuse')}
+                queue={queue}
+              />
+            </DetailCard>
           ) : null}
         </DetailGrid>
       </DetailCard>

@@ -3,7 +3,7 @@
 // "None", and "The first 1000 are shown." when the answer has only a part of the list. Under each
 // list with a count above 0: a plain link to the download of the full list as a CSV file (R1-55;
 // no next/link, so no prefetch of a file).
-import { ConsoleTable, DetailCard, formatNumber } from '@prb/ui';
+import { Button, ConsoleTable, DetailCard, formatNumber } from '@prb/ui';
 import type { ReactElement } from 'react';
 import type { RecheckExportList, RecheckView } from '../../lib/admin-api.server';
 import { formatFee, formatFeeDifference, recheckExportHref } from '../../lib/drive-view';
@@ -36,7 +36,9 @@ function Section({
       {count > shown ? <p>{TEXT.cutList}</p> : null}
       {count > 0 ? (
         <p>
-          <a href={download.href}>{download.text}</a>
+          <Button variant="secondary" href={download.href}>
+            {download.text}
+          </Button>
         </p>
       ) : null}
     </DetailCard>

@@ -9,9 +9,9 @@ import {
   DetailCard,
   DetailGrid,
   Notice,
+  type PagePart,
   PageStrip,
   PartsList,
-  type PagePart,
 } from '@prb/ui';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
@@ -242,7 +242,9 @@ function Controls({
     controls = (
       <>
         <p>
-          <a href={`${path}/recheck`}>{TEXT.recheckLink}</a>
+          <Button variant="secondary" href={`${path}/recheck`}>
+            {TEXT.recheckLink}
+          </Button>
         </p>
         {kind === 'recheck_link' ? null : (
           <div className="rb-actions">
@@ -313,18 +315,27 @@ export default async function VersionPage({
   const { recheck } = view;
   return (
     <>
-      <PageStrip title={DRIVE_TEXT.version(view.version)} meta={view.names?.en ?? code} />
+      <PageStrip
+        title={DRIVE_TEXT.version(view.version)}
+        meta={view.names?.en ?? code}
+        actions={
+          canWriteDrafts(call.me)
+            ? [
+                {
+                  label: DRAFT_TEXT.makeDraft,
+                  href: startHref(code, version),
+                  variant: 'secondary',
+                },
+              ]
+            : []
+        }
+      />
       {shown === undefined || formError !== undefined ? null : (
         <StatusMessage notice={shown.notice} version={shown.version} />
       )}
       <p>
         <a href={`/drives/${code}`}>{DRIVE_TEXT.allVersions}</a>
       </p>
-      {canWriteDrafts(call.me) ? (
-        <p>
-          <a href={startHref(code, version)}>{DRAFT_TEXT.makeDraft}</a>
-        </p>
-      ) : null}
       <Origin view={view} />
       <PartsList label={DRIVE_TEXT.partsLabel} parts={partsOf(view, kind)}>
         <DetailCard id="details" title={DRIVE_TEXT.detailsTitle} rows={detailRows(view)} />
@@ -354,7 +365,9 @@ export default async function VersionPage({
               )}
             </p>
             <p>
-              <a href={`${path}/recheck`}>{DRIVE_TEXT.viewRecheck}</a>
+              <Button variant="secondary" href={`${path}/recheck`}>
+                {DRIVE_TEXT.viewRecheck}
+              </Button>
             </p>
           </DetailCard>
         )}

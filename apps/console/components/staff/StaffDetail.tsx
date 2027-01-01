@@ -2,7 +2,7 @@
 // permissions with their scope. Each change is a link to its confirmation page, so this page has no
 // form and no button. A change that the admin group would refuse shows its reason and no link. Each
 // value is a React text child; a Bengali name has lang="bn".
-import { ConsoleTable, DetailCard, DetailGrid } from '@prb/ui';
+import { Button, ConsoleTable, DetailCard, DetailGrid } from '@prb/ui';
 import type { ReactElement, ReactNode } from 'react';
 import { STAFF_TEXT } from '../../lib/staff-text';
 import {
@@ -28,7 +28,9 @@ function Changes({ id, offers }: { id: string; offers: Offers }): ReactElement {
     if (offer.offered) {
       links.push(
         <li key={action}>
-          <a href={staffActionHref(id, action)}>{STAFF_TEXT.actions[action].link}</a>
+          <Button variant="secondary" href={staffActionHref(id, action)}>
+            {STAFF_TEXT.actions[action].link}
+          </Button>
         </li>,
       );
     } else if (offer.why !== null) {
@@ -37,7 +39,7 @@ function Changes({ id, offers }: { id: string; offers: Offers }): ReactElement {
   }
   return (
     <DetailCard headingId="changes-heading" title={STAFF_TEXT.actionsHeading}>
-      {links.length === 0 ? null : <ul>{links}</ul>}
+      {links.length === 0 ? null : <ul className="rb-console-buttons">{links}</ul>}
       {Array.from(reasons, (reason) => (
         <p key={reason}>{reason}</p>
       ))}

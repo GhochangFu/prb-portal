@@ -36,16 +36,17 @@ export default async function DrivePage({ params }: { params: Params }): Promise
       : numbers[1];
   return (
     <>
-      <PageStrip title={list.names?.en ?? code} meta={DRIVE_TEXT.driveMeta(code)} />
+      <PageStrip
+        title={list.names?.en ?? code}
+        meta={DRIVE_TEXT.driveMeta(code)}
+        actions={[{ label: PDF_TEXT.link, href: officialPdfPath(code), variant: 'secondary' }]}
+      />
       {list.names === null ? null : (
         <p>
           <LangText text={list.names.bn} />
         </p>
       )}
       <p>{DRIVE_TEXT.publishedVersion(list.publishedVersion)}</p>
-      <p>
-        <a href={officialPdfPath(code)}>{PDF_TEXT.link}</a>
-      </p>
       <VersionTable code={code} versions={list.versions} />
       {numbers.length < 2 ? null : (
         <DetailCard headingId="compare-heading" title={DRIVE_TEXT.compareHeading}>

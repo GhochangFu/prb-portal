@@ -479,7 +479,7 @@ describe('the download links of a re-check (R1-55)', () => {
     );
     expect(hrefsOf(a)).toEqual([FEE_HREF]);
     expect(a.match(/<a /g)).toHaveLength(1);
-    const link = `<a href="${FEE_HREF}">${FEE_LINK}</a>`;
+    const link = `<a class="rb-btn rb-btn-secondary" href="${FEE_HREF}">${FEE_LINK}</a>`;
     expect(a).toContain(link);
     // The link comes after the fee table; the not-eligible section has "None" and no link.
     expect(a.indexOf(link)).toBeGreaterThan(a.lastIndexOf('</table>'));
@@ -500,7 +500,9 @@ describe('the download links of a re-check (R1-55)', () => {
       />,
     );
     expect(hrefsOf(b)).toEqual([NOT_ELIGIBLE_HREF]);
-    expect(b).toContain(`<a href="${NOT_ELIGIBLE_HREF}">${NOT_ELIGIBLE_LINK}</a>`);
+    expect(b).toContain(
+      `<a class="rb-btn rb-btn-secondary" href="${NOT_ELIGIBLE_HREF}">${NOT_ELIGIBLE_LINK}</a>`,
+    );
     expect(b.slice(b.indexOf('id="recheck-fees"'))).not.toContain('<a ');
 
     // (c) 1001 fee differences, 1000 in the answer: the cut text and the fee link.
