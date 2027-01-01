@@ -3,7 +3,7 @@
 // "None", and "The first 1000 are shown." when the answer has only a part of the list. Under each
 // list with a count above 0: a plain link to the download of the full list as a CSV file (R1-55;
 // no next/link, so no prefetch of a file).
-import { DataTable, formatNumber } from '@prb/ui';
+import { Button, ConsoleTable, DetailCard, formatNumber } from '@prb/ui';
 import type { ReactElement } from 'react';
 import type { RecheckExportList, RecheckView } from '../../lib/admin-api.server';
 import { formatFee, formatFeeDifference, recheckExportHref } from '../../lib/drive-view';
@@ -31,16 +31,17 @@ function Section({
   children: ReactElement;
 }): ReactElement {
   return (
-    <section aria-labelledby={id}>
-      <h2 id={id}>{DRIVE_TEXT.listHeadingCount(title, formatNumber(count))}</h2>
+    <DetailCard headingId={id} title={DRIVE_TEXT.listHeadingCount(title, formatNumber(count))}>
       {count === 0 ? <p>{DRIVE_TEXT.none}</p> : children}
       {count > shown ? <p>{TEXT.cutList}</p> : null}
       {count > 0 ? (
         <p>
-          <a href={download.href}>{download.text}</a>
+          <Button variant="secondary" href={download.href}>
+            {download.text}
+          </Button>
         </p>
       ) : null}
-    </section>
+    </DetailCard>
   );
 }
 
@@ -63,7 +64,7 @@ export function RecheckTables({ recheck }: { recheck: RecheckView }): ReactEleme
         shown={recheck.notEligible.length}
         download={download('not_eligible', DRIVE_TEXT.recheckDownloadNotEligible)}
       >
-        <DataTable
+        <ConsoleTable
           caption={DRIVE_TEXT.notEligibleCaption}
           columns={[
             { key: 'id', label: DRIVE_TEXT.applicationColumn },
@@ -86,7 +87,7 @@ export function RecheckTables({ recheck }: { recheck: RecheckView }): ReactEleme
         shown={recheck.feeChanges.length}
         download={download('fee_changes', DRIVE_TEXT.recheckDownloadFeeChanges)}
       >
-        <DataTable
+        <ConsoleTable
           caption={DRIVE_TEXT.feeDifferencesCaption}
           columns={[
             { key: 'id', label: DRIVE_TEXT.applicationColumn },

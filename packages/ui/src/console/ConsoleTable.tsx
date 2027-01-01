@@ -17,7 +17,8 @@ export interface ConsoleTableProps {
   captionHidden?: boolean;
   columns: readonly ConsoleTableColumn[];
   rows: readonly Readonly<Record<string, ReactNode>>[];
-  /** Cards on a phone (the default). False for a table with 2 short columns. */
+  /** Cards on a phone (the default). False for a table with 2 short columns, and for a
+   * grid of fields that a person reads across (the seats of a post). */
   cards?: boolean;
 }
 

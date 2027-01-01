@@ -3,7 +3,7 @@
 // change request (R1-105), and the lock and the unlock of an account (R1-116). 1 POST with a JSON
 // body. An old second factor shows the code step, and the entries stay. After the action the page
 // loads again with a notice of a closed list.
-import { Button, ChoiceGroup, ErrorSummary } from '@prb/ui';
+import { Button, ChoiceGroup, DetailCard, ErrorSummary } from '@prb/ui';
 import { useEffect, useState, type ReactElement, type SyntheticEvent } from 'react';
 import { postContact } from '../../lib/admin-api.client';
 import {
@@ -125,8 +125,11 @@ export function ReasonActionForm({
       ) : null}
       {step === 'renewed' ? <RenewedNotice text={texts.renewed} /> : null}
       {problem === null ? null : <ProblemNotice problem={problem} />}
-      <section aria-labelledby={heading}>
-        <h2 id={heading}>{texts.heading}</h2>
+      <DetailCard
+        headingId={heading}
+        title={texts.heading}
+        tone={variant === 'danger' ? 'danger' : undefined}
+      >
         {texts.lead.map((text) => (
           <p key={text}>{text}</p>
         ))}
@@ -167,7 +170,7 @@ export function ReasonActionForm({
             </Button>
           </div>
         </form>
-      </section>
+      </DetailCard>
     </>
   );
 }

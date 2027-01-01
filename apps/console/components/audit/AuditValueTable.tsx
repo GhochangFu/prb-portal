@@ -33,7 +33,12 @@ export function AuditValueTable({
 }): ReactElement {
   if (rows.length === 0) return <p>{AUDIT_TEXT.none}</p>;
   return (
-    <div className="rb-table-wrap" role="region" tabIndex={0} aria-labelledby={labelledBy}>
+    <div
+      className="rb-table-wrap rb-console-table rb-console-nocaption"
+      role="region"
+      tabIndex={0}
+      aria-labelledby={labelledBy}
+    >
       <table className="rb-table">
         <caption className="rb-sr">{AUDIT_TEXT.valuesCaption}</caption>
         <thead>

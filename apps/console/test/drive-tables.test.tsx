@@ -31,9 +31,12 @@ function textOf(html: string): string {
 
 // The texts of the cells of each body row of each table of the HTML.
 function bodyRows(html: string): string[][] {
-  const bodies = Array.from(html.matchAll(/<tbody>(.*?)<\/tbody>/g), (match) => match[1] ?? '');
+  const bodies = Array.from(
+    html.matchAll(/<tbody\b[^>]*>(.*?)<\/tbody>/g),
+    (match) => match[1] ?? '',
+  );
   return bodies.flatMap((body) =>
-    Array.from(body.matchAll(/<tr>(.*?)<\/tr>/g), (row) =>
+    Array.from(body.matchAll(/<tr\b[^>]*>(.*?)<\/tr>/g), (row) =>
       Array.from((row[1] ?? '').matchAll(/<td[^>]*>(.*?)<\/td>/g), (cell) => textOf(cell[1] ?? '')),
     ),
   );
@@ -476,7 +479,7 @@ describe('the download links of a re-check (R1-55)', () => {
     );
     expect(hrefsOf(a)).toEqual([FEE_HREF]);
     expect(a.match(/<a /g)).toHaveLength(1);
-    const link = `<a href="${FEE_HREF}">${FEE_LINK}</a>`;
+    const link = `<a class="rb-btn rb-btn-secondary" href="${FEE_HREF}">${FEE_LINK}</a>`;
     expect(a).toContain(link);
     // The link comes after the fee table; the not-eligible section has "None" and no link.
     expect(a.indexOf(link)).toBeGreaterThan(a.lastIndexOf('</table>'));
@@ -497,7 +500,9 @@ describe('the download links of a re-check (R1-55)', () => {
       />,
     );
     expect(hrefsOf(b)).toEqual([NOT_ELIGIBLE_HREF]);
-    expect(b).toContain(`<a href="${NOT_ELIGIBLE_HREF}">${NOT_ELIGIBLE_LINK}</a>`);
+    expect(b).toContain(
+      `<a class="rb-btn rb-btn-secondary" href="${NOT_ELIGIBLE_HREF}">${NOT_ELIGIBLE_LINK}</a>`,
+    );
     expect(b.slice(b.indexOf('id="recheck-fees"'))).not.toContain('<a ');
 
     // (c) 1001 fee differences, 1000 in the answer: the cut text and the fee link.
@@ -592,7 +597,9 @@ describe('the version table of a drive', () => {
       ],
     ]);
     expect(html).toContain('<span lang="bn">সৌরভ পাল</span>');
-    expect(html).toContain('<a href="/drives/kp_cons_2024/versions/2">View version 2</a>');
+    expect(html).toContain(
+      '<a class="rb-console-open" href="/drives/kp_cons_2024/versions/2">View version 2</a>',
+    );
   });
 
   it('TC-R1-29-89 (cells) the time of the publish request and the time the version went live are 2 facts', () => {

@@ -5,7 +5,16 @@
 // goes away (pagehide), and a page that comes back from the cache of the browser loads again. The
 // form renders only after the hydration (plan P9), so the browser never sends it by itself and no
 // field goes into a URL.
-import { Button, ErrorSummary, Icon, Notice, SelectField, TextField } from '@prb/ui';
+import {
+  Button,
+  DetailCard,
+  ErrorSummary,
+  FormGrid,
+  Icon,
+  Notice,
+  SelectField,
+  TextField,
+} from '@prb/ui';
 import { STAFF_ROLES } from '@prb/staff/catalogue';
 import {
   useEffect,
@@ -72,7 +81,7 @@ export function NewStaffFields({
   const describedBy =
     reasonError === undefined ? `${reasonId}-hint` : `${reasonId}-hint ${reasonId}-error`;
   return (
-    <>
+    <FormGrid>
       <TextField
         id={FIELD_ID.name}
         name="name"
@@ -133,7 +142,7 @@ export function NewStaffFields({
           {TEXTS.submit}
         </Button>
       </div>
-    </>
+    </FormGrid>
   );
 }
 
@@ -158,10 +167,7 @@ export function CreatedPanel({
     heading.current?.focus();
   }, []);
   return (
-    <>
-      <h2 tabIndex={-1} ref={heading}>
-        {TEXTS.createdHeading}
-      </h2>
+    <DetailCard title={TEXTS.createdHeading} focusable titleRef={heading}>
       <Notice tone="warning">{TEXTS.warning}</Notice>
       <p>
         <code>{password}</code>
@@ -178,7 +184,9 @@ export function CreatedPanel({
       {/* No click handler on the links: a link that opens in a new tab must not remove the
           password from this page. */}
       <p>
-        <a href={staffHref(id)}>{TEXTS.open}</a>
+        <Button variant="secondary" href={staffHref(id)}>
+          {TEXTS.open}
+        </Button>
       </p>
       <p>
         <a href={LIST}>{TEXTS.toList}</a>
@@ -188,7 +196,7 @@ export function CreatedPanel({
           {TEXTS.another}
         </Button>
       </div>
-    </>
+    </DetailCard>
   );
 }
 
@@ -331,9 +339,11 @@ export function NewStaffForm(): ReactElement | null {
     );
   }
   return (
-    <form method="post" noValidate className="rb-form" onSubmit={onSubmit}>
-      <ErrorSummary key={errors.attempt} errors={errors.summary} />
-      <NewStaffFields errors={errors} busy={errors.busy} />
-    </form>
+    <DetailCard>
+      <form method="post" noValidate className="rb-form" onSubmit={onSubmit}>
+        <ErrorSummary key={errors.attempt} errors={errors.summary} />
+        <NewStaffFields errors={errors} busy={errors.busy} />
+      </form>
+    </DetailCard>
   );
 }

@@ -2,7 +2,7 @@
 // The form that starts a configuration draft (R1-108): a plain POST to the act route with the hidden
 // source and form token, so that it works with no JavaScript. The admin group checks the drive code;
 // its refusal comes back as a code of a closed list. The form is sent 1 time only.
-import { ErrorSummary, TextField } from '@prb/ui';
+import { DetailCard, ErrorSummary, TextField } from '@prb/ui';
 import type { ReactElement } from 'react';
 import { DRAFT_TEXT } from '../../lib/draft-messages';
 import { SubmitOnceButton, useSubmitOnce } from '../drives/SubmitOnceButton';
@@ -24,8 +24,7 @@ export function StartForm({
 }): ReactElement {
   const once = useSubmitOnce();
   return (
-    // In a box, not a direct child of <main>: the form then has the width of the other forms.
-    <div>
+    <DetailCard>
       <form
         method="post"
         action="/drives/config-drafts/act"
@@ -57,6 +56,6 @@ export function StartForm({
           />
         </div>
       </form>
-    </div>
+    </DetailCard>
   );
 }

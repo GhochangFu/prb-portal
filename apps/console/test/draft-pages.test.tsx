@@ -533,7 +533,7 @@ describe('the discard page of a draft', () => {
     renderToStaticMarkup(await discardPage.default(pageOf(ID, query)));
   const title = async (query: Query = {}): Promise<unknown> =>
     (await discardPage.generateMetadata(pageOf(ID, query))).title;
-  const LINK = `<a href="/drives/config-drafts/${ID}/discard">Discard this draft</a>`;
+  const LINK = `<a class="rb-btn rb-btn-secondary" href="/drives/config-drafts/${ID}/discard">Discard this draft</a>`;
 
   it('TC-R1-108-59 (link) only a writer of an open draft sees the link', async () => {
     expect(await draftHtml()).toContain(LINK);
@@ -1036,7 +1036,7 @@ describe('the page of the seat matrix of a draft', () => {
   });
 
   it('TC-R1-108-88 (page) the draft and the menu page have the link; only a writer has the menu page', async () => {
-    const link = `<a href="/drives/config-drafts/${ID}/seat-matrix">`;
+    const link = `href="/drives/config-drafts/${ID}/seat-matrix"`;
     expect(await draftHtml()).toContain(link);
     const list = async (): Promise<string> => renderToStaticMarkup(await seatListPage.default());
     const html = await list();

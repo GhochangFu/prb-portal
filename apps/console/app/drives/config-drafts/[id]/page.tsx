@@ -5,7 +5,7 @@
 // (decision P5). The admin group checks the role again and writes the audit event of the read. The
 // notice of an action comes from the query (a closed list). With check=1 the page also runs the
 // check of the present state.
-import { PageStrip, ReviewList } from '@prb/ui';
+import { Button, DetailCard, DetailGrid, PageStrip } from '@prb/ui';
 import type { Metadata } from 'next';
 import type { ReactElement, ReactNode } from 'react';
 import { CheckResult, type ShownCheck } from '../../../../components/drive-drafts/CheckResult';
@@ -120,7 +120,7 @@ export default async function DraftPage({
       />
       <NewerVersion draft={draft} moveToken={editable ? token('next-version') : null} />
       <DraftWarnings warnings={draft.warnings} />
-      <ReviewList title={DRAFT_TEXT.detailsHeading} rows={detailRows(draft)} locked />
+      <DetailCard title={DRAFT_TEXT.detailsHeading} rows={detailRows(draft)} />
       {draft.version > 1 ? <Corrigendum /> : null}
       {draft.state === 'open' ? (
         <CheckResult
@@ -145,33 +145,44 @@ export default async function DraftPage({
       ) : (
         <ReadOnlyBasic basic={draft.basic} />
       )}
-      <section aria-labelledby="seat-matrix-heading">
-        <h2 id="seat-matrix-heading">{DRAFT_TEXT.seatMatrix}</h2>
-        <p>
-          <a href={`${path}/seat-matrix`}>{DRAFT_TEXT.seatMatrixLink}</a>
-        </p>
-      </section>
-      <section aria-labelledby="other-parts-heading">
-        <h2 id="other-parts-heading">{DRAFT_TEXT.otherPartsHeading}</h2>
-        <p>{DRAFT_TEXT.otherPartsRule}</p>
-        <p>
-          <a href={`${path}/other-parts`}>{DRAFT_TEXT.otherPartsLink}</a>
-        </p>
-      </section>
-      {draft.state === 'open' ? (
-        <section aria-labelledby="next-steps-heading">
-          <h2 id="next-steps-heading">{DRAFT_TEXT.nextStepsHeading}</h2>
+      <DetailGrid>
+        <DetailCard headingId="seat-matrix-heading" title={DRAFT_TEXT.seatMatrix}>
           <p>
-            <a href={`${path}/results`}>{DRAFT_TEXT.resultsLink}</a>
+            <Button variant="secondary" href={`${path}/seat-matrix`}>
+              {DRAFT_TEXT.seatMatrixLink}
+            </Button>
           </p>
+        </DetailCard>
+        <DetailCard headingId="other-parts-heading" title={DRAFT_TEXT.otherPartsHeading}>
+          <p>{DRAFT_TEXT.otherPartsRule}</p>
           <p>
-            <a href={`${path}/send`}>{DRAFT_TEXT.sendLink}</a>
+            <Button variant="secondary" href={`${path}/other-parts`}>
+              {DRAFT_TEXT.otherPartsLink}
+            </Button>
           </p>
-        </section>
-      ) : null}
+        </DetailCard>
+        {draft.state === 'open' ? (
+          <DetailCard headingId="next-steps-heading" title={DRAFT_TEXT.nextStepsHeading}>
+            <ul className="rb-console-buttons">
+              <li>
+                <Button variant="secondary" href={`${path}/results`}>
+                  {DRAFT_TEXT.resultsLink}
+                </Button>
+              </li>
+              <li>
+                <Button variant="secondary" href={`${path}/send`}>
+                  {DRAFT_TEXT.sendLink}
+                </Button>
+              </li>
+            </ul>
+          </DetailCard>
+        ) : null}
+      </DetailGrid>
       {editable ? (
         <p>
-          <a href={`${path}/discard`}>{DRAFT_TEXT.discardLink}</a>
+          <Button variant="secondary" href={`${path}/discard`}>
+            {DRAFT_TEXT.discardLink}
+          </Button>
         </p>
       ) : null}
     </>

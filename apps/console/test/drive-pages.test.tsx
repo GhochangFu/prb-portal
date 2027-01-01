@@ -437,9 +437,10 @@ describe('the version page of a version from a draft (R1-108)', () => {
           ['candidates', 'v2.candidates.json'],
           ['open-points', 'open-points.json'],
         ] as const) {
-          expect(html, state).toContain(
-            `<a href="/drives/${CODE}/versions/2/files/${name}">Download ${file}</a>`,
-          );
+          const link = html
+            .match(/<a [^>]*>.*?<\/a>/g)
+            ?.find((a) => a.includes(`href="/drives/${CODE}/versions/2/files/${name}"`));
+          expect(link, state).toContain(`Download ${file}`);
         }
         expect(html, state).toContain(
           'The technical team adds these files to git after the publish. The publish does not wait for it.',
@@ -548,6 +549,40 @@ describe('the withdraw of an approved version (R1-56)', () => {
       await versionPage.default({ params, searchParams: searchOf(notice) }),
     );
   }
+
+  it('TC-R1-161-38 (page) the list of the parts has each card of the page, in each state', async () => {
+    const seen = new Set<string>();
+    for (const staff of [SA1, SA2, PA1]) {
+      for (const view of [
+        ...STATES,
+        {
+          ...VIEW,
+          recheck: {
+            state: 'approved',
+            madeAt: '2026-12-08T04:30:00.000Z',
+            checked: 6,
+            notEligible: 0,
+            feeChanged: 4,
+            otherVersion: 0,
+          },
+        },
+      ]) {
+        const html = await pageHtml(staff, view);
+        const list =
+          /<nav[^>]*aria-label="Parts of this page"[^>]*>(.*?)<\/nav>/.exec(html)?.[1] ?? '';
+        const links = Array.from(list.matchAll(/href="#([^"]+)"/g), (m) => m[1] ?? '');
+        const cards = Array.from(
+          html.matchAll(/<section class="rb-console-detail[^"]*" id="([^"]+)"/g),
+          (m) => m[1] ?? '',
+        );
+        expect(links, view.state).toEqual(cards);
+        for (const id of cards) seen.add(id);
+      }
+    }
+    expect([...seen].sort()).toEqual(
+      ['actions', 'candidates', 'details', 'files', 'recheck', 'seat-matrix', 'withdraw'].sort(),
+    );
+  });
 
   // The HTML of the form whose hidden action is `action`, or undefined.
   function formHtml(html: string, action: string): string | undefined {

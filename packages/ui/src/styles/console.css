@@ -1116,6 +1116,20 @@ html:is([data-theme='dark'], [data-theme='contrast']) .rb-console-filters .rb-in
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
+/* 9 fields fill 3 rows of 3: the buttons are alone in the next row, just below the fields. */
+@container rb-console-filter (30rem <= width < 52rem) {
+  .rb-console-filters.rb-console-cols-5 > .rb-actions {
+    grid-column: 1 / -1;
+    padding-top: 0;
+  }
+}
+/* The same for 2 fields in 1 row. */
+@container rb-console-filter (30rem <= width < 44rem) {
+  .rb-console-filters.rb-console-cols-3 > .rb-actions {
+    grid-column: 1 / -1;
+    padding-top: 0;
+  }
+}
 @container rb-console-filter (width >= 44rem) {
   .rb-console-filters.rb-console-cols-3 {
     grid-template-columns: repeat(2, minmax(0, 22rem)) auto;
@@ -1132,8 +1146,9 @@ html:is([data-theme='dark'], [data-theme='contrast']) .rb-console-filters .rb-in
   .rb-console-filters.rb-console-cols-5 {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
-  .rb-console-cols-5 > .rb-actions {
+  .rb-console-filters.rb-console-cols-5 > .rb-actions {
     grid-column: span 2;
+    padding-top: calc(1.25rem + 4px);
   }
   /* The third field of a search has a long label. */
   .rb-console-filters.rb-console-cols-search {
@@ -1144,7 +1159,7 @@ html:is([data-theme='dark'], [data-theme='contrast']) .rb-console-filters .rb-in
   .rb-console-filters.rb-console-cols-5 {
     grid-template-columns: repeat(5, minmax(0, 1fr));
   }
-  .rb-console-cols-5 > .rb-actions {
+  .rb-console-filters.rb-console-cols-5 > .rb-actions {
     flex-wrap: nowrap;
     grid-column: auto;
   }
@@ -1220,7 +1235,7 @@ html:is([data-theme='dark'], [data-theme='contrast']) .rb-console-filters .rb-in
   border-collapse: separate;
   border-spacing: 0;
 }
-.rb-console-table .rb-table th {
+.rb-console-table .rb-table thead th {
   position: sticky;
   top: 0;
   z-index: 2;
@@ -1262,6 +1277,252 @@ html:is([data-theme='dark'], [data-theme='contrast']) .rb-console-filters .rb-in
 @media (height < 30rem) {
   .rb-console .rb-console-table {
     max-height: none;
+  }
+}
+
+/* ---------- Detail pages and forms ---------- */
+/* The card of 1 part: its title, its values, and more content. Its width decides the columns. */
+.rb-console-detail {
+  container: rb-console-detail / inline-size;
+  min-width: 0;
+  margin: 0 0 var(--console-gap);
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--console-card);
+  box-shadow: var(--shadow-sm);
+}
+.rb-console-detail > :is(h2, h3) {
+  margin: 0 0 8px;
+}
+.rb-console-detail > h2:focus {
+  outline-offset: 4px;
+}
+/* The fields of a panel go side by side as in a card. */
+.rb-console .rb-panel {
+  container: rb-console-detail / inline-size;
+}
+/* A card in a card has only an edge. */
+.rb-console-detail .rb-console-detail {
+  padding: 12px 14px;
+  border-radius: var(--radius-lg);
+  box-shadow: none;
+}
+.rb-console-detail-body > :first-child {
+  margin-top: 0;
+}
+.rb-console-detail-body > :last-child,
+.rb-console-detail-body > form > :last-child {
+  margin-bottom: 0;
+}
+.rb-console-detail-body > form + form,
+.rb-console-detail-body > form + .rb-console-detail,
+.rb-console-rows + .rb-console-detail-body {
+  margin-top: 16px;
+}
+/* An action that removes, refuses or stops something. */
+.rb-console-detail.rb-console-danger {
+  border-left: 4px solid var(--danger);
+}
+.rb-console .rb-btn-danger:not([disabled], [aria-disabled='true']) {
+  border-color: var(--danger);
+  background: var(--danger);
+  color: var(--on-primary);
+}
+.rb-console .rb-btn-danger:hover:not([disabled], [aria-disabled='true']) {
+  border-color: var(--danger-text);
+  background: var(--danger-text);
+}
+
+/* The values: the name of a value is beside it. */
+.rb-console-rows {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  column-gap: 32px;
+  margin: 0;
+}
+.rb-console-rows > div {
+  display: grid;
+  grid-template-columns: minmax(8rem, 2fr) minmax(0, 3fr);
+  gap: 0 16px;
+  padding: 7px 0;
+  border-top: 1px solid var(--line-soft);
+}
+.rb-console-rows dt {
+  color: var(--ink-muted);
+}
+.rb-console-rows dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+@container rb-console-detail (width >= 50rem) {
+  .rb-console-rows {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container rb-console-detail (width < 24rem) {
+  .rb-console-rows > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Cards side by side. */
+.rb-console-details {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+  gap: var(--console-gap);
+  align-items: start;
+  margin-bottom: var(--console-gap);
+}
+.rb-console-details > * {
+  min-width: 0;
+  margin: 0;
+}
+.rb-console-detail-body > .rb-console-details:last-child {
+  margin-bottom: 0;
+}
+
+/* The fields of a form: 2 short ones side by side, each long one on the full width. */
+.rb-console .rb-form:has(> .rb-console-fields) {
+  max-width: 60rem;
+}
+.rb-console-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  column-gap: 24px;
+}
+.rb-console-fields > * {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+@container rb-console-detail (width >= 40rem) {
+  .rb-console-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .rb-console-fields > .rb-field:not(:has(textarea, fieldset)),
+  .rb-console-fields > div:not([class]):has(> .rb-field) {
+    grid-column: auto;
+  }
+}
+
+/* The link that opens a row does not break in the table; on a phone the row is a card. */
+@media (width >= 48rem) {
+  .rb-console-table .rb-console-open {
+    white-space: nowrap;
+  }
+}
+
+/* A table or a notice, and the card below it. */
+.rb-console :is(.rb-console-table, .rb-notice) + .rb-console-detail,
+.rb-console-detail .rb-notice + form,
+.rb-console-detail .rb-notice + .rb-console-fields,
+.rb-console-detail .rb-notice + .rb-notice {
+  margin-top: var(--console-gap);
+}
+
+/* Files and links as buttons in 1 row. */
+.rb-console-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+
+/* Tables in a card: only an edge, and a space between them. */
+.rb-console .rb-console-detail .rb-console-table {
+  margin: 0;
+  border-radius: var(--radius-lg);
+  box-shadow: none;
+}
+.rb-console-detail .rb-console-table + .rb-console-table,
+.rb-console-detail .rb-console-table + :is(p, details),
+.rb-console-detail details > .rb-console-table {
+  margin-top: 16px;
+}
+.rb-console-detail summary {
+  padding: 6px 0;
+  color: var(--primary-text);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* A long page and the list of its parts (owner answer Q6). */
+.rb-console-paged {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 12.5rem;
+  gap: var(--console-gap);
+  align-items: start;
+}
+.rb-console-parts {
+  position: sticky;
+  top: calc(var(--console-head-h) + var(--console-bar-h) + var(--console-pad));
+  grid-column: 2;
+  grid-row: 1;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--console-card);
+  box-shadow: var(--shadow-sm);
+}
+.rb-console-parts ul {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rb-console-parts a {
+  display: flex;
+  align-items: center;
+  min-height: var(--console-touch);
+  padding: 5px 12px;
+  border-radius: var(--radius-control);
+  color: var(--ink);
+  text-decoration: none;
+}
+.rb-console-parts a:hover {
+  background: var(--surface-hover);
+  text-decoration: underline;
+}
+.rb-console-paged-body {
+  grid-column: 1;
+  grid-row: 1;
+  min-width: 0;
+}
+@media (width < 75rem) {
+  .rb-console-paged {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rb-console-parts {
+    z-index: 3;
+    grid-column: 1;
+    top: calc(var(--console-head-h) + var(--console-bar-h) + 6px);
+    padding: 6px;
+    border-radius: var(--radius-lg);
+  }
+  .rb-console-paged-body {
+    grid-row: 2;
+  }
+  .rb-console-parts ul {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  /* A part is not under the links, also when they are in 2 rows. */
+  .rb-console-paged .rb-console-detail[id] {
+    scroll-margin-top: 6rem;
+  }
+}
+/* A low screen and a phone have no room for it: the list is above the parts. */
+@media (height < 30rem) or (width < 48rem) {
+  .rb-console-paged .rb-console-detail[id] {
+    scroll-margin-top: 0;
+  }
+  .rb-console-parts {
+    position: static;
   }
 }
 
@@ -1444,6 +1705,9 @@ html:is([data-theme='dark'], [data-theme='contrast']) .rb-console-filters .rb-in
   .rb-console-filter details[open] > summary::before {
     transform: rotate(45deg);
   }
+  .rb-console .rb-actions .rb-btn-danger {
+    width: 100%;
+  }
   .rb-console-pages > .rb-btn {
     flex: 1;
   }
@@ -1536,8 +1800,12 @@ html:is([data-theme='dark'], [data-theme='contrast']) .rb-console-filters .rb-in
     position: static;
   }
   .rb-console-side,
-  .rb-console-groups {
+  .rb-console-groups,
+  .rb-console-parts {
     display: none;
+  }
+  .rb-console-paged {
+    display: block;
   }
   .rb-console .rb-console-table {
     max-height: none;

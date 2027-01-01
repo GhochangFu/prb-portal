@@ -2,14 +2,13 @@
 // PDF that waits for a second super admin, the last removed one, and the upload. The console decides
 // only which controls it shows; the admin group decides what is allowed. The approve and the remove
 // forms work with no JavaScript.
-import { Button, Notice, PageStrip, ReviewList, formatFileSize } from '@prb/ui';
+import { Button, DetailCard, formatFileSize, Notice, PageStrip } from '@prb/ui';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import type { ReactElement, ReactNode } from 'react';
 import { ActionForm } from '../../../../components/drives/ActionForm';
 import { ReasonForm } from '../../../../components/drives/ReasonForm';
 import { LangText, PersonName } from '../../../../components/drives/VersionTable';
-import '../../../../components/official-pdf/official-pdf.css';
 import { UploadForm } from '../../../../components/official-pdf/UploadForm';
 import { DRIVE_CODE, type PersonView } from '../../../../lib/admin-api.server';
 import { loadedValue, metadataNotFound } from '../../../../lib/drive-page.server';
@@ -84,25 +83,27 @@ export default async function OfficialPdfPage({
     label: string,
     fieldLabel: string,
   ): ReactElement => (
-    <ReasonForm
-      url={`${path}/${pdf.uploadId}/act`}
-      action="remove"
-      token={pdfTokenOf(call.token, code, pdf.uploadId, 'remove')}
-      id={`${seenState}-reason`}
-      seenState={seenState}
-      label={label}
-      fieldLabel={fieldLabel}
-      required
-      variant="danger"
-      serverError={
-        notice?.kind === 'reason' && notice.uploadId === pdf.uploadId ? notice.error : undefined
-      }
-    />
+    <DetailCard tone="danger">
+      <ReasonForm
+        url={`${path}/${pdf.uploadId}/act`}
+        action="remove"
+        token={pdfTokenOf(call.token, code, pdf.uploadId, 'remove')}
+        id={`${seenState}-reason`}
+        seenState={seenState}
+        label={label}
+        fieldLabel={fieldLabel}
+        required
+        variant="danger"
+        serverError={
+          notice?.kind === 'reason' && notice.uploadId === pdf.uploadId ? notice.error : undefined
+        }
+      />
+    </DetailCard>
   );
   const own = waiting !== null && waiting.uploadedBy.id === call.me?.id;
 
   return (
-    <div className="official-pdf">
+    <>
       <PageStrip title={PDF_TEXT.title} meta={PDF_TEXT.meta(code)} />
       {notice?.kind === 'status' ? (
         <div role="status" tabIndex={-1} autoFocus>
@@ -112,8 +113,7 @@ export default async function OfficialPdfPage({
       <p>{PDF_TEXT.lead}</p>
 
       {waiting === null ? null : (
-        <>
-          <ReviewList title={PDF_TEXT.waitingHeading} rows={rowsOf(waiting)} locked />
+        <DetailCard title={PDF_TEXT.waitingHeading} rows={rowsOf(waiting)}>
           {openLink(waiting)}
           {!canChange ? (
             <p>{PDF_TEXT.readOnly}</p>
@@ -133,50 +133,46 @@ export default async function OfficialPdfPage({
           {canChange
             ? removeForm(waiting, 'waiting', PDF_TEXT.removeWaiting, PDF_TEXT.removeReason)
             : null}
-        </>
+        </DetailCard>
       )}
 
       {view.public === null ? (
-        <section aria-labelledby="public-heading">
-          <h2 id="public-heading">{PDF_TEXT.publicHeading}</h2>
+        <DetailCard headingId="public-heading" title={PDF_TEXT.publicHeading}>
           <p>{PDF_TEXT.publicNone}</p>
-        </section>
+        </DetailCard>
       ) : (
-        <>
-          <ReviewList title={PDF_TEXT.publicHeading} rows={rowsOf(view.public)} locked />
+        <DetailCard title={PDF_TEXT.publicHeading} rows={rowsOf(view.public)}>
           <p>{PDF_TEXT.publicNote}</p>
           {openLink(view.public)}
           {canChange
             ? removeForm(view.public, 'public', PDF_TEXT.removePublic, PDF_TEXT.removePublicReason)
             : null}
-        </>
+        </DetailCard>
       )}
 
       {canChange && waiting === null ? (
-        <section aria-labelledby="upload-heading">
-          <h2 id="upload-heading">{PDF_TEXT.uploadHeading}</h2>
+        <DetailCard headingId="upload-heading" title={PDF_TEXT.uploadHeading}>
           {view.public === null ? null : <p>{PDF_TEXT.uploadReplace}</p>}
           <UploadForm code={code} maxBytes={view.maxBytes} />
           <noscript>
             <p>{PDF_TEXT.noScript}</p>
           </noscript>
-        </section>
+        </DetailCard>
       ) : null}
 
       {removed === null ? null : (
-        <ReviewList
+        <DetailCard
           title={PDF_TEXT.removedHeading}
           rows={[
             ...rowsOf(removed),
             { label: PDF_TEXT.removedBy, value: step(removed.removedBy, removed.removedAt) },
             { label: PDF_TEXT.reason, value: <LangText text={removed.reason} /> },
           ]}
-          locked
         />
       )}
       <p>
         <a href={`/drives/${code}`}>{PDF_TEXT.back}</a>
       </p>
-    </div>
+    </>
   );
 }

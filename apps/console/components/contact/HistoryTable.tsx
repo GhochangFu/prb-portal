@@ -1,7 +1,7 @@
 // The contact change requests of 1 candidate (R1-105, ruling R8), the newest first, also a request
 // that the candidate refused. The candidate page of the contact changes and the helpdesk detail show
 // it. It has no contact value, and no link: a helpdesk user cannot open a request.
-import { DataTable } from '@prb/ui';
+import { ConsoleTable, DetailCard } from '@prb/ui';
 import type { ReactElement } from 'react';
 import { endedText, formatFrom, lostWord, type CandidateRequestView } from '../../lib/contact-view';
 import { formatTime } from '../../lib/helpdesk-view';
@@ -14,12 +14,11 @@ export function HistoryTable({
   requests: readonly CandidateRequestView[];
 }): ReactElement {
   return (
-    <section aria-labelledby="contact-history-heading">
-      <h2 id="contact-history-heading">{CONTACT_TEXT.historyHeading}</h2>
+    <DetailCard headingId="contact-history-heading" title={CONTACT_TEXT.historyHeading}>
       {requests.length === 0 ? (
         <p>{CONTACT_TEXT.noHistory}</p>
       ) : (
-        <DataTable
+        <ConsoleTable
           caption={CONTACT_TEXT.historyCaption}
           columns={[
             { key: 'requestedAt', label: CONTACT_TEXT.requestedAt },
@@ -41,6 +40,6 @@ export function HistoryTable({
           }))}
         />
       )}
-    </section>
+    </DetailCard>
   );
 }

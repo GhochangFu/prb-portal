@@ -4,7 +4,7 @@
 // which makes a new list (after recheck_stale, planner decision P1). The form shows only to a staff
 // member with config.publish; the admin group decides what is allowed. A drive code or a version
 // that does not have its form gives 404 with no call to the admin group.
-import { PageStrip } from '@prb/ui';
+import { DetailCard, PageStrip } from '@prb/ui';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import type { ReactElement } from 'react';
@@ -50,14 +50,16 @@ export default async function PublishPage({ params }: { params: Params }): Promi
         meta={DRIVE_TEXT.driveMeta(code)}
       />
       {canPublish ? (
-        <ActionForm
-          url={`${versionPath}/act`}
-          action="publish"
-          token={formTokenOf(call.token, code, version, 'publish')}
-          label={again ? TEXT.publishAgain : TEXT.publish}
-        >
-          <p>{again ? TEXT.publishAgainExplain : TEXT.publishExplain}</p>
-        </ActionForm>
+        <DetailCard>
+          <ActionForm
+            url={`${versionPath}/act`}
+            action="publish"
+            token={formTokenOf(call.token, code, version, 'publish')}
+            label={again ? TEXT.publishAgain : TEXT.publish}
+          >
+            <p>{again ? TEXT.publishAgainExplain : TEXT.publishExplain}</p>
+          </ActionForm>
+        </DetailCard>
       ) : (
         <p>{TEXT.publishNotNow}</p>
       )}

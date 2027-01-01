@@ -2,7 +2,7 @@
 // permissions with their scope. Each change is a link to its confirmation page, so this page has no
 // form and no button. A change that the admin group would refuse shows its reason and no link. Each
 // value is a React text child; a Bengali name has lang="bn".
-import { DataTable, ReviewList } from '@prb/ui';
+import { Button, ConsoleTable, DetailCard, DetailGrid } from '@prb/ui';
 import type { ReactElement, ReactNode } from 'react';
 import { STAFF_TEXT } from '../../lib/staff-text';
 import {
@@ -28,7 +28,9 @@ function Changes({ id, offers }: { id: string; offers: Offers }): ReactElement {
     if (offer.offered) {
       links.push(
         <li key={action}>
-          <a href={staffActionHref(id, action)}>{STAFF_TEXT.actions[action].link}</a>
+          <Button variant="secondary" href={staffActionHref(id, action)}>
+            {STAFF_TEXT.actions[action].link}
+          </Button>
         </li>,
       );
     } else if (offer.why !== null) {
@@ -36,13 +38,12 @@ function Changes({ id, offers }: { id: string; offers: Offers }): ReactElement {
     }
   }
   return (
-    <section aria-labelledby="changes-heading">
-      <h2 id="changes-heading">{STAFF_TEXT.actionsHeading}</h2>
-      {links.length === 0 ? null : <ul>{links}</ul>}
+    <DetailCard headingId="changes-heading" title={STAFF_TEXT.actionsHeading}>
+      {links.length === 0 ? null : <ul className="rb-console-buttons">{links}</ul>}
       {Array.from(reasons, (reason) => (
         <p key={reason}>{reason}</p>
       ))}
-    </section>
+    </DetailCard>
   );
 }
 
@@ -56,20 +57,18 @@ function Permissions({
 }): ReactElement {
   if (account.permissions.length === 0) {
     return (
-      <section aria-labelledby="permissions-heading">
-        <h2 id="permissions-heading">{STAFF_TEXT.permissionsHeading}</h2>
+      <DetailCard headingId="permissions-heading" title={STAFF_TEXT.permissionsHeading}>
         <p>{STAFF_TEXT.noPermissions}</p>
-      </section>
+      </DetailCard>
     );
   }
   return (
-    <DataTable
+    <ConsoleTable
       caption={STAFF_TEXT.permissionsHeading}
-      stackOnPhone
       columns={[
         { key: 'permission', label: STAFF_TEXT.fields.permission },
         { key: 'scope', label: STAFF_TEXT.fields.scope },
-        ...(own ? [] : [{ key: 'revoke', label: STAFF_TEXT.actionsHeading }]),
+        ...(own ? [] : [{ key: 'revoke', label: STAFF_TEXT.actionsHeading, action: true }]),
       ]}
       rows={account.permissions.map((grant) => {
         const permission = permissionText(grant.code);
@@ -101,22 +100,24 @@ export function StaffDetail({
   const { lockedSeconds, failures } = account.loginLock;
   return (
     <>
-      <ReviewList
-        title={STAFF_TEXT.accountHeading}
-        rows={staffRows([account], nowMs).flatMap((row) => [
-          {
-            label: fields.name,
-            value: row.nameLang === undefined ? row.name : <span lang="bn">{row.name}</span>,
-          },
-          { label: fields.email, value: row.email },
-          { label: fields.role, value: row.role },
-          { label: fields.state, value: row.state },
-          { label: fields.secondFactor, value: row.secondFactor },
-          { label: fields.firstPassword, value: row.firstPassword },
-          { label: fields.loginLock, value: STAFF_TEXT.lock(lockedSeconds, failures) },
-        ])}
-      />
-      <Changes id={account.id} offers={offers} />
+      <DetailGrid>
+        <DetailCard
+          title={STAFF_TEXT.accountHeading}
+          rows={staffRows([account], nowMs).flatMap((row) => [
+            {
+              label: fields.name,
+              value: row.nameLang === undefined ? row.name : <span lang="bn">{row.name}</span>,
+            },
+            { label: fields.email, value: row.email },
+            { label: fields.role, value: row.role },
+            { label: fields.state, value: row.state },
+            { label: fields.secondFactor, value: row.secondFactor },
+            { label: fields.firstPassword, value: row.firstPassword },
+            { label: fields.loginLock, value: STAFF_TEXT.lock(lockedSeconds, failures) },
+          ])}
+        />
+        <Changes id={account.id} offers={offers} />
+      </DetailGrid>
       <Permissions
         account={account}
         own={!offers.grant.offered && offers.grant.why === 'own_account'}

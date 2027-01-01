@@ -19,9 +19,12 @@ function textOf(html: string): string {
 
 // The texts of the cells of each body row of each table of the HTML.
 function bodyRows(html: string): string[][] {
-  const bodies = Array.from(html.matchAll(/<tbody>(.*?)<\/tbody>/g), (match) => match[1] ?? '');
+  const bodies = Array.from(
+    html.matchAll(/<tbody\b[^>]*>(.*?)<\/tbody>/g),
+    (match) => match[1] ?? '',
+  );
   return bodies.flatMap((body) =>
-    Array.from(body.matchAll(/<tr>(.*?)<\/tr>/g), (row) =>
+    Array.from(body.matchAll(/<tr\b[^>]*>(.*?)<\/tr>/g), (row) =>
       Array.from((row[1] ?? '').matchAll(/<td[^>]*>(.*?)<\/td>/g), (cell) => textOf(cell[1] ?? '')),
     ),
   );
@@ -38,14 +41,14 @@ function tableHtml(html: string, caption: string): string | undefined {
 // The header texts of the table with the caption.
 function headOf(html: string, caption: string): string[] {
   const table = tableHtml(html, caption) ?? '';
-  const head = /<thead>(.*?)<\/thead>/.exec(table)?.[1] ?? '';
+  const head = /<thead\b[^>]*>(.*?)<\/thead>/.exec(table)?.[1] ?? '';
   return Array.from(head.matchAll(/<th[^>]*>(.*?)<\/th>/g), (cell) => textOf(cell[1] ?? ''));
 }
 
 // The body rows of the table with the caption.
 function rowsOf(html: string, caption: string): string[][] {
   return bodyRows(
-    `<tbody>${/<tbody>(.*?)<\/tbody>/.exec(tableHtml(html, caption) ?? '')?.[1] ?? ''}</tbody>`,
+    `<tbody>${/<tbody\b[^>]*>(.*?)<\/tbody>/.exec(tableHtml(html, caption) ?? '')?.[1] ?? ''}</tbody>`,
   );
 }
 
@@ -181,7 +184,7 @@ describe('the seat matrix of a version', () => {
   it('TC-R1-11-41 the vertical, horizontal and gender tables with their totals (Review Focus line 4)', () => {
     const html = render(VIEW);
     expect(html).toContain('<h2 id="seat-matrix-heading">Seat matrix</h2>');
-    expect(html).toContain('<section aria-labelledby="seat-matrix-heading">');
+    expect(html).toContain('id="seat-matrix" aria-labelledby="seat-matrix-heading"');
 
     expect(headOf(html, 'Vertical seats')).toEqual(VERTICAL_HEAD);
     expect(rowsOf(html, 'Vertical seats')).toEqual(VERTICAL_ROWS);
@@ -211,7 +214,7 @@ describe('the seat matrix of a version', () => {
     expect(tables).toHaveLength(5);
     for (const table of tables) {
       expect(table.match(/<caption>/g)).toHaveLength(1);
-      const head = /<thead>(.*?)<\/thead>/.exec(table)?.[1] ?? '';
+      const head = /<thead\b[^>]*>(.*?)<\/thead>/.exec(table)?.[1] ?? '';
       const ths = Array.from(head.matchAll(/<th\b[^>]*>/g), (m) => m[0]);
       expect(ths.length).toBeGreaterThan(0);
       for (const th of ths) expect(th).toContain('scope="col"');
@@ -412,7 +415,7 @@ describe('the seat matrix of a version with the single OBC form (R1-89)', () => 
     expect(tables).toHaveLength(5);
     for (const table of tables) {
       expect(table.match(/<caption>/g)).toHaveLength(1);
-      const head = /<thead>(.*?)<\/thead>/.exec(table)?.[1] ?? '';
+      const head = /<thead\b[^>]*>(.*?)<\/thead>/.exec(table)?.[1] ?? '';
       const ths = Array.from(head.matchAll(/<th\b[^>]*>/g), (m) => m[0]);
       expect(ths.length).toBeGreaterThan(0);
       for (const th of ths) expect(th).toContain('scope="col"');

@@ -187,6 +187,18 @@ dashboard (Q5, Q7), then the detail pages and the forms (Q6).
   To get the name, the dashboard reads the list of drives, so each load by such a person adds 1 row
   (`drive_config.drives_read`) to the audit log. The owner accepted this on 2027-01-01.
 - On a phone, the coloured bar slides sideways. Each of its groups is also in the menu.
+- The detail pages and the forms use `DetailCard`, not `ReviewList`: `ReviewList` belongs to the candidate
+  portal and does not change.
+- An action that disables, locks, refuses, withdraws or discards has a filled red button, and its card has
+  a red edge.
+- The list of the parts of a version stays visible at the right from 1200 px, and above the parts from 768
+  to 1199 px. On a phone it is above the parts and does not stay, because its links need 3 or 4 rows. The
+  owner accepted this on 2027-01-01. The list is not in the print.
+- On a phone, 3 tables do not change to cards, because a person compares their columns: the 2 accounts of a
+  pair, the old and new values of an audit event, and the seats of a post. They scroll in their own box. The
+  owner accepted this on 2027-01-01.
+- A link that starts an action looks like a button. A link back to a list stays a plain link. So does a
+  link in the text of a notice.
 
 These decisions replace O6 of R1-96 (the console with the same colours, 48 px controls and the utility
 bar), and owner answer Q6 (b) of the same section (field icons as in the portal, R1-99).

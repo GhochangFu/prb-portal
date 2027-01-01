@@ -1,6 +1,6 @@
 // 1 contact change request for the super admin (R1-105): the request, the masked contact values,
 // the proof and the reason, so that the super admin can check them, and the end of the request.
-import { ReviewList } from '@prb/ui';
+import { DetailCard, DetailGrid } from '@prb/ui';
 import type { ReactElement } from 'react';
 import { formatFrom, lostWord, proofWord, type RequestDetailView } from '../../lib/contact-view';
 import { formatMaskedMobile, formatTime } from '../../lib/helpdesk-view';
@@ -11,8 +11,8 @@ export function RequestDetail({ request }: { request: RequestDetailView }): Reac
   const T = CONTACT_TEXT;
   const { newMobile, newEmail, endedAt, endedByName, endText } = request;
   return (
-    <>
-      <ReviewList
+    <DetailGrid>
+      <DetailCard
         title={T.requestSection}
         rows={[
           { label: T.registrationNo, value: request.registrationNo },
@@ -30,7 +30,7 @@ export function RequestDetail({ request }: { request: RequestDetailView }): Reac
           ...(endText === null ? [] : [{ label: T.cancelReason, value: endText }]),
         ]}
       />
-      <ReviewList
+      <DetailCard
         title={T.valuesSection}
         rows={[
           // The values at the time of the request.
@@ -43,7 +43,7 @@ export function RequestDetail({ request }: { request: RequestDetailView }): Reac
           { label: T.newEmail, value: newEmail ?? T.noChange },
         ]}
       />
-      <ReviewList
+      <DetailCard
         title={T.proofSection}
         rows={[
           { label: T.proofKind, value: proofWord(request.proofKind) },
@@ -51,6 +51,6 @@ export function RequestDetail({ request }: { request: RequestDetailView }): Reac
           { label: T.requestReason, value: request.reason },
         ]}
       />
-    </>
+    </DetailGrid>
   );
 }

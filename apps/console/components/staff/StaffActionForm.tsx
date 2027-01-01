@@ -5,7 +5,7 @@
 // query, and this form shows them). With JavaScript the form checks first: the ErrorSummary takes
 // the focus, each bad field has aria-invalid, the title starts with "Error: ", and the typed text
 // stays. The pattern of HoldDecisionForm of R1-68.
-import { Button, ErrorSummary, Icon, Notice, SelectField } from '@prb/ui';
+import { Button, DetailCard, ErrorSummary, FormGrid, Icon, Notice, SelectField } from '@prb/ui';
 import { useEffect, useRef, type ReactElement, type ReactNode, type SyntheticEvent } from 'react';
 import { langOf, roleLabel } from '../../lib/navigation';
 import { STAFF_TEXT } from '../../lib/staff-text';
@@ -240,7 +240,7 @@ export function StaffActionForm({
     ) : null;
 
   return (
-    <>
+    <DetailCard tone={DANGER.includes(action) ? 'danger' : undefined}>
       <Effect text={effect} name={account.name} />
       {openRequests === undefined ? null : <p>{STAFF_TEXT.openRequests(openRequests)}</p>}
       <form method="post" action={url} className="rb-form" noValidate onSubmit={onSubmit}>
@@ -251,61 +251,63 @@ export function StaffActionForm({
         <input type="hidden" name="token" value={token} />
         {grant === undefined ? null : <input type="hidden" name="grant" value={grant.grantId} />}
         {code === undefined ? null : <input type="hidden" name="code" value={code} />}
-        {has.role ? (
-          <SelectField
-            id="role"
-            name="role"
-            label={STAFF_TEXT.fields.role}
-            placeholder={STAFF_TEXT.selectRole}
-            options={otherRoles(account.role).map((role) => ({
-              value: role,
-              label: roleLabel(role),
-            }))}
-            required
-            error={errorOf('role')}
-          />
-        ) : null}
-        {has.drive ? (
-          <SelectField
-            id="drive"
-            name="drive"
-            label={STAFF_TEXT.fields.drive}
-            placeholder={STAFF_TEXT.selectDrive}
-            options={drives.map((drive) => ({ value: drive, label: drive }))}
-            required
-            error={errorOf('drive')}
-          />
-        ) : null}
-        {place('board')}
-        {place('venue')}
-        <Field
-          id="reason"
-          label={STAFF_TEXT.reasonField}
-          hint={STAFF_TEXT.reasonHint}
-          required
-          error={errorOf('reason')}
-        >
-          {(invalid, describedBy) => (
-            <textarea
-              className="rb-input rb-textarea"
-              id="reason"
-              name="reason"
-              rows={4}
+        <FormGrid>
+          {has.role ? (
+            <SelectField
+              id="role"
+              name="role"
+              label={STAFF_TEXT.fields.role}
+              placeholder={STAFF_TEXT.selectRole}
+              options={otherRoles(account.role).map((role) => ({
+                value: role,
+                label: roleLabel(role),
+              }))}
               required
-              aria-invalid={invalid}
-              aria-describedby={describedBy}
+              error={errorOf('role')}
             />
-          )}
-        </Field>
-        <div className="rb-actions">
-          <SubmitOnceButton
-            label={text.button}
-            variant={DANGER.includes(action) ? 'danger' : 'primary'}
-            submitted={once.submitted}
-          />
-          {cancel}
-        </div>
+          ) : null}
+          {has.drive ? (
+            <SelectField
+              id="drive"
+              name="drive"
+              label={STAFF_TEXT.fields.drive}
+              placeholder={STAFF_TEXT.selectDrive}
+              options={drives.map((drive) => ({ value: drive, label: drive }))}
+              required
+              error={errorOf('drive')}
+            />
+          ) : null}
+          {place('board')}
+          {place('venue')}
+          <Field
+            id="reason"
+            label={STAFF_TEXT.reasonField}
+            hint={STAFF_TEXT.reasonHint}
+            required
+            error={errorOf('reason')}
+          >
+            {(invalid, describedBy) => (
+              <textarea
+                className="rb-input rb-textarea"
+                id="reason"
+                name="reason"
+                rows={4}
+                required
+                aria-invalid={invalid}
+                aria-describedby={describedBy}
+              />
+            )}
+          </Field>
+          <div className="rb-actions">
+            <SubmitOnceButton
+              label={text.button}
+              variant={DANGER.includes(action) ? 'danger' : 'primary'}
+              submitted={once.submitted}
+            />
+            {cancel}
+          </div>
+        </FormGrid>
       </form>
-    </>
+    </DetailCard>
   );
 }

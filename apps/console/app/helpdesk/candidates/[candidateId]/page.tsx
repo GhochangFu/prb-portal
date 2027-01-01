@@ -6,7 +6,7 @@
 // no signed link. An ID that is not a candidate ID gives 404 with no call; the admin group checks
 // the session and helpdesk.search again, writes the audit event of the read, and answers 404 for a
 // candidate that the staff member cannot see.
-import { PageStrip } from '@prb/ui';
+import { DetailCard, PageStrip } from '@prb/ui';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { cache, type ReactElement } from 'react';
@@ -57,21 +57,21 @@ export default async function HelpdeskCandidatePage({
       <p>
         <a href="/helpdesk">{HELPDESK_TEXT.newSearch}</a>
       </p>
-      <section>
-        <h2>{HELPDESK_TEXT.profileHeading}</h2>
+      <DetailCard title={HELPDESK_TEXT.profileHeading}>
         <ProfileView profile={candidate.profile} />
-      </section>
+      </DetailCard>
       {/* No name on the sections: the table region of DataTable has its caption as its name, and
           2 landmarks with 1 name break the axe rule landmark-unique. */}
-      <section>
-        <h2>{HELPDESK_TEXT.applicationsHeading}</h2>
+      <DetailCard title={HELPDESK_TEXT.applicationsHeading}>
         <ApplicationTable applications={candidate.applications} />
-      </section>
+      </DetailCard>
       {candidate.applications.map((application) => (
-        <section key={application.driveCode}>
-          <h2>{HELPDESK_TEXT.filesHeading(application.driveCode)}</h2>
+        <DetailCard
+          key={application.driveCode}
+          title={HELPDESK_TEXT.filesHeading(application.driveCode)}
+        >
           <FileList candidateId={id} driveCode={application.driveCode} files={application.files} />
-        </section>
+        </DetailCard>
       ))}
       <HistoryTable requests={candidate.contactRequests} />
     </>

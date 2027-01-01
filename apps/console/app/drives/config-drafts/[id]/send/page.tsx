@@ -2,7 +2,7 @@
 // does not contain, the check of the present state, the state of the drive database with the step
 // of the operator, and for a super admin the form. The admin group checks all of it again. After a
 // missing reason the query has a code of a closed list, never the typed text.
-import { Notice, PageStrip } from '@prb/ui';
+import { DetailCard, Notice, PageStrip } from '@prb/ui';
 import type { Metadata } from 'next';
 import type { ReactElement } from 'react';
 import '../../../../../components/drive-drafts/drive-drafts.css';
@@ -83,8 +83,7 @@ export default async function DraftSendPage({
           />
           <OperatorStep driveCode={draft.driveCode} database={draft.database} />
           {writer ? (
-            <section aria-labelledby="send-heading">
-              <h2 id="send-heading">{DRAFT_TEXT.sendFormHeading}</h2>
+            <DetailCard headingId="send-heading" title={DRAFT_TEXT.sendFormHeading}>
               {passed(shown) ? (
                 <SendForm
                   url={`${page}/act`}
@@ -95,7 +94,7 @@ export default async function DraftSendPage({
               ) : (
                 <p>{DRAFT_TEXT.sendAfterCheck}</p>
               )}
-            </section>
+            </DetailCard>
           ) : null}
         </>
       ) : (

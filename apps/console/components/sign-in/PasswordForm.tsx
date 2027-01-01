@@ -58,7 +58,7 @@ export function PasswordForm({ returnTo }: { returnTo: string }): ReactElement {
   };
 
   return (
-    <form ref={form} method="post" noValidate onSubmit={onSubmit}>
+    <form ref={form} method="post" className="rb-form" noValidate onSubmit={onSubmit}>
       <ErrorSummary key={errors.attempt} errors={errors.summary} />
       <TextField
         id="current"

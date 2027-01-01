@@ -49,6 +49,8 @@ const TEXT_PAIRS: [string, string][] = [
   ),
   ['--on-primary', '--primary'],
   ['--on-primary', '--primary-hover'],
+  ['--on-primary', '--danger'],
+  ['--on-primary', '--danger-text'],
   ['--primary-ink', '--primary-soft'],
   ['--primary-text', '--primary-soft'],
   ['--on-brand-deep', '--brand-deep'],

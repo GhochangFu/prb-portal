@@ -2,7 +2,7 @@
 // of the draft (decision P9): the errors, the status and the numbers of the test candidates. An
 // error of the basic data has a link to its input when the page has the forms. The result is never
 // stored: the page reads it again each time (decision P3).
-import { Button, ErrorSummary, formatNumber, Notice, ReviewList, type NoticeTone } from '@prb/ui';
+import { Button, DetailCard, ErrorSummary, formatNumber, Notice, type NoticeTone } from '@prb/ui';
 import type { ReactElement, ReactNode } from 'react';
 import { DRAFT_TEXT } from '../../lib/draft-messages';
 import type { DraftCheckView, PlacedErrors } from '../../lib/draft-view';
@@ -94,7 +94,7 @@ function Result({
         </Notice>
       ))}
       {ran ? (
-        <ReviewList
+        <DetailCard
           title={DRAFT_TEXT.candidatesHeading}
           rows={[
             { label: DRAFT_TEXT.candidatesTotal, value: formatNumber(candidates.total) },
@@ -102,7 +102,6 @@ function Result({
             { label: DRAFT_TEXT.candidatesFailed, value: formatNumber(candidates.failed) },
             { label: DRAFT_TEXT.candidatesGaps, value: formatNumber(candidates.gaps) },
           ]}
-          locked
         />
       ) : null}
     </div>
@@ -127,10 +126,7 @@ export function CheckResult({
   editable: boolean;
 }): ReactElement {
   return (
-    <section className="draft-check" aria-labelledby="check">
-      <h2 id="check" tabIndex={-1}>
-        {DRAFT_TEXT.checkHeading}
-      </h2>
+    <DetailCard headingId="check" title={DRAFT_TEXT.checkHeading} focusable>
       <p>{DRAFT_TEXT.checkHelp}</p>
       {shown.kind === 'result' ? (
         <Result
@@ -154,6 +150,6 @@ export function CheckResult({
           {shown.kind === 'none' ? DRAFT_TEXT.checkLink : DRAFT_TEXT.checkAgain}
         </Button>
       </p>
-    </section>
+    </DetailCard>
   );
 }

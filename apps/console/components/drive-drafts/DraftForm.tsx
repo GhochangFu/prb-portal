@@ -5,7 +5,7 @@
 // JavaScript. With JavaScript the form first checks the values that the console cannot send: the
 // ErrorSummary takes the focus and the typed values stay. The errors of the check are at their
 // fields until then. The form is sent 1 time only.
-import { ErrorSummary } from '@prb/ui';
+import { ErrorSummary, FormGrid } from '@prb/ui';
 import { useEffect, useState, type ReactElement, type ReactNode, type SyntheticEvent } from 'react';
 import { DRAFT_TEXT } from '../../lib/draft-messages';
 import {
@@ -121,7 +121,7 @@ export function DraftForm({
           <input type="hidden" name="action" value={action} />
           <input type="hidden" name="token" value={frame.tokens[action]} />
           <input type="hidden" name="revision" value={String(frame.revision)} />
-          {children({ errorOf, submitted: once.submitted })}
+          <FormGrid>{children({ errorOf, submitted: once.submitted })}</FormGrid>
         </form>
       </div>
     </section>

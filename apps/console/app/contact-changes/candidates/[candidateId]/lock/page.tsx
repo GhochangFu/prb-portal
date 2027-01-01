@@ -2,7 +2,7 @@
 // soon, and the form of the lock or of the unlock. An ID of a bad form gives 404 with no call. The
 // admin group checks candidate.account_lock (403 for each other person) and writes the audit event
 // of each read. The title has no name and no number. The notice comes from the query (a closed list).
-import { PageStrip, ReviewList } from '@prb/ui';
+import { DetailCard, DetailGrid, PageStrip } from '@prb/ui';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { cache, type ReactElement } from 'react';
@@ -63,17 +63,19 @@ export default async function LockPage({
       <p>
         <a href={candidateHref(id)}>{LOCK_TEXT.backToCandidate}</a>
       </p>
-      <ReviewList
-        title={CONTACT_TEXT.candidateSection}
-        rows={[
-          {
-            label: CONTACT_TEXT.name,
-            value: <span lang={langOf(account.name)}>{account.name}</span>,
-          },
-          { label: CONTACT_TEXT.registrationNo, value: account.registrationNo },
-        ]}
-      />
-      <LockState lock={account.lock} />
+      <DetailGrid>
+        <DetailCard
+          title={CONTACT_TEXT.candidateSection}
+          rows={[
+            {
+              label: CONTACT_TEXT.name,
+              value: <span lang={langOf(account.name)}>{account.name}</span>,
+            },
+            { label: CONTACT_TEXT.registrationNo, value: account.registrationNo },
+          ]}
+        />
+        <LockState lock={account.lock} />
+      </DetailGrid>
       {action === 'lock' ? <LockDrives drives={account.closingDrives} /> : null}
       <LockForm candidateId={id} action={action} token={lockTokenOf(call.token, id, action)} />
     </>

@@ -1,6 +1,6 @@
 // The test candidates of a draft whose result is not the expected one (R1-108): the ID, the note,
 // and the old and the new value of each change, as text. In the accept form each row has a box.
-import { DataTable } from '@prb/ui';
+import { ConsoleTable } from '@prb/ui';
 import type { ReactElement } from 'react';
 import { DRAFT_TEXT } from '../../lib/draft-messages';
 import { resultChangeText, type DraftResultsView } from '../../lib/draft-view';
@@ -17,7 +17,7 @@ export function ChangedResults({
 }): ReactElement {
   return (
     <div className="draft-results">
-      <DataTable
+      <ConsoleTable
         caption={DRAFT_TEXT.resultsHeading}
         columns={[
           { key: 'candidate', label: DRAFT_TEXT.candidateColumn },
@@ -47,7 +47,6 @@ export function ChangedResults({
             </ul>
           ),
         }))}
-        stackOnPhone
       />
     </div>
   );

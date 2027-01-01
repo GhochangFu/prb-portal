@@ -1,7 +1,7 @@
 'use client';
 // The confirmation before a new request replaces the open one (R1-105, ruling R5): the open request
 // with its staff member and its times, then the 2 buttons. The heading takes the focus.
-import { Button, ReviewList } from '@prb/ui';
+import { Button, DetailCard } from '@prb/ui';
 import { useEffect, useRef, type ReactElement } from 'react';
 import { lostWord, type OpenRequestView } from '../../lib/contact-view';
 import { formatTime } from '../../lib/helpdesk-view';
@@ -25,12 +25,15 @@ export function ReplacePanel({
     heading.current?.focus();
   }, [open]);
   return (
-    <section aria-labelledby={HEADING}>
-      <h2 id={HEADING} tabIndex={-1} ref={heading}>
-        {CONTACT_TEXT.replaceHeading}
-      </h2>
+    <DetailCard
+      headingId={HEADING}
+      title={CONTACT_TEXT.replaceHeading}
+      focusable
+      titleRef={heading}
+      tone="danger"
+    >
       <p>{CONTACT_TEXT.replaceBody}</p>
-      <ReviewList
+      <DetailCard
         title={CONTACT_TEXT.openCaption}
         rows={[
           { label: CONTACT_TEXT.lost, value: lostWord(open.lost) },
@@ -47,6 +50,6 @@ export function ReplacePanel({
           {CONTACT_TEXT.keep}
         </Button>
       </div>
-    </section>
+    </DetailCard>
   );
 }

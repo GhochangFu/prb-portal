@@ -1,6 +1,6 @@
 // The points of a configuration draft that a person must know (R1-108): the warnings of the admin
 // group, and for version 2 or higher the steps of a corrigendum (design §8.4).
-import { Notice } from '@prb/ui';
+import { DetailCard, Notice } from '@prb/ui';
 import type { ReactElement, ReactNode } from 'react';
 import { DRAFT_TEXT } from '../../lib/draft-messages';
 import type { DraftView } from '../../lib/draft-view';
@@ -23,8 +23,7 @@ export function DraftWarnings({ warnings }: Pick<DraftView, 'warnings'>): ReactN
 
 export function Corrigendum(): ReactElement {
   return (
-    <section aria-labelledby="corrigendum">
-      <h2 id="corrigendum">{DRAFT_TEXT.corrigendumHeading}</h2>
+    <DetailCard headingId="corrigendum" title={DRAFT_TEXT.corrigendumHeading}>
       <Notice tone="warning">{DRAFT_TEXT.corrigendumLimit}</Notice>
       <p>{DRAFT_TEXT.corrigendumLead}</p>
       <ol>
@@ -32,6 +31,6 @@ export function Corrigendum(): ReactElement {
           <li key={step}>{step}</li>
         ))}
       </ol>
-    </section>
+    </DetailCard>
   );
 }

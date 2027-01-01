@@ -6,7 +6,7 @@
 // the list is empty. An entry that does not have the form of a runner result shows "Not shown"
 // (the console never shows raw JSON). A long list folds: the first CANDIDATE_TABLE_FIRST rows are
 // in the table, the others in a second table in a details element (it opens with no JavaScript).
-import { DataTable, formatNumber } from '@prb/ui';
+import { ConsoleTable, formatNumber } from '@prb/ui';
 import type { ReactElement, ReactNode } from 'react';
 import type { LabelMap, VersionView } from '../../lib/admin-api.server';
 import { formatFee } from '../../lib/drive-view';
@@ -127,12 +127,12 @@ export function TestCandidateTable({
     <>
       <p>{candidateSummary(report)}</p>
       {first.length === 0 ? null : (
-        <DataTable caption={DRIVE_TEXT.candidatesCaption} columns={COLUMNS} rows={first} />
+        <ConsoleTable caption={DRIVE_TEXT.candidatesCaption} columns={COLUMNS} rows={first} />
       )}
       {rest.length === 0 ? null : (
         <details>
           <summary>{DRIVE_TEXT.otherCandidates(rest.length, formatNumber(rest.length))}</summary>
-          <DataTable
+          <ConsoleTable
             caption={DRIVE_TEXT.otherCandidatesCaption(
               formatNumber(CANDIDATE_TABLE_FIRST + 1),
               formatNumber(rows.length),

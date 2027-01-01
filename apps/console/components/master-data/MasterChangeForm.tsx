@@ -5,7 +5,7 @@
 // the form checks first: the ErrorSummary takes the focus, each bad field has aria-invalid, the
 // title starts with "Error: ", and the typed text stays. The form is sent 1 time only. The id of a
 // field is `<action>-<name>`, so 2 forms can be on 1 page.
-import { ErrorSummary, Icon, SelectField, TextField } from '@prb/ui';
+import { DetailCard, ErrorSummary, FormGrid, Icon, SelectField, TextField } from '@prb/ui';
 import { useEffect, useRef, type ReactElement, type ReactNode, type SyntheticEvent } from 'react';
 import {
   masterFormErrors,
@@ -100,47 +100,50 @@ export function MasterChangeForm({
       <input type="hidden" name="token" value={token} />
       {action === 'add' ? null : <input type="hidden" name="action" value={action} />}
       {version === undefined ? null : <input type="hidden" name="version" value={version} />}
-      {children?.(field)}
-      <div className={reason.error === undefined ? 'rb-field' : 'rb-field rb-field-error'}>
-        <label className="rb-label" htmlFor={reason.id}>
-          {MASTER_TEXT.reason}
-          <span className="rb-req" aria-hidden="true">
-            *
-          </span>
-        </label>
-        <textarea
-          className="rb-input rb-textarea"
-          id={reason.id}
-          name="reason"
-          rows={3}
-          required
-          aria-invalid={reason.error === undefined ? undefined : 'true'}
-          aria-describedby={reason.error === undefined ? undefined : `${reason.id}-error`}
-        />
-        {reason.error === undefined ? null : (
-          <p className="rb-error-msg" id={`${reason.id}-error`}>
-            <Icon name="alert" />
-            {reason.error}
-          </p>
-        )}
-      </div>
-      <div className="rb-actions">
-        <SubmitOnceButton label={button} variant={variant} submitted={once.submitted} />
-      </div>
+      <FormGrid>
+        {children?.(field)}
+        <div className={reason.error === undefined ? 'rb-field' : 'rb-field rb-field-error'}>
+          <label className="rb-label" htmlFor={reason.id}>
+            {MASTER_TEXT.reason}
+            <span className="rb-req" aria-hidden="true">
+              *
+            </span>
+          </label>
+          <textarea
+            className="rb-input rb-textarea"
+            id={reason.id}
+            name="reason"
+            rows={3}
+            required
+            aria-invalid={reason.error === undefined ? undefined : 'true'}
+            aria-describedby={reason.error === undefined ? undefined : `${reason.id}-error`}
+          />
+          {reason.error === undefined ? null : (
+            <p className="rb-error-msg" id={`${reason.id}-error`}>
+              <Icon name="alert" />
+              {reason.error}
+            </p>
+          )}
+        </div>
+        <div className="rb-actions">
+          <SubmitOnceButton label={button} variant={variant} submitted={once.submitted} />
+        </div>
+      </FormGrid>
     </form>
   );
-  // In a box, not a direct child of <main>: the form then has the width of the other forms.
-  if (heading === undefined) return <div>{form}</div>;
+  if (heading === undefined) return <DetailCard>{form}</DetailCard>;
   // The heading can take the focus: an error of the page "make inactive" itself (the field
   // `active`, for example master_in_use) links to it.
   const headingId = action === 'active' ? idOf('active') : `${action}-heading`;
   return (
-    <section aria-labelledby={headingId}>
-      <h2 id={headingId} tabIndex={-1}>
-        {heading}
-      </h2>
+    <DetailCard
+      headingId={headingId}
+      title={heading}
+      focusable
+      tone={variant === 'danger' ? 'danger' : undefined}
+    >
       {form}
-    </section>
+    </DetailCard>
   );
 }
 
@@ -155,7 +158,7 @@ export function NameFields({
   nameBn: string;
 }): ReactElement {
   return (
-    <>
+    <FormGrid>
       <TextField
         {...field('nameEn')}
         name="nameEn"
@@ -173,7 +176,7 @@ export function NameFields({
         autoComplete="off"
         required
       />
-    </>
+    </FormGrid>
   );
 }
 

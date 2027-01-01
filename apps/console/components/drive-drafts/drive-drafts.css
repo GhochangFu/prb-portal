@@ -4,12 +4,7 @@
   overflow-wrap: anywhere;
 }
 
-/* The forms and the check have the width of the other forms. The answer of a save goes to the
-   heading of its part: it is not at the edge of the window. */
-.draft-forms,
-.draft-check {
-  max-width: calc(var(--form-max) + 2 * var(--space-6));
-}
+/* The answer of a save goes to the heading of its part: it is not at the edge of the window. */
 .draft-part h2[id] {
   scroll-margin-top: var(--space-6);
 }
@@ -35,11 +30,6 @@ div.draft-result > * {
 .draft-points-list {
   margin: 0;
   padding-left: var(--space-5);
-}
-
-/* The tables of the seat matrix have a gap. */
-.draft-other-parts > section > div + div {
-  margin-top: var(--space-6);
 }
 
 /* The rows of the posts and of the fees. */
@@ -160,11 +150,7 @@ form .draft-seat-posts .draft-seat-post :is(th, td) {
   display: none;
 }
 
-/* The state of the send, and the changed results (R1-108). */
-.draft-request {
-  margin-bottom: var(--space-6);
-}
-.draft-request > * + *,
+/* The changed results (R1-108). */
 .draft-accept {
   margin-top: var(--space-4);
 }

@@ -3,7 +3,7 @@
 // police station), and the link to the page that makes the row inactive or active again. The admin
 // group checks each call again and writes the audit event of the read. The notice and the form errors
 // come from the query (closed lists).
-import { Notice, PageStrip } from '@prb/ui';
+import { Button, DetailCard, Notice, PageStrip } from '@prb/ui';
 import type { Metadata } from 'next';
 import type { ReactElement } from 'react';
 import { MasterNamesForm } from '../../../../components/master-data/MasterNamesForm';
@@ -116,14 +116,13 @@ export default async function MasterRowPage({
               serverErrors={unitErrors}
             />
           ) : null}
-          <section aria-labelledby="status">
-            <h2 id="status">{MASTER_TEXT.status}</h2>
+          <DetailCard headingId="status" title={MASTER_TEXT.status}>
             <p>
-              <a href={`${path}/active`}>
+              <Button variant="secondary" href={`${path}/active`}>
                 {row.active ? MASTER_TEXT.makeInactive : MASTER_TEXT.makeActive}
-              </a>
+              </Button>
             </p>
-          </section>
+          </DetailCard>
         </>
       ) : null}
     </>

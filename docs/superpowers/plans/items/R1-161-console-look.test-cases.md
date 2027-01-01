@@ -58,8 +58,23 @@ contact change requests, messages, staff accounts, audit log and 1 list of the m
 | TC-R1-161-26 | The dashboard with the names of the drives                  | The name shows beside the code, with `lang="bn"` for the Bengali name                                            |
 | TC-R1-161-27 | The dashboard: no name, an error, or no right to the drives | The code shows as before. With no right, the console does not ask                                                |
 | TC-R1-161-28 | The tables of the dashboard                                 | A bar for each count, hidden for a screen reader, with no `style` attribute; with 0 applications there is no bar |
-| TC-R1-161-29 | The filters at 1024 px, also "A+"                           | No field is too narrow for its value, and the buttons are in 1 row                                               |
+| TC-R1-161-29 | The filters at 1024 px, small and full menu, also "A+"      | No field is too narrow, the buttons are in 1 row, with no empty space above them                                 |
 | TC-R1-161-30 | A field for a date and time in Dark and in High contrast    | The calendar button is light                                                                                     |
+
+## Detail pages, forms and version page
+
+| ID           | Case                                                 | Result                                                                                                                                                                                            |
+| ------------ | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TC-R1-161-31 | `DetailCard`                                         | A section with the name of its heading, its values, then its content; a card with no title is not a region                                                                                        |
+| TC-R1-161-32 | `DetailGrid` and `FormGrid`                          | Cards side by side, and fields side by side                                                                                                                                                       |
+| TC-R1-161-33 | `PartsList` (Q6)                                     | A named list of links to the cards, before the content; 2 parts with 1 id throw                                                                                                                   |
+| TC-R1-161-34 | The files of the console                             | No page uses `DataTable` or `ReviewList`                                                                                                                                                          |
+| TC-R1-161-35 | The confirm pages and the forms with a reason        | Each of them stays, with its field for the reason                                                                                                                                                 |
+| TC-R1-161-36 | The files of a version                               | 3 links that look like buttons                                                                                                                                                                    |
+| TC-R1-161-37 | Each detail page and each form page                  | Each part is in a card, the cards do not touch, a link to an action looks like a button, only the column heading stays in a box, no sideways scroll at 1440, 1024, 768, 390 and 320 px, also "A+" |
+| TC-R1-161-38 | The page of a version (Q6)                           | Each card has its link, the header does not hide a heading, the list stays visible from 768 px, no link is outside the screen, and it works with no JavaScript                                    |
+| TC-R1-161-39 | The fields of a form (Q4)                            | Short fields side by side and 36 px high on a desktop; 1 below the other and 44 px on a phone                                                                                                     |
+| TC-R1-161-40 | An action that disables, locks, refuses or withdraws | A red button in a card with a red edge, with the field for the reason                                                                                                                             |
 
 ## Tests of earlier items that change
 
@@ -72,3 +87,9 @@ contact change requests, messages, staff accounts, audit log and 1 list of the m
 - TC-R1-107-60 reads the link of a row with single spaces. TC-R1-107-64 opens the filters on a phone
   before it checks the labels.
 - TC-R1-38-74 and TC-R1-58-43: the gallery has 1 more fixture (`console-list`).
+- TC-R1-29-71, -73, -75, -77, -78, -89, -94, -95, TC-R1-56-16, TC-R1-11-41, -42, TC-R1-89-22 and -23: the
+  helpers that read a table also read the rows of `ConsoleTable`, which have attributes.
+- TC-R1-108-118: the link of a file is now a button, so the test reads its address and its text.
+- TC-R1-29-77 and -86: the helper `control` does not read the list of the parts, which has a link with the
+  name of the card.
+- TC-R1-108-59, TC-R1-108-88 and TC-R1-55-15: a link that starts an action has the classes of a button.

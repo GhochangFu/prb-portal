@@ -2,7 +2,7 @@
 // candidate summary, in the order of the answer: the drive, the application number ("Not given
 // yet" for a draft), the words of the states and the last change (IST). Each value is a React text
 // child (no value is HTML).
-import { DataTable } from '@prb/ui';
+import { ConsoleTable } from '@prb/ui';
 import type { ReactElement } from 'react';
 import type { HelpdeskApplication } from '../../lib/admin-api.server';
 import { applicationStateWord, formatTime, paymentStateWord } from '../../lib/helpdesk-view';
@@ -16,8 +16,9 @@ export function ApplicationTable({
   if (applications.length === 0) return <p>{HELPDESK_TEXT.noApplications}</p>;
   const columns = HELPDESK_TEXT.applicationColumns;
   return (
-    <DataTable
+    <ConsoleTable
       caption={HELPDESK_TEXT.applicationsHeading}
+      captionHidden
       columns={[
         { key: 'drive', label: columns.drive },
         { key: 'applicationNo', label: columns.applicationNo },

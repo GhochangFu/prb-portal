@@ -2,7 +2,7 @@
 // the value after. No cell shows raw JSON or a list index: an object or a list is a short text, a
 // fee is in rupees (formatFee), a date-time is in IST (formatIstDateTime), and a Bengali text is in
 // an element with lang="bn".
-import { DataTable } from '@prb/ui';
+import { ConsoleTable } from '@prb/ui';
 import type { ReactElement, ReactNode } from 'react';
 import type { CompareChange, CompareView } from '../../lib/admin-api.server';
 import { formatChangeValue, formatFee, formatIstDateTime } from '../../lib/drive-view';
@@ -73,7 +73,7 @@ export function ChangeTable({
   to: number;
 }): ReactElement {
   return (
-    <DataTable
+    <ConsoleTable
       caption={DRIVE_TEXT.changesCaption(DRIVE_WORDS.section[section], from, to)}
       columns={[
         { key: 'item', label: DRIVE_TEXT.itemColumn },

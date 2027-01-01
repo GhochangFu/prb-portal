@@ -21,9 +21,9 @@ function GroupList({ group }: { group: ProfileGroupView }): ReactElement {
     return <p className="helpdesk-empty">{HELPDESK_TEXT.notGiven}</p>;
   }
   return (
-    <dl>
+    <dl className="rb-console-rows">
       {group.rows.map((row) => (
-        <div key={row.key} className="rb-review-row helpdesk-profile-row">
+        <div key={row.key} className="helpdesk-profile-row">
           <dt>{row.label}</dt>
           <dd>
             <DataText text={row.value} />
@@ -31,7 +31,7 @@ function GroupList({ group }: { group: ProfileGroupView }): ReactElement {
         </div>
       ))}
       {group.groups.map((inner) => (
-        <div key={inner.key} className="rb-review-row helpdesk-profile-row helpdesk-group-row">
+        <div key={inner.key} className="helpdesk-profile-row helpdesk-group-row">
           <dt>{inner.title}</dt>
           <dd>
             <GroupList group={inner} />
@@ -46,12 +46,10 @@ export function ProfileView({ profile }: { profile: unknown }): ReactElement {
   const groups = profileGroups(profile);
   if (groups.length === 0) return <p>{HELPDESK_TEXT.notGiven}</p>;
   return (
-    <div className="helpdesk-profile">
+    <div className="helpdesk-profile rb-console-details">
       {groups.map((group) => (
-        <div key={group.key} className="rb-review">
-          <div className="rb-review-head">
-            <h3 className="helpdesk-profile-title">{group.title}</h3>
-          </div>
+        <div key={group.key} className="rb-console-detail">
+          <h3 className="helpdesk-profile-title">{group.title}</h3>
           <GroupList group={group} />
         </div>
       ))}

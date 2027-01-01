@@ -5,7 +5,7 @@
 // gives 404 with no call to the admin group. The console decides only which forms it shows: the
 // admin group checks each action again, and writes the audit event of each read. The notice and
 // the form errors come from the query (closed lists).
-import { PageStrip } from '@prb/ui';
+import { DetailCard, DetailGrid, PageStrip } from '@prb/ui';
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
@@ -80,78 +80,49 @@ function DataText({ text }: { text: string }): ReactNode {
   return lang === undefined ? text : <span lang={lang}>{text}</span>;
 }
 
-function Rows({ rows }: { rows: readonly { label: string; value: ReactNode }[] }): ReactElement {
-  return (
-    <dl>
-      {rows.map((row) => (
-        <div key={row.label} className="rb-review-row">
-          <dt>{row.label}</dt>
-          <dd>{row.value}</dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
-
-function Section({
-  id,
-  title,
-  children,
-}: {
-  id: string;
-  title: string;
-  children: ReactNode;
-}): ReactElement {
-  return (
-    <section className="rb-review" aria-labelledby={id}>
-      <div className="rb-review-head">
-        <h2 id={id}>{title}</h2>
-      </div>
-      {children}
-    </section>
-  );
-}
-
 function Decision({ pair }: { pair: DuplicatePairAnswer }): ReactElement {
   const { decision } = pair;
   return (
-    <Section id="decision-heading" title={DUPLICATE_TEXT.decisionHeading}>
-      {decision === null ? (
-        <Rows rows={[{ label: DUPLICATE_TEXT.decision, value: DUPLICATE_TEXT.noDecision }]} />
-      ) : (
-        <Rows
-          rows={[
-            { label: DUPLICATE_TEXT.decision, value: decisionWord(decision.decision) },
-            { label: DUPLICATE_TEXT.decidedBy, value: <DataText text={decision.decidedBy.name} /> },
-            { label: DUPLICATE_TEXT.decidedAt, value: formatIst(decision.decidedAt) },
-            {
-              label: DUPLICATE_TEXT.reason,
-              value:
-                decision.reason === null ? (
-                  DUPLICATE_TEXT.notGiven
-                ) : (
-                  <DataText text={decision.reason} />
-                ),
-            },
-          ]}
-        />
-      )}
-    </Section>
+    <DetailCard
+      id="decision"
+      title={DUPLICATE_TEXT.decisionHeading}
+      rows={
+        decision === null
+          ? [{ label: DUPLICATE_TEXT.decision, value: DUPLICATE_TEXT.noDecision }]
+          : [
+              { label: DUPLICATE_TEXT.decision, value: decisionWord(decision.decision) },
+              {
+                label: DUPLICATE_TEXT.decidedBy,
+                value: <DataText text={decision.decidedBy.name} />,
+              },
+              { label: DUPLICATE_TEXT.decidedAt, value: formatIst(decision.decidedAt) },
+              {
+                label: DUPLICATE_TEXT.reason,
+                value:
+                  decision.reason === null ? (
+                    DUPLICATE_TEXT.notGiven
+                  ) : (
+                    <DataText text={decision.reason} />
+                  ),
+              },
+            ]
+      }
+    />
   );
 }
 
 function Unlink({ unlink }: { unlink: NonNullable<DuplicatePairAnswer['unlink']> }): ReactElement {
   return (
-    <Section id="unlink-heading" title={DUPLICATE_TEXT.unlinkHeading}>
-      <Rows
-        rows={[
-          { label: DUPLICATE_TEXT.unlinkedBy, value: <DataText text={unlink.unlinkedBy.name} /> },
-          { label: DUPLICATE_TEXT.unlinkedAt, value: formatIst(unlink.unlinkedAt) },
-          { label: DUPLICATE_TEXT.reasonCode, value: reasonCodeWord(unlink.reasonCode) },
-          { label: DUPLICATE_TEXT.reason, value: <DataText text={unlink.reason} /> },
-        ]}
-      />
-    </Section>
+    <DetailCard
+      id="unlinked"
+      title={DUPLICATE_TEXT.unlinkHeading}
+      rows={[
+        { label: DUPLICATE_TEXT.unlinkedBy, value: <DataText text={unlink.unlinkedBy.name} /> },
+        { label: DUPLICATE_TEXT.unlinkedAt, value: formatIst(unlink.unlinkedAt) },
+        { label: DUPLICATE_TEXT.reasonCode, value: reasonCodeWord(unlink.reasonCode) },
+        { label: DUPLICATE_TEXT.reason, value: <DataText text={unlink.reason} /> },
+      ]}
+    />
   );
 }
 
@@ -173,41 +144,47 @@ function Forms({
     formError?.form === action ? formError.errors : undefined;
   if (actions.includes('confirm') || actions.includes('refuse')) {
     return (
-      <section aria-labelledby="decide-heading">
-        <h2 id="decide-heading">{DUPLICATE_TEXT.decideHeading}</h2>
-        {actions.includes('confirm') ? (
-          <PairActionForm
-            url={url}
-            action="confirm"
-            token={tokenOf('confirm')}
-            id="confirm-reason"
-            fieldLabel={DUPLICATE_TEXT.reasonConfirm}
-            label={DUPLICATE_TEXT.confirm}
-            variant="primary"
-            serverErrors={errorsOf('confirm')}
-            queue={queue}
-          />
-        ) : null}
-        {actions.includes('refuse') ? (
-          <PairActionForm
-            url={url}
-            action="refuse"
-            token={tokenOf('refuse')}
-            id="refuse-reason"
-            fieldLabel={DUPLICATE_TEXT.reasonRefuse}
-            label={DUPLICATE_TEXT.refuse}
-            variant="secondary"
-            serverErrors={errorsOf('refuse')}
-            queue={queue}
-          />
-        ) : null}
-      </section>
+      <DetailCard id="decide" title={DUPLICATE_TEXT.decideHeading}>
+        <DetailGrid>
+          {actions.includes('confirm') ? (
+            <PairActionForm
+              url={url}
+              action="confirm"
+              token={tokenOf('confirm')}
+              id="confirm-reason"
+              fieldLabel={DUPLICATE_TEXT.reasonConfirm}
+              label={DUPLICATE_TEXT.confirm}
+              variant="primary"
+              serverErrors={errorsOf('confirm')}
+              queue={queue}
+            />
+          ) : null}
+          {actions.includes('refuse') ? (
+            <DetailCard tone="danger">
+              <PairActionForm
+                url={url}
+                action="refuse"
+                token={tokenOf('refuse')}
+                id="refuse-reason"
+                fieldLabel={DUPLICATE_TEXT.reasonRefuse}
+                label={DUPLICATE_TEXT.refuse}
+                variant="danger"
+                serverErrors={errorsOf('refuse')}
+                queue={queue}
+              />
+            </DetailCard>
+          ) : null}
+        </DetailGrid>
+      </DetailCard>
     );
   }
   if (actions.includes('unlink')) {
     return (
-      <section aria-labelledby="unlink-form-heading">
-        <h2 id="unlink-form-heading">{DUPLICATE_TEXT.unlinkFormHeading}</h2>
+      <DetailCard
+        headingId="unlink-form-heading"
+        title={DUPLICATE_TEXT.unlinkFormHeading}
+        tone="danger"
+      >
         <PairActionForm
           url={url}
           action="unlink"
@@ -219,7 +196,7 @@ function Forms({
           serverErrors={errorsOf('unlink')}
           queue={queue}
         />
-      </section>
+      </DetailCard>
     );
   }
   return null;
@@ -254,21 +231,18 @@ export default async function DuplicatePairPage({
       <p>
         <a href={back}>{DUPLICATE_TEXT.backToQueue}</a>
       </p>
-      <div className="rb-review">
-        <Rows
-          rows={[
-            { label: DUPLICATE_TEXT.state, value: stateWord(pair.status, pair.unlink !== null) },
-            { label: DUPLICATE_TEXT.detected, value: formatIst(pair.detectedAt) },
-            { label: DUPLICATE_TEXT.score, value: scoreText(pair.score) },
-          ]}
-        />
-      </div>
+      <DetailCard
+        rows={[
+          { label: DUPLICATE_TEXT.state, value: stateWord(pair.status, pair.unlink !== null) },
+          { label: DUPLICATE_TEXT.detected, value: formatIst(pair.detectedAt) },
+          { label: DUPLICATE_TEXT.score, value: scoreText(pair.score) },
+        ]}
+      />
       {/* No name on this section: the table region of DataTable has the same name (the caption),
           and 2 landmarks with 1 name break the axe rule landmark-unique. */}
-      <section>
-        <h2 id="accounts-heading">{DUPLICATE_TEXT.accountsHeading}</h2>
+      <DetailCard headingId="accounts-heading" named={false} title={DUPLICATE_TEXT.accountsHeading}>
         <PairTable rows={pairRows(pair)} />
-      </section>
+      </DetailCard>
       <ReopenedNote pair={pair} />
       <Decision pair={pair} />
       {pair.unlink === null ? null : <Unlink unlink={pair.unlink} />}
