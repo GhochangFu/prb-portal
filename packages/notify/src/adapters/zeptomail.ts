@@ -10,7 +10,7 @@
 // cause. The adapter never logs.
 import { PermanentSendError, TransientSendError } from '../errors.js';
 import { HTTP_ANSWER_MAX_BYTES, HTTP_TIMEOUT_MS, postJson } from './http-post.js';
-import type { EmailAdapter, EmailMessage } from './types.js';
+import { EMAIL_FROM_NAME, type EmailAdapter, type EmailMessage } from './types.js';
 
 // The time limit of the full call: the connection, the headers and the body.
 export const ZEPTOMAIL_TIMEOUT_MS = HTTP_TIMEOUT_MS;
@@ -42,7 +42,7 @@ function statusError(status: number): Error {
 
 function requestBody(message: EmailMessage): string {
   return JSON.stringify({
-    from: { address: message.from },
+    from: { address: message.from, name: EMAIL_FROM_NAME },
     to: [{ email_address: { address: message.to } }],
     subject: message.subject,
     textbody: message.text,

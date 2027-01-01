@@ -24,6 +24,7 @@ import { withBotCheck } from '../../lib/bot-check.client';
 import { useHydrated } from '../../lib/use-hydrated';
 import { useUnmountSignal } from '../../lib/use-unmount-signal';
 import { AccountFrame } from './AccountFrame';
+import { EmailCodeHint } from './EmailCodeHint';
 import { FormAlert, HelpLine, NoScriptNotice, StatusLine, StepHeading } from './FormParts';
 import { at, type AccountErrorMessage } from './messages';
 import { useDocumentTitle } from './useDocumentTitle';
@@ -321,6 +322,7 @@ export function ContactRequestFlow(props: { lang: Lang; helpline: string }): Rea
               resendToken={state.sendId}
               onResend={resend}
             />
+            <EmailCodeHint lang={lang} />
             {pairError === undefined ? null : (
               <p id={pairError} className="rb-error-msg">
                 <Icon name="alert" />

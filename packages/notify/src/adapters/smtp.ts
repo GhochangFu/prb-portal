@@ -7,7 +7,7 @@
 import { createTransport } from 'nodemailer';
 import type { SMTPTransportOptions } from 'nodemailer';
 import { PermanentSendError, TransientSendError } from '../errors.js';
-import type { EmailAdapter } from './types.js';
+import { EMAIL_FROM_NAME, type EmailAdapter } from './types.js';
 
 // The time limits of the connection and of a quiet socket.
 const CONNECTION_TIMEOUT_MS = 5000;
@@ -69,7 +69,7 @@ export function createSmtpEmailAdapter(options: {
       let info: { messageId: string };
       try {
         info = await transport.sendMail({
-          from: message.from,
+          from: { address: message.from, name: EMAIL_FROM_NAME },
           to: message.to,
           subject: message.subject,
           text: message.text,

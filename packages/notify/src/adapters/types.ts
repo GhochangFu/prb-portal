@@ -14,8 +14,13 @@ export interface SmsMessage {
   registered: boolean;
 }
 
+// The name that a candidate sees as the sender of each e-mail (R1-163), as in the legacy system. The
+// address comes from EMAIL_FROM.
+export const EMAIL_FROM_NAME = 'West Bengal Police Recruitment Board';
+
 export interface EmailMessage {
   to: string;
+  // The address only. The adapters add EMAIL_FROM_NAME.
   from: string;
   subject: string;
   text: string;

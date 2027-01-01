@@ -1407,6 +1407,9 @@ message names the other.
 
 #### ZeptoMail
 
+Each e-mail shows the sender name "West Bengal Police Recruitment Board" (`EMAIL_FROM_NAME`, also with
+`smtp`) and the address of `EMAIL_FROM`.
+
 The adapter sends `POST <ZEPTOMAIL_API_URL>/v1.1/email` with the header
 `Authorization: Zoho-enczapikey <key>`. The body has only the plain text, and click and open
 tracking are off. The adapter follows no redirect. The time limit of a call is 10 s, and the adapter

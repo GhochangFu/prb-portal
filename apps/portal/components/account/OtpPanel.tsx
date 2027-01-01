@@ -5,6 +5,7 @@ import { Button, OtpInput, type Lang } from '@prb/ui';
 import { type ReactElement, type SyntheticEvent, useEffect, useState } from 'react';
 import { formatWait } from '../../lib/account-format';
 import { useHydrated } from '../../lib/use-hydrated';
+import { EmailCodeHint } from './EmailCodeHint';
 import { StatusLine } from './FormParts';
 import { at } from './messages';
 import type { OtpControl } from './useOtp';
@@ -20,8 +21,10 @@ export function OtpPanel(props: {
   /** The masked recipient; undefined: `hint` shows and no "Sent to". */
   sentTo?: string;
   hint?: string;
+  /** The code goes to an e-mail address: the line of EmailCodeHint shows. */
+  byEmail?: boolean;
 }): ReactElement | null {
-  const { lang, control, idPrefix, action, sentTo, hint } = props;
+  const { lang, control, idPrefix, action, sentTo, hint, byEmail = false } = props;
   const { state } = control;
   const hydrated = useHydrated();
   const boxesKey = `${String(state.sendId)}:${String(control.clearCount)}`;
@@ -97,6 +100,7 @@ export function OtpPanel(props: {
           })}
         </p>
       )}
+      {byEmail ? <EmailCodeHint lang={lang} /> : null}
       <StatusLine id={`${idPrefix}-otp-status`}>{status}</StatusLine>
       <p className="rb-sr" aria-live="polite">
         {control.resendNotice}
