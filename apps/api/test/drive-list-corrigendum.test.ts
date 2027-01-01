@@ -5,10 +5,8 @@ import { DEFAULT_DRIVES_ROOT, recordDriveConfig } from '@prb/drive-config';
 import {
   approveRecheck,
   approveVersion,
-  collectRecheck,
-  planPublish,
+  readMarker,
   prepareVersion,
-  storeRecheck,
 } from '@prb/drive-config/publish';
 import type { CentralTables, Trx } from '@prb/drive-config/publish';
 import {
@@ -16,6 +14,7 @@ import {
   corrigendum,
   editedVersionFiles,
   fakeApplicationSource,
+  runRecheck,
   seedPublishStaff,
 } from '@prb/drive-config/test-support';
 import type { Kysely } from 'kysely';
@@ -105,23 +104,14 @@ describe('the drive list with a corrigendum', () => {
         now,
       }),
     );
-    const plan = await planPublish(db, { driveCode, version });
-    if (!plan.ok || plan.kind !== 'corrigendum') throw new Error('no corrigendum plan');
-    const run = await collectRecheck(fakeApplicationSource({ [driveCode]: [] }), {
+    const source = fakeApplicationSource({ [driveCode]: [] });
+    const made = await runRecheck(db, (fn) => step(db, fn), source, {
       driveCode,
-      oldConfig: plan.oldConfig,
-      newConfig: plan.newConfig,
+      version,
+      actorId: staff.preparer,
+      now,
     });
-    await step(db, (trx) =>
-      storeRecheck(trx, {
-        driveCode,
-        version,
-        actorId: staff.preparer,
-        now,
-        run,
-        expect: { kind: 'corrigendum' },
-      }),
-    );
+    if (!made.ok) throw new Error(made.code);
 
     const c = await w.c();
     const p1 = await cand(w, c, P1_VALUES);
@@ -146,7 +136,7 @@ describe('the drive list with a corrigendum', () => {
         actorId: staff.prbAdmin,
         reason: null,
         now,
-        marker: run.marker,
+        marker: await readMarker(source, driveCode, version),
       }),
     );
 

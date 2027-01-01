@@ -5,13 +5,15 @@ import { DEFAULT_DRIVES_ROOT, readDriveFiles, recordDriveConfig } from '@prb/dri
 import {
   approveRecheck,
   approveVersion,
-  collectRecheck,
-  planPublish,
+  readMarker,
   prepareVersion,
-  storeRecheck,
 } from '@prb/drive-config/publish';
 import type { CentralTables, Trx } from '@prb/drive-config/publish';
-import { fakeApplicationSource, seedPublishStaff } from '@prb/drive-config/test-support';
+import {
+  fakeApplicationSource,
+  runRecheck,
+  seedPublishStaff,
+} from '@prb/drive-config/test-support';
 import { withAudit } from '@prb/audit';
 import { APP as APP_LOGIN, sqlState, withAdmin, withLogin } from '@prb/test-world';
 import type { Kysely } from 'kysely';
@@ -92,23 +94,14 @@ async function publishW2WithApproval(w: SubmitWorld): Promise<void> {
       now,
     }),
   );
-  const plan = await planPublish(db, { driveCode: DBW, version: 2 });
-  if (!plan.ok || plan.kind !== 'corrigendum') throw new Error('no corrigendum plan');
-  const run = await collectRecheck(fakeApplicationSource({ [DBW]: [] }), {
+  const source = fakeApplicationSource({ [DBW]: [] });
+  const made = await runRecheck(db, (fn) => step(db, fn), source, {
     driveCode: DBW,
-    oldConfig: plan.oldConfig,
-    newConfig: plan.newConfig,
+    version: 2,
+    actorId: staff.preparer,
+    now,
   });
-  await step(db, (trx) =>
-    storeRecheck(trx, {
-      driveCode: DBW,
-      version: 2,
-      actorId: staff.preparer,
-      now,
-      run,
-      expect: { kind: 'corrigendum' },
-    }),
-  );
+  if (!made.ok) throw new Error(made.code);
   await step(db, (trx) =>
     approveRecheck(trx, {
       driveCode: DBW,
@@ -116,7 +109,7 @@ async function publishW2WithApproval(w: SubmitWorld): Promise<void> {
       actorId: staff.prbAdmin,
       reason: null,
       now,
-      marker: run.marker,
+      marker: await readMarker(source, DBW, 2),
     }),
   );
 }

@@ -483,6 +483,10 @@ export function useHelpdeskWorld(): () => HelpdeskWorld {
       await c.query('delete from public.staff_account');
       const codes = [...HELPDESK_DRIVES];
       await c.query(
+        'delete from public.drive_config_recheck_mark where recheck_id in (select id from public.drive_config_recheck where drive_code = any($1::text[]))',
+        [codes],
+      );
+      await c.query(
         'delete from public.drive_config_recheck_item where recheck_id in (select id from public.drive_config_recheck where drive_code = any($1::text[]))',
         [codes],
       );

@@ -2,9 +2,9 @@
 // §8.4 corrigendum points 1 to 5, §10, §14, §16): the publish of a version after a published
 // version reads the applications through the port and stores the re-check list; the published
 // version does not change until a PRB admin approves the list. A PRB admin approves or refuses the
-// list. The port gives only `page`, and the API changes no application.
+// list. The port only reads, so the API changes no application.
 import { DEFAULT_DRIVES_ROOT } from '@prb/drive-config';
-import type { ApplicationSource } from '@prb/drive-config/publish';
+import type { ApplicationSource, SourceRow } from '@prb/drive-config/publish';
 import { listReadyDrives } from '@prb/drive-config/read';
 import {
   CODE,
@@ -15,7 +15,6 @@ import {
 import type { RecheckApplication } from '@prb/drives';
 import type request from 'supertest';
 import { describe, expect, expectTypeOf, it } from 'vitest';
-import { NO_APPLICATIONS } from '../src/drive-publish/application-source.js';
 import {
   usePublishWorld,
   versionOf,
@@ -195,7 +194,11 @@ describe('publish of a corrigendum', () => {
       fee_changed: 4,
       other_version: 0,
       marker_count: 6,
-      marker_last_id: 'A-0006',
+      marker_sum: '6',
+      total: 6,
+      cancelled: 0,
+      undecided: 1,
+      late: 0,
       decided_by: null,
     });
     const fee = (applicationId: string, status: string, channel: string, old: number): Row => ({
@@ -222,12 +225,16 @@ describe('publish of a corrigendum', () => {
       published_by: w.account('SA1').account.id,
     });
     expect(w.fake.calls).toStrictEqual([
-      { driveCode: CODE, afterId: null, limit: 1000 },
-      { driveCode: CODE, afterId: 'A-0006', limit: 1000 },
+      { driveCode: CODE, afterId: 0, limit: 1000 },
+      { driveCode: CODE, afterId: 6, limit: 1000 },
     ]);
 
+    // R1-92: the start of the run and the complete list.
     const after = await w.auditCounts();
-    expect(after.event - before.event).toBe(1);
+    expect(after.event - before.event).toBe(2);
+    expect(await eventsFor(w, 'drive_config.recheck_started', CODE, 2)).toMatchObject([
+      { new_value: { total: 6 } },
+    ]);
     const events = await eventsFor(w, 'drive_config.published', CODE, 2);
     expect(events).toHaveLength(1);
     const [event] = events as [Row];
@@ -244,6 +251,7 @@ describe('publish of a corrigendum', () => {
       drive_config_publish: 1,
       drive_config_recheck: 1,
       drive_config_recheck_item: 4,
+      drive_config_recheck_mark: 1,
     });
 
     const list = await w.send('SA1', 'get', versionsOf(CODE));
@@ -259,6 +267,10 @@ describe('publish of a corrigendum', () => {
       notEligible: 0,
       feeChanged: 4,
       otherVersion: 0,
+      total: 6,
+      cancelled: 0,
+      undecided: 1,
+      late: 0,
     });
     expect(await readyVersion(w, CODE)).toBe(1);
   });
@@ -380,11 +392,13 @@ describe('publish of a corrigendum', () => {
       (_, index) => `B-${String(index + 1).padStart(5, '0')}`,
     );
     w.fake.set(CODE, ids.map(copyOfA1));
+    const rows = await w.fake.page(CODE, { afterId: 0, limit: 2501 });
+    const idOf = (count: number): number => rows[count - 1]?.id ?? 0;
     w.fake.calls.length = 0;
     const res = await post(w, 'SA1', CODE, 2, 'publish');
     expectRecheck(res, CODE, 2, { checked: 2501, notEligible: 0, feeChanged: 2501 });
     expect(w.fake.calls).toStrictEqual(
-      [null, 'B-01000', 'B-02000', 'B-02501'].map((afterId) => ({
+      [0, ...[1000, 2000, 2501].map((count) => idOf(count))].map((afterId) => ({
         driveCode: CODE,
         afterId,
         limit: 1000,
@@ -417,17 +431,25 @@ describe('publish of a corrigendum', () => {
     expect(await readyVersion(w, SI)).toBe(2);
   });
 
-  const BROKEN: [string, (limit: number) => RecheckApplication[]][] = [
-    ['(a) A-0001 2 times', () => [copyOfA1('A-0001'), copyOfA1('A-0001')]],
-    ['(b) an applicationId that is empty', () => [copyOfA1('')]],
+  const rowOf0 = (id: number, applicationId = `B-${String(id)}`): SourceRow => ({
+    id,
+    applicationId,
+    status: 'submitted',
+    configVersion: 1,
+    channel: 'online',
+    mark: 1,
+    cancelled: false,
+    at: null,
+    valuesFor: () => ({}),
+  });
+  const BROKEN: [string, (limit: number) => SourceRow[]][] = [
+    ['(a) 1 row 2 times', () => [rowOf0(1), rowOf0(1)]],
+    ['(b) an applicationId that is empty', () => [rowOf0(1, '')]],
     [
       '(c) 1001 entries for the limit 1000',
-      (limit) =>
-        Array.from({ length: limit + 1 }, (_, index) =>
-          copyOfA1(`B-${String(index + 1).padStart(5, '0')}`),
-        ),
+      (limit) => Array.from({ length: limit + 1 }, (_, index) => rowOf0(index + 1)),
     ],
-    ['(d) a wrong order', () => [copyOfA1('A-0002'), copyOfA1('A-0001')]],
+    ['(d) a wrong order', () => [rowOf0(2), rowOf0(1)]],
   ];
 
   it.each(BROKEN)('TC-R1-29-49 a port that breaks its contract: %s', async (_label, page) => {
@@ -435,18 +457,19 @@ describe('publish of a corrigendum', () => {
     await w.g2();
     await w.cookie('SA1');
     w.fake.override((_code, options) => Promise.resolve(page(options.limit)));
-    const before = await w.snapshot();
     const res = await post(w, 'SA1', CODE, 2, 'publish');
     expectError(res, 500, 'internal_error');
     const lines = eventsOf(w.M, 'recheck_port_invalid');
     expect(lines).toHaveLength(1);
     expect(lines[0]).toMatchObject({ driveCode: CODE, requestId: res.headers['x-request-id'] });
     const log = w.M.logs.lines.join('\n');
-    for (const value of ['Sk. Rahaman', 'শেখ রহমান', '1999-06-15', 'A-0001', 'B-00001']) {
+    for (const value of ['Sk. Rahaman', 'শেখ রহমান', '1999-06-15', 'A-0001', 'B-1']) {
       expect(log).not.toContain(value);
       expect(res.text).not.toContain(value);
     }
-    await w.nothingChanged(before);
+    // R1-92: the run is there as failed, with no entry.
+    expect(await recheckRows(w)).toMatchObject([{ state: 'failed', failure: 'internal' }]);
+    expect(await itemRows(w)).toStrictEqual([]);
     expect(await rowOf(w, CODE, 2)).toMatchObject({ state: 'approved' });
   });
 });
@@ -465,18 +488,17 @@ describe('the PRB admin decides the re-check list', () => {
     onlyPages();
     expect(await readyVersion(w, CODE)).toBe(1);
 
-    // The type of the port has only the method page (tsc checks the key set), and the port object
-    // too.
-    expectTypeOf<keyof ApplicationSource>().toEqualTypeOf<'page'>();
-    const port: ApplicationSource = NO_APPLICATIONS;
-    expect(Object.keys(port)).toStrictEqual(['page']);
+    // The port has only reads (tsc checks the key set).
+    expectTypeOf<keyof ApplicationSource>().toEqualTypeOf<'page' | 'rows' | 'sums' | 'marks'>();
 
     await approveRecheck(w, CODE, 2);
     onlyPages();
-    // The applications of the fake port are the same as before (read last: it adds 1 call).
-    expect(await w.fake.page(CODE, { afterId: null, limit: 1000 })).toStrictEqual(
-      recheckTestApplications(),
+    // The applications of the fake port are the same as before.
+    const rows = await w.fake.page(CODE, { afterId: 0, limit: 1000 });
+    expect(rows.map((row) => row.applicationId)).toStrictEqual(
+      recheckTestApplications().map((entry) => entry.applicationId),
     );
+    expect(rows.every((row) => row.configVersion === 1 && row.mark === 1)).toBe(true);
   });
 
   it('TC-R1-29-44 the PRB admin approves the list', async () => {
@@ -721,6 +743,11 @@ describe('the PRB admin decides the re-check list', () => {
       notEligibleCount: 2,
       feeChangedCount: 0,
       otherVersionCount: 0,
+      total: 6,
+      cancelled: 0,
+      undecided: 1,
+      late: 0,
+      changedSince: 0,
       notEligible: [
         {
           applicationId: 'A-0003',
@@ -833,7 +860,7 @@ describe('the PRB admin decides the re-check list', () => {
       ['stale', 6],
       ['awaiting_approval', 7],
     ]);
-    expect((await w.auditCounts()).event - counts.event).toBe(1);
+    expect((await w.auditCounts()).event - counts.event).toBe(2);
     const events = await eventsFor(w, 'drive_config.published', CODE, 2);
     const last = events.at(-1);
     expect(last).toMatchObject({
