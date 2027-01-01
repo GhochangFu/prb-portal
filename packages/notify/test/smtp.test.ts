@@ -116,6 +116,8 @@ describe('createSmtpEmailAdapter', () => {
     expect(message?.Text.trim()).toBe(TEXT);
     expect(message?.To.map((to) => to.Address)).toEqual(['known@example.test']);
     expect(message?.From.Address).toBe('no-reply@prb.example.test');
+    // TC-R1-163-07: the name that the candidate sees as the sender.
+    expect(message?.From.Name).toBe('West Bengal Police Recruitment Board');
   });
 
   it('TC-R1-05-54 (adapter) a stopped mail server gives a transient error with no detail', async () => {
