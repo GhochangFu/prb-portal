@@ -550,6 +550,30 @@ describe('the withdraw of an approved version (R1-56)', () => {
     );
   }
 
+  it('TC-R1-161-38 (page) the list of the parts has each card of the page, in each state', async () => {
+    const seen = new Set<string>();
+    for (const staff of [SA1, SA2, PA1]) {
+      for (const view of [
+        ...STATES,
+        { ...VIEW, recheck: { state: 'approved', madeAt: '2026-12-08T04:30:00.000Z' } },
+      ]) {
+        const html = await pageHtml(staff, view);
+        const list =
+          /<nav[^>]*aria-label="Parts of this page"[^>]*>(.*?)<\/nav>/.exec(html)?.[1] ?? '';
+        const links = Array.from(list.matchAll(/href="#([^"]+)"/g), (m) => m[1] ?? '');
+        const cards = Array.from(
+          html.matchAll(/<section class="rb-console-detail[^"]*" id="([^"]+)"/g),
+          (m) => m[1] ?? '',
+        );
+        expect(links, view.state).toEqual(cards);
+        for (const id of cards) seen.add(id);
+      }
+    }
+    expect([...seen].sort()).toEqual(
+      ['actions', 'candidates', 'details', 'files', 'recheck', 'seat-matrix', 'withdraw'].sort(),
+    );
+  });
+
   // The HTML of the form whose hidden action is `action`, or undefined.
   function formHtml(html: string, action: string): string | undefined {
     return Array.from(html.matchAll(/<form[^>]*>.*?<\/form>/g), (match) => match[0]).find((form) =>

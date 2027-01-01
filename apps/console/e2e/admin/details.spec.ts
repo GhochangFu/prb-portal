@@ -56,6 +56,29 @@ function touching(page: Page): Promise<string[]> {
   });
 }
 
+/** The links to an action that do not look like a button. A link back to a list may be plain. */
+function plainActions(page: Page): Promise<string[]> {
+  return page.evaluate(() =>
+    Array.from(document.querySelectorAll<HTMLAnchorElement>('main :is(p, li) > a'))
+      .filter(
+        (link) =>
+          link.textContent === link.parentElement?.textContent &&
+          !link.classList.contains('rb-btn') &&
+          link.closest('.rb-notice, .rb-errsum, nav, table') === null &&
+          link.hash === '' &&
+          !/^(Back to |All versions |New search|Go (back )?to )/.test(link.textContent),
+      )
+      .map((link) => link.textContent),
+  );
+}
+
+/** The cells of the body that stay at the top of the scroll box: only the heading may stay. */
+function stickyRows(page: Page): Promise<number> {
+  return page
+    .locator('main tbody th')
+    .evaluateAll((all) => all.filter((e) => getComputedStyle(e).position === 'sticky').length);
+}
+
 async function checkDetails(page: Page, name: string, path: string): Promise<void> {
   await page.setViewportSize(DESKTOP);
   const answer = await page.goto(path);
@@ -63,6 +86,8 @@ async function checkDetails(page: Page, name: string, path: string): Promise<voi
   await settle(page);
   expect.soft(await outsideCards(page), `${name}: not in a card`).toEqual([]);
   expect.soft(await touching(page), `${name}: too near`).toEqual([]);
+  expect.soft(await plainActions(page), `${name}: not a button`).toEqual([]);
+  expect.soft(await stickyRows(page), `${name}: sticky rows`).toBe(0);
   await checkWidths(page, name);
 }
 
@@ -160,6 +185,8 @@ test('TC-R1-161-37 the page of 1 pair and of 1 held application', async ({
     const hold = await holds.seedHold({ heldName: 'অনন্যা মণ্ডল', validName: 'ANANYA MONDAL' });
     const page = await signedIn(browser, world, 'SA1');
     await checkDetails(page, 'pair', `/duplicates/${q.Q1}`);
+    await page.goto(`/duplicates/${q.Q1}`);
+    await expect(page.locator('.rb-console-danger .rb-btn-danger')).toHaveText(/^Refuse/);
     await checkDetails(page, 'hold', `/holds/${HOLD_DRIVE}/${hold}`);
     // The held and the valid application are side by side.
     const tops = await page
@@ -364,9 +391,12 @@ test('TC-R1-161-40 a dangerous action has a red button in a card with a red edge
   try {
     for (const path of [
       `/drives/${CODE}/versions/2`,
+      // The same page after the approval: now it has the withdraw.
+      `/drives/${CODE}/versions/2?approved`,
       actionPath(world.seeded('PU1').id, 'disable'),
       `/contact-changes/candidates/${ids.A1}/lock`,
     ]) {
+      if (path.endsWith('?approved')) await world.driveApprove(CODE, 2, 'SA3');
       await page.goto(path);
       const button = page.locator('main .rb-btn-danger');
       await expect(button, path).toHaveCount(1);
@@ -375,6 +405,14 @@ test('TC-R1-161-40 a dangerous action has a red button in a card with a red edge
       await expect(card.locator('textarea'), path).toBeVisible();
       const red = await button.evaluate((e) => getComputedStyle(e).backgroundColor);
       expect(await card.evaluate((e) => getComputedStyle(e).borderLeftColor), path).toBe(red);
+      // A button that is off, or whose form is sent, is not red.
+      const off = await button.evaluate((e) => {
+        e.setAttribute('aria-disabled', 'true');
+        const { backgroundColor } = getComputedStyle(e);
+        e.removeAttribute('aria-disabled');
+        return backgroundColor;
+      });
+      expect(off, path).not.toBe(red);
       // On a phone it has the width of its form, as each other button.
       await page.setViewportSize(V390);
       const width = (selector: string): Promise<number> =>
