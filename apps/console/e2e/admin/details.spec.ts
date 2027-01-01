@@ -23,7 +23,7 @@ const CODE = 'kp_cons_2024';
 /** Each heading, form and table of the page is in a card. */
 function outsideCards(page: Page): Promise<string[]> {
   return page.evaluate(() => {
-    const cards = '.rb-console-detail, .rb-panel, .rb-notice, .rb-errsum, .draft-seat-post';
+    const cards = '.rb-console-detail, .rb-console-table, .rb-panel, .rb-notice, .rb-errsum';
     const found: string[] = [];
     for (const part of document.querySelectorAll('main :is(h2, form, .rb-table-wrap)')) {
       if (part.closest(cards) === null && part.querySelector(cards) === null) {
@@ -37,12 +37,32 @@ function outsideCards(page: Page): Promise<string[]> {
   });
 }
 
+/** The boxes that are 1 below the other with less than 12 px between them. */
+function touching(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const boxes = '.rb-console-detail, .rb-console-table, .rb-panel, .rb-notice, .rb-console-strip';
+    const found: string[] = [];
+    for (const box of document.querySelectorAll<HTMLElement>(`main :is(${boxes})`)) {
+      const next = box.nextElementSibling;
+      if (!(next instanceof HTMLElement) || next.offsetHeight === 0) continue;
+      const gap = next.getBoundingClientRect().top - box.getBoundingClientRect().bottom;
+      if (gap > -1 && gap < 11.5) {
+        found.push(
+          `${String(Math.round(gap))}px: ${box.className} - ${next.textContent.slice(0, 30)}`,
+        );
+      }
+    }
+    return found;
+  });
+}
+
 async function checkDetails(page: Page, name: string, path: string): Promise<void> {
   await page.setViewportSize(DESKTOP);
   const answer = await page.goto(path);
   expect(answer?.status(), path).toBe(200);
   await settle(page);
   expect.soft(await outsideCards(page), `${name}: not in a card`).toEqual([]);
+  expect.soft(await touching(page), `${name}: too near`).toEqual([]);
   await checkWidths(page, name);
 }
 
@@ -69,6 +89,14 @@ test('TC-R1-161-37 the pages of a drive, of a version and of its publish', async
     ] as const) {
       await checkDetails(page, name, path);
     }
+    // The link of a version is on 1 line, also with large text.
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await page.goto(`/drives/${CODE}`);
+    await page.evaluate(() => {
+      document.documentElement.setAttribute('data-text-size', '120');
+    });
+    const link = page.getByRole('link', { name: 'View version 1', exact: true });
+    expect(await link.evaluate((e) => e.getClientRects().length)).toBe(1);
     await world.driveApprove(S1.code, 2, 'SA3');
     await checkDetails(page, 'version-approved', `/drives/${S1.code}/versions/2`);
     await checkDetails(page, 'publish', `/drives/${S1.code}/versions/2/publish`);
@@ -98,6 +126,19 @@ test('TC-R1-161-37 the pages of a configuration draft', async ({ browser, world 
     ] as const) {
       await checkDetails(page, name, path);
     }
+    // The 2 dates are side by side, and the forms of the parts are as wide as the other cards.
+    await page.setViewportSize(DESKTOP);
+    await page.goto(good);
+    await settle(page);
+    const box = (selector: string): Promise<{ y: number; width: number }> =>
+      page.locator(selector).evaluate((e) => {
+        const { y, width } = e.getBoundingClientRect();
+        return { y: Math.round(y), width: Math.round(width) };
+      });
+    expect((await box('#dates-opensAt')).y).toBe((await box('#dates-closesAt')).y);
+    expect((await box('.draft-part:has(#dates)')).width).toBe(
+      (await box('main > .rb-console-detail:has(#check)')).width,
+    );
   } finally {
     await page.context().close();
     await drafts.reset();
@@ -216,6 +257,7 @@ test('TC-R1-161-38 each link of the list goes to its part, and the header does n
     [1440, 900, '100', true],
     [1440, 900, '100', false],
     [1024, 768, '120', true],
+    [768, 1024, '120', true],
     [390, 844, '100', true],
     [320, 640, '120', true],
   ] as const) {
@@ -240,6 +282,11 @@ test('TC-R1-161-38 each link of the list goes to its part, and the header does n
       const cards = page.locator('main section.rb-console-detail[id]');
       expect(await links.count(), at).toBe(await cards.count());
       expect(await links.count(), at).toBeGreaterThanOrEqual(5);
+      // No link is outside the screen: the list does not slide.
+      const last = await links.evaluateAll((all) =>
+        Math.max(...all.map((link) => Math.round(link.getBoundingClientRect().right))),
+      );
+      expect(last, at).toBeLessThanOrEqual(width);
       for (const link of await links.all()) {
         const id = ((await link.getAttribute('href')) ?? '').slice(1);
         await link.focus();
@@ -255,7 +302,7 @@ test('TC-R1-161-38 each link of the list goes to its part, and the header does n
         expect(covered, `${at}: ${id}`).toBe(false);
       }
       // On a wide screen the list stays at the right side; the last part does not move it away.
-      if (width >= 1024) {
+      if (width >= 768) {
         await expect(list, at).toBeInViewport({ ratio: 1 });
         const box = await list.boundingBox();
         const card = await cards.last().boundingBox();
@@ -294,6 +341,10 @@ test('TC-R1-161-39 the short fields are side by side on a desktop and 1 below th
       expect(await top(first), path).toBeLessThan(await top(second));
       expect(await height(first), path).toBeGreaterThanOrEqual(44);
     }
+    // The reason is not too near to the names above it.
+    const bottom = (await top('add-nameBn')) + (await height('add-nameBn'));
+    const label = (await page.locator('label[for="add-reason"]').boundingBox())?.y ?? 0;
+    expect(label - bottom).toBeGreaterThanOrEqual(12);
   } finally {
     await page.context().close();
   }
@@ -319,11 +370,17 @@ test('TC-R1-161-40 a dangerous action has a red button in a card with a red edge
       await page.goto(path);
       const button = page.locator('main .rb-btn-danger');
       await expect(button, path).toHaveCount(1);
-      const card = page.locator('.rb-console-danger', { has: button });
+      const card = page.locator('.rb-console-danger', { has: page.locator('.rb-btn-danger') });
       await expect(card, path).toBeVisible();
       await expect(card.locator('textarea'), path).toBeVisible();
       const red = await button.evaluate((e) => getComputedStyle(e).backgroundColor);
       expect(await card.evaluate((e) => getComputedStyle(e).borderLeftColor), path).toBe(red);
+      // On a phone it has the width of its form, as each other button.
+      await page.setViewportSize(V390);
+      const width = (selector: string): Promise<number> =>
+        card.locator(selector).evaluate((e) => Math.round(e.getBoundingClientRect().width));
+      expect(await width('.rb-btn-danger'), path).toBe(await width('textarea'));
+      await page.setViewportSize(DESKTOP);
     }
   } finally {
     await page.context().close();
