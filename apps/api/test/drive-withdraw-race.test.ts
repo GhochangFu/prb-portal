@@ -47,13 +47,14 @@ async function countOf(w: PublishWorld, actions: readonly string[]): Promise<num
 }
 
 // The counts of kp_cons_2024: the re-check lists of version 2, the withdrawn rows and the rows in
-// progress.
+// progress. R1-92: a withdraw between the start and the end of a background run ends the run as
+// `failed`, so no list exists. A run that stays `running` counts.
 async function counts(
   w: PublishWorld,
 ): Promise<{ rechecks: number; withdrawn: number; open: number }> {
   return w.central(async (c) => {
     const result = await c.query<{ rechecks: number; withdrawn: number; open: number }>(
-      "select (select count(*)::int from public.drive_config_recheck where drive_code = $1 and to_version = 2) as rechecks, (select count(*)::int from public.drive_config_publish where drive_code = $1 and state = 'withdrawn') as withdrawn, (select count(*)::int from public.drive_config_publish where drive_code = $1 and state in ('prepared', 'approved', 'awaiting_recheck')) as open",
+      "select (select count(*)::int from public.drive_config_recheck where drive_code = $1 and to_version = 2 and state <> 'failed') as rechecks, (select count(*)::int from public.drive_config_publish where drive_code = $1 and state = 'withdrawn') as withdrawn, (select count(*)::int from public.drive_config_publish where drive_code = $1 and state in ('prepared', 'approved', 'awaiting_recheck')) as open",
       [CODE],
     );
     const row = result.rows[0];
