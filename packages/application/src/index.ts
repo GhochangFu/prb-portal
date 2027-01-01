@@ -21,6 +21,7 @@ export {
 } from './number.js';
 export { checklistOf } from './checklist.js';
 export { DECLARATION_CHOICE_ITEM, DEFAULT_DECLARATION_SETS, declarationOf } from './declaration.js';
+export { serviceGroupOf } from '@prb/eligibility';
 export { applicationColumnsOf, formValuesOf } from './record.js';
 export type { ApplicationColumns, FormColumns } from './record.js';
 export { parseDraftPdfBody, parseDraftPdfConfirmBody } from './draft-pdf-body.js';

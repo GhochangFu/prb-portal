@@ -10,7 +10,13 @@ export {
   examYearsOf,
 } from './mapping.js';
 export type { DriveValues, ExamYearLevel, ExamYears, ProfileFacts } from './mapping.js';
-export { SERVICE_GROUP_CODES, STANDARD_FIELDS, postPreferenceFieldOf } from './standard-fields.js';
+export {
+  HORIZONTAL_CODES,
+  SERVICE_GROUP_CODES,
+  STANDARD_FIELDS,
+  postPreferenceFieldOf,
+  serviceGroupOf,
+} from './standard-fields.js';
 export { MAX_RUNS, precheckDrive } from './precheck.js';
 export type { PrecheckResult, PrecheckRule } from './precheck.js';
 export { canStartOf, orderDrives, windowOf } from './window.js';

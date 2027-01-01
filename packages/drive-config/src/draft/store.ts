@@ -216,16 +216,20 @@ export async function readDraftFiles(
   };
 }
 
-/** The opening time of the highest version of each drive. A version with no such text is left out. */
-export async function listDriveOpenings(db: Db): Promise<{ driveCode: string; opensAt: string }[]> {
+/** The age date of the highest version of each drive. A version with no such text is left out. */
+export async function listDriveAgeDates(
+  db: Db,
+): Promise<{ driveCode: string; ageReferenceDate: string }[]> {
   const result = await sql<{
     drive_code: string;
     content: string;
   }>`select distinct on (drive_code) drive_code, content from drive_config_version
     order by drive_code, version desc`.execute(db);
   return result.rows
-    .map((row) => ({ driveCode: row.drive_code, opensAt: draftBasic(row.content).opensAt }))
-    .filter(({ opensAt }) => opensAt !== '');
+    .map(({ drive_code: driveCode, content }) => {
+      return { driveCode, ageReferenceDate: draftBasic(content).ageReferenceDate };
+    })
+    .filter(({ ageReferenceDate }) => ageReferenceDate !== '');
 }
 
 interface SourceVersion {

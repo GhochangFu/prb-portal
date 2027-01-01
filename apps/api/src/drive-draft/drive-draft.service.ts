@@ -29,7 +29,7 @@ import {
   draftOtherParts,
   draftSeatMatrix,
   draftWarnings,
-  listDriveOpenings,
+  listDriveAgeDates,
   listOpenDrafts,
   moveDraftVersion,
   readDraft,
@@ -164,10 +164,13 @@ function requestOf(request: SendView, names: Names): DraftRequest {
   };
 }
 
-// The start of the application numbers of a drive, or null when the opening time has no year.
-function numberStart(driveCode: string, opensAt: string): { prefix: string; year: number } | null {
+// The start of the application numbers of a drive, or null when the age date has no year.
+function numberStart(
+  driveCode: string,
+  ageReferenceDate: string,
+): { prefix: string; year: number } | null {
   try {
-    return { prefix: applicationPrefixOf(driveCode), year: driveYearOf({ opensAt }) };
+    return { prefix: applicationPrefixOf(driveCode), year: driveYearOf({ ageReferenceDate }) };
   } catch {
     return null;
   }
@@ -175,12 +178,12 @@ function numberStart(driveCode: string, opensAt: string): { prefix: string; year
 
 // Each other drive whose application numbers have the same start (planner decision P8).
 async function prefixWarnings(db: Db, draft: DraftRow): Promise<PrefixWarning[]> {
-  const own = numberStart(draft.driveCode, draftBasic(draft.config).opensAt);
+  const own = numberStart(draft.driveCode, draftBasic(draft.config).ageReferenceDate);
   if (own === null) return [];
   const warnings: PrefixWarning[] = [];
-  for (const { driveCode, opensAt } of await listDriveOpenings(db)) {
+  for (const { driveCode, ageReferenceDate } of await listDriveAgeDates(db)) {
     if (driveCode === draft.driveCode) continue;
-    const other = numberStart(driveCode, opensAt);
+    const other = numberStart(driveCode, ageReferenceDate);
     if (other?.prefix === own.prefix && other.year === own.year) {
       warnings.push({ code: 'same_application_prefix', drive: driveCode, prefix: own.prefix });
     }

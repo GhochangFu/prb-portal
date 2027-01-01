@@ -17,7 +17,7 @@ export {
   DRAFT_LIMITS,
   acceptResults,
   discardDraft,
-  listDriveOpenings,
+  listDriveAgeDates,
   listOpenDrafts,
   moveDraftVersion,
   readDraft,

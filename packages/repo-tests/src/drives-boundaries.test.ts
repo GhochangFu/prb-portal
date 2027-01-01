@@ -260,7 +260,7 @@ describe('boundaries of @prb/drives and @prb/drive-config', () => {
       'draftOtherParts',
       'draftSeatMatrix',
       'draftWarnings',
-      'listDriveOpenings',
+      'listDriveAgeDates',
       'listOpenDrafts',
       'moveDraftVersion',
       'readDraft',

@@ -254,6 +254,34 @@ describe('legacyDocumentModelOf', () => {
     }
   });
 
+  it('TC-R1-164-03 the watermark has the service group of the horizontal category', () => {
+    const codes = ['none', 'exsm', 'agni', 'msp', 'nco', 'hgnvf'];
+    const letter = (values: DraftValues) => {
+      const base = { ...F1.values };
+      delete base.service_group;
+      const view = legacyView({ ...F1, values: { ...base, ...values } }, (config) => {
+        (config.rules as { form: { fields: unknown[] } }).form.fields.push({
+          id: 'horizontal',
+          section: 'service',
+          type: 'pick_list',
+          label: { en: 'Horizontal category', bn: 'অনুভূমিক শ্রেণি' },
+          required: false,
+          options: codes.map((code) => ({ code, label: { en: code, bn: code } })),
+        });
+      });
+      const model = legacyDocumentModelOf(view, { formTitle: FT1, checksumKey: K1 });
+      return model.watermark_tiles[0]?.text.at(-2);
+    };
+    expect(letter({})).toBe('N');
+    expect(letter({ horizontal: 'exsm' })).toBe('E');
+    expect(letter({ horizontal: 'hgnvf' })).toBe('H');
+    for (const horizontal of ['none', 'agni', 'msp', 'nco']) {
+      expect(letter({ horizontal }), horizontal).toBe('N');
+    }
+    // A drive with the field service_group does not change.
+    expect(letter({ service_group: 'V', horizontal: 'exsm' })).toBe('V');
+  });
+
   it('TC-R1-76-26 the dates of the legacy form', () => {
     expect(legacyDateTimeOf(F1.submittedAt)).toBe('10 Mar 2026 12:00:00');
     expect(legacyDateTimeOf('2026-03-10T18:29:59.000Z')).toBe('10 Mar 2026 23:59:59');

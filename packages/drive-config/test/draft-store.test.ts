@@ -12,7 +12,7 @@ import {
   discardDraft,
   draftBasic,
   draftWarnings,
-  listDriveOpenings,
+  listDriveAgeDates,
   listOpenDrafts,
   readDraft,
   readDraftFiles,
@@ -730,15 +730,16 @@ describe('the reads for the warnings', () => {
     expect(await warnings()).toContain('source_years');
   });
 
-  it('TC-R1-108-46 (store) the opening of the highest version of each drive', async () => {
-    const opensAt = async (code: string) => draftBasic((await sourceOf(code)).content).opensAt;
+  it('TC-R1-108-46 (store) the age date of the highest version of each drive', async () => {
+    const ageDate = async (code: string) =>
+      draftBasic((await sourceOf(code)).content).ageReferenceDate;
     // A draft is not a recorded version.
     await started();
-    const openings = await listDriveOpenings(first);
-    expect(openings.filter(({ driveCode }) => driveCode !== NO_SET)).toStrictEqual([
-      { driveCode: CODE, opensAt: OPENS_3 },
-      { driveCode: 'kp_si_2023', opensAt: await opensAt('kp_si_2023') },
+    const dates = await listDriveAgeDates(first);
+    expect(dates.filter(({ driveCode }) => driveCode !== NO_SET)).toStrictEqual([
+      { driveCode: CODE, ageReferenceDate: await ageDate(CODE) },
+      { driveCode: 'kp_si_2023', ageReferenceDate: await ageDate('kp_si_2023') },
     ]);
-    expect(openings).toHaveLength(3);
+    expect(dates).toHaveLength(3);
   });
 });
