@@ -120,6 +120,7 @@ describe('the support of the test world', () => {
       '0040_drive_official_pdf',
       '0041_profile_obc_community',
       '0042_account_identity_change',
+      '0044_recheck_run',
     ]);
     expect(await history(DRIVE)).toEqual([
       '0001_standard_schema',

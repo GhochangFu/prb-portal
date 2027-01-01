@@ -159,6 +159,15 @@ const ADMIN_ONLY = [
   ...insertColumns('drive_official_pdf', 'sha256', 'uploaded_by', 'issued_at'),
   ...update('drive_official_pdf', 'state', 'refusal_code', 'checked_at', 'approved_by'),
   ...update('drive_official_pdf', 'approved_at', 'ended_by', 'ended_at', 'end_reason'),
+  // The background run of a re-check and the check of the late applications (R1-92).
+  ...insert('drive_config_recheck_mark'),
+  ...update('drive_config_recheck_mark', 'marks'),
+  ...update('drive_config_recheck', 'total', 'checked', 'not_eligible', 'fee_changed', 'cancelled'),
+  ...update('drive_config_recheck', 'undecided', 'late', 'marker_count', 'marker_last_id'),
+  ...update('drive_config_recheck', 'marker_sum', 'heartbeat_at', 'failure'),
+  ...update('drive_config_recheck_item', 'status', 'channel', 'age_result', 'failed_rules'),
+  ...update('drive_config_recheck_item', 'old_fee_paise', 'old_fee_code', 'new_fee_paise'),
+  ...update('drive_config_recheck_item', 'new_fee_code', 'difference_paise', 'dropped'),
 ];
 
 // ---- The rights of the process that records a sent draft (R1-108, migration 0038). ----

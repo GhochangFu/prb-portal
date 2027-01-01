@@ -202,6 +202,8 @@ describe('withAudit', () => {
         drive_config_publish: both,
         drive_config_recheck: both,
         drive_config_recheck_item: both,
+        // R1-92: only prb_admin (TC-R1-92-11 in @prb/db).
+        drive_config_recheck_mark: [],
         // R1-108: only the 2 logins prb_admin and prb_recorder (TC-R1-108-108 in @prb/db).
         drive_config_record_request: [],
         drive_config_test_set: ['SELECT'],
@@ -251,6 +253,7 @@ describe('withAudit', () => {
         drive_config_publish: [],
         drive_config_recheck: [],
         drive_config_recheck_item: [],
+        drive_config_recheck_mark: [],
         drive_config_record_request: [],
         drive_config_test_set: [],
         drive_config_version: [],

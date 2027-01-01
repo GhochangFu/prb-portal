@@ -394,6 +394,7 @@ describe('R1-42 all audited tables (the guard)', () => {
         'drive_config_publish',
         'drive_config_recheck',
         'drive_config_recheck_item',
+        'drive_config_recheck_mark',
         'drive_config_record_request',
         'drive_config_test_set',
         'drive_config_version',

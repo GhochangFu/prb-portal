@@ -514,6 +514,7 @@ describe('R1-42 each audited table records the person', () => {
         'drive_config_publish',
         'drive_config_recheck',
         'drive_config_recheck_item',
+        'drive_config_recheck_mark',
         'drive_config_test_set',
         'drive_config_version',
         // R1-131: its foreign key to drive_database.

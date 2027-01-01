@@ -15,16 +15,14 @@ import { draftWritersOf } from '../src/draft/writers.js';
 import { recordDriveConfig } from '../src/index.js';
 import {
   approveRecheck,
+  readMarker,
   approveVersion,
-  collectRecheck,
-  planPublish,
   prepareVersion,
   publishFirst,
   readVersionConfig,
   recheckApproverRefusal,
   refuseRecheck,
   refuseVersion,
-  storeRecheck,
   versionOrigin,
   withdrawVersion,
 } from '../src/publish-entry.js';
@@ -33,7 +31,9 @@ import {
   editedVersionFiles,
   fakeApplicationSource,
   recheckTestApplications,
+  runRecheck,
 } from '../src/test-support/index.js';
+import type { RunStep } from '../src/test-support/index.js';
 import { fullFee } from './support/draft.js';
 import { good, hashOf, names, startDraftWorld } from './support/draft-world.js';
 import type { DraftWorld } from './support/draft-world.js';
@@ -281,29 +281,10 @@ describe('the re-check of a corrigendum', () => {
     actorId: string,
     applications = recheckTestApplications(),
   ): Promise<RecheckMarker> {
-    const plan = good(await planPublish(w.first, { driveCode: CODE, version }));
-    if (plan.kind === 'first') {
-      throw new Error('no corrigendum');
-    }
-    const { oldConfig, newConfig } = plan;
-    const run = await collectRecheck(fakeApplicationSource({ [CODE]: applications }), {
-      driveCode: CODE,
-      oldConfig,
-      newConfig,
-    });
-    const input = {
-      driveCode: CODE,
-      version,
-      actorId,
-      now: NOW,
-      run,
-      expect:
-        plan.kind === 'renew'
-          ? { kind: 'renew' as const, stored: plan.stored }
-          : { kind: 'corrigendum' as const },
-    };
-    good(await w.step(actorId, (trx) => storeRecheck(trx, input)));
-    return run.marker;
+    const source = fakeApplicationSource({ [CODE]: applications });
+    const step: RunStep = (fn) => w.step(actorId, fn);
+    good(await runRecheck(w.first, step, source, { driveCode: CODE, version, actorId, now: NOW }));
+    return readMarker(source, CODE, version);
   }
 
   /** Version 1 is live; version 2 from a draft of SA2 waits for its re-check. */
@@ -341,7 +322,7 @@ describe('the re-check of a corrigendum', () => {
     const before = await publishRows();
     await w.refused(() => recheck(version, w.sa2, marker), CHANGED.code);
     // The rule comes before the other checks: the marker, and the state of the drive.
-    await w.refused(() => recheck(version, w.sa2, { count: 0, lastId: null }), CHANGED.code);
+    await w.refused(() => recheck(version, w.sa2, { count: 0, sum: 0 }), CHANGED.code);
     expect(await publishRows()).toStrictEqual(before);
     expect(await recheck(version, w.pa1, marker)).toMatchObject({ ok: true, state: 'published' });
   });
@@ -357,7 +338,7 @@ describe('the re-check of a corrigendum', () => {
     await w.refused(() => recheck(2, id(), marker), TOOK_PART);
     // The case of the ID does not matter, and the rule comes before the check of the marker.
     await w.refused(() => recheck(2, id().toUpperCase(), marker), TOOK_PART);
-    await w.refused(() => recheck(2, id(), { count: 0, lastId: null }), TOOK_PART);
+    await w.refused(() => recheck(2, id(), { count: 0, sum: 0 }), TOOK_PART);
     expect(await publishRows()).toStrictEqual(before);
   });
 

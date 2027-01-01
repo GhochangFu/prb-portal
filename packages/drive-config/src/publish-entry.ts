@@ -2,8 +2,8 @@
 // prb_admin login (R1-29, R1-108). The API imports this subpath and `/read` only, so it does not get the code
 // of `record` (design §16).
 export {
-  approveRecheck,
   approveVersion,
+  approverOfRecheck,
   compareVersions,
   listDriveStates,
   listVersions,
@@ -16,9 +16,18 @@ export {
   refuseRecheck,
   refuseVersion,
   runTestCandidates,
-  storeRecheck,
   withdrawVersion,
 } from './publish/store.js';
+export {
+  approveRecheck,
+  beatRecheck,
+  failRecheck,
+  finishRecheck,
+  readOpenMarks,
+  readRecheckRun,
+  startRecheck,
+  writeRecheckItems,
+} from './publish/recheck-store.js';
 export {
   RECHECK_EXPORT_BATCH,
   findRecheckExport,
@@ -39,27 +48,40 @@ export type {
 } from './publish/seat-matrix-view.js';
 export {
   RECHECK_PAGE_SIZE,
+  RecheckApplicationUnreadable,
   RecheckPairRefused,
   RecheckPortInvalid,
   RecheckSourceUnavailable,
+  RecheckStopped,
+  RecheckVersionUnreadable,
+  collectLate,
   collectRecheck,
-  readRecheckMarker,
+  readMarker,
 } from './publish/recheck-run.js';
+export type { RecheckConfigs } from './publish/recheck-run.js';
+export { MARK_CHUNK } from './publish/recheck-marks.js';
 export type {
   ApplicationSource,
   CompareSections,
   Db,
   DriveStateEntry,
+  LateRun,
   LoadedDriveConfig,
+  OpenRecheckMarks,
   Outcome,
   PublishPlan,
   PublishState,
+  RecheckEntry,
   RecheckExpectation,
+  RecheckFailure,
   RecheckMarker,
   RecheckRun,
+  RecheckRunView,
   RecheckState,
   RecheckView,
   Refusal,
+  SourceRow,
+  SourceSums,
   TestCandidateReport,
   Trx,
   VersionEntry,

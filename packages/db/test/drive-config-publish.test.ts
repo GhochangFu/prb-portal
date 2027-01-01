@@ -24,7 +24,7 @@ import {
   sha256,
   type Run,
 } from './support/publish-rows.js';
-import { startWorld, type World } from './support/world.js';
+import { ADMIN_PASSWORD, startWorld, type World } from './support/world.js';
 
 const DRIVE = 'kp_cons_2024';
 const TABLES = [
@@ -79,6 +79,14 @@ const COLUMNS: Record<string, [string, string, boolean][]> = {
     ['decided_by', 'uuid', true],
     ['decided_at', 'timestamp with time zone', true],
     ['reason', 'text', true],
+    // R1-92 (0044): the background run, the counts and the marks.
+    ['total', 'integer', true],
+    ['cancelled', 'integer', false],
+    ['undecided', 'integer', false],
+    ['late', 'integer', false],
+    ['marker_sum', 'bigint', false],
+    ['heartbeat_at', 'timestamp with time zone', true],
+    ['failure', 'text', true],
   ],
   drive_config_recheck_item: [
     ['recheck_id', 'bigint', false],
@@ -93,6 +101,7 @@ const COLUMNS: Record<string, [string, string, boolean][]> = {
     ['new_fee_paise', 'bigint', true],
     ['new_fee_code', 'text', true],
     ['difference_paise', 'bigint', true],
+    ['dropped', 'boolean', false],
   ],
 };
 
@@ -364,6 +373,104 @@ describe('R1-29 the central tables of the configuration publish', () => {
       return result.rows.map((r) => r.version);
     });
     expect(versions).toEqual([1, 2]);
+  });
+
+  it('TC-R1-92-10 a list from before, 1 running run of a drive, and the failure codes', async () => {
+    await withCentral(async (client) => {
+      const old = await client.query(
+        'select total, cancelled, undecided, late, marker_sum::int as marker_sum, heartbeat_at, failure from drive_config_recheck where id = $1',
+        [recheckId],
+      );
+      expect(old.rows).toEqual([
+        {
+          total: null,
+          cancelled: 0,
+          undecided: 0,
+          late: 0,
+          marker_sum: 0,
+          heartbeat_at: null,
+          failure: null,
+        },
+      ]);
+      const insert = (state: string, heartbeat: string, failure: string | null): Run => {
+        return (c) =>
+          c.query(
+            `insert into drive_config_recheck (drive_code, from_version, to_version, state, made_at, checked, not_eligible, fee_changed, other_version, marker_count, heartbeat_at, failure) values ($1, 1, 2, $2, now(), 0, 0, 0, 0, 0, ${heartbeat}, $3)`,
+            [DRIVE, state, failure],
+          );
+      };
+      const cases: [string, Run, string][] = [
+        [
+          'a second run',
+          async (c) => {
+            await insert('running', 'now()', null)(c);
+            await insert('running', 'now()', null)(c);
+          },
+          'drive_config_recheck_one_running',
+        ],
+        [
+          'a run with no heartbeat',
+          insert('running', 'null', null),
+          'drive_config_recheck_running_check',
+        ],
+        [
+          'failed with no code',
+          insert('failed', 'now()', null),
+          'drive_config_recheck_failure_check',
+        ],
+        ['another code', insert('failed', 'now()', 'broken'), 'drive_config_recheck_failure_check'],
+        [
+          'a code and no failure',
+          insert('stale', 'now()', 'internal'),
+          'drive_config_recheck_failure_check',
+        ],
+      ];
+      for (const [label, statement, constraint] of cases) {
+        expect((await refusedIn(client, statement)).constraint, label).toBe(constraint);
+      }
+      await inTx(client, insert('failed', 'now()', 'interrupted'));
+    });
+  });
+
+  it('TC-R1-92-11 the rights of the 3 logins on the run, the entries and the marks', async () => {
+    const mark: Run = (c) =>
+      c.query(
+        'insert into drive_config_recheck_mark (recheck_id, chunk, marks) values ($1, 0, $2)',
+        [recheckId, Buffer.alloc(1000)],
+      );
+    const run: Run = (c) =>
+      c.query('update drive_config_recheck set total = 1, late = 1 where id = $1', [recheckId]);
+    const item: Run = (c) => c.query('update drive_config_recheck_item set dropped = true');
+    const read: Run = (c) => c.query('select * from drive_config_recheck_mark');
+
+    await withLogin(world, { user: 'prb_admin', password: ADMIN_PASSWORD }, CENTRAL, async (c) => {
+      await inTx(c, async (trx) => {
+        for (const statement of [mark, run, item, read]) await statement(trx);
+        await trx.query('update drive_config_recheck_mark set marks = $1', [Buffer.alloc(1000, 1)]);
+      });
+      const refused: [string, Run][] = [
+        ['the key of an entry', (t) => t.query("update drive_config_recheck_item set kind = 'x'")],
+        ['the drive', (t) => t.query("update drive_config_recheck set drive_code = 'x'")],
+        ['the versions', (t) => t.query('update drive_config_recheck set to_version = 3')],
+        ['the key of a mark', (t) => t.query('update drive_config_recheck_mark set chunk = 1')],
+        ['delete a mark', (t) => t.query('delete from drive_config_recheck_mark')],
+        ['delete an entry', (t) => t.query('delete from drive_config_recheck_item')],
+        ['delete a list', (t) => t.query('delete from drive_config_recheck')],
+      ];
+      for (const [label, statement] of refused) {
+        expect((await refusedIn(c, statement)).code, label).toBe('42501');
+      }
+    });
+    await asApp(async (c) => {
+      for (const statement of [mark, run, item, read]) {
+        expect((await refusedIn(c, statement)).code).toBe('42501');
+      }
+    });
+    await withCentral(async (c) => {
+      for (const statement of [mark, run, item, read]) {
+        expect((await refusedIn(c, statement, { role: 'prb_read' })).code).toBe('42501');
+      }
+    });
   });
 
   it('TC-R1-29-60 rights, check constraint, owner, and a direct SQL change is audited (Review Focus line 3)', async () => {

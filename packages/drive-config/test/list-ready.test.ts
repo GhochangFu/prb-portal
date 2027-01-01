@@ -8,11 +8,9 @@ import type { Kysely, Transaction } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   approveRecheck,
+  readMarker,
   approveVersion,
-  collectRecheck,
-  planPublish,
   prepareVersion,
-  storeRecheck,
 } from '../src/publish-entry.js';
 import { listReadyDrives } from '../src/read-entry.js';
 import type { CentralTables } from '../src/tables.js';
@@ -20,6 +18,7 @@ import {
   fakeApplicationSource,
   publishForTest,
   recheckTestApplications,
+  runRecheck,
   seedPublishStaff,
 } from '../src/test-support/index.js';
 import { corrigendum, record, removeTrees, thirdVersion, tree } from './support/record.js';
@@ -91,26 +90,15 @@ async function publishCorrigendum(): Promise<void> {
       now: NOW,
     }),
   );
-  const plan = await planPublish(store, { driveCode, version });
-  if (!plan.ok || plan.kind !== 'corrigendum') {
-    throw new Error('no corrigendum plan');
-  }
-  const run = await collectRecheck(fakeApplicationSource({ [CODE]: recheckTestApplications() }), {
+  const source = fakeApplicationSource({ [CODE]: recheckTestApplications() });
+  await runRecheck(store, step, source, {
     driveCode,
-    oldConfig: plan.oldConfig,
-    newConfig: plan.newConfig,
+    version,
+    actorId: staff.preparer,
+    now: NOW,
   });
-  await step((trx) =>
-    storeRecheck(trx, {
-      driveCode,
-      version,
-      actorId: staff.preparer,
-      now: NOW,
-      run,
-      expect: { kind: 'corrigendum' },
-    }),
-  );
   expect(await listReadyDrives(app)).toStrictEqual([{ driveCode: CODE, version: 1 }]);
+  const marker = await readMarker(source, driveCode, version);
   await step((trx) =>
     approveRecheck(trx, {
       driveCode,
@@ -118,7 +106,7 @@ async function publishCorrigendum(): Promise<void> {
       actorId: staff.prbAdmin,
       reason: null,
       now: NOW,
-      marker: run.marker,
+      marker,
     }),
   );
 }

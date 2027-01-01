@@ -354,6 +354,7 @@ describe('R1-42 the migration runner', () => {
         '0040_drive_official_pdf',
         '0041_profile_obc_community',
         '0042_account_identity_change',
+        '0044_recheck_run',
       ],
     });
     const drives = await migrateAllDrives({ url: world.migratorUrl });

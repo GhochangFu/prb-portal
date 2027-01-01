@@ -33,7 +33,10 @@ function kindOf(list: RecheckExportList): 'not_eligible' | 'fee_change' {
   return list === 'fee_changes' ? 'fee_change' : 'not_eligible';
 }
 
-/** The newest re-check list of the version (in each state) and the count of its entries of 1 kind. */
+/**
+ * The newest complete re-check list of the version and the count of its entries of 1 kind. A run that
+ * works or that failed is no list, and a dropped entry does not count (R1-92).
+ */
 export async function findRecheckExport(
   db: Db,
   driveCode: string,
@@ -52,6 +55,7 @@ export async function findRecheckExport(
   }
   const found = await sql<{ id: string }>`select id::text as id from drive_config_recheck
     where drive_code = ${driveCode} and to_version = ${version}
+      and state not in ('running', 'failed')
     order by id desc limit 1`.execute(db);
   const recheckId = found.rows[0]?.id;
   if (recheckId === undefined) {
@@ -59,7 +63,8 @@ export async function findRecheckExport(
   }
   const counted = await sql<{ rows: number }>`select count(*)::int as rows
     from drive_config_recheck_item
-    where recheck_id = ${recheckId}::bigint and kind = ${kindOf(list)}`.execute(db);
+    where recheck_id = ${recheckId}::bigint and kind = ${kindOf(list)}
+      and not dropped`.execute(db);
   return { ok: true, recheckId, rows: counted.rows[0]?.rows ?? 0 };
 }
 
@@ -103,7 +108,8 @@ export async function readRecheckExportItems(
       new_fee_paise::text as new_fee_paise, new_fee_code,
       difference_paise::text as difference_paise
     from drive_config_recheck_item
-    where recheck_id = ${recheckId}::bigint and kind = ${kindOf(list)} ${after}
+    where recheck_id = ${recheckId}::bigint and kind = ${kindOf(list)}
+      and not dropped ${after}
     order by application_id collate "C" limit ${limit}`.execute(db);
   return result.rows.map((row): RecheckExportItem => ({
     applicationId: row.application_id,

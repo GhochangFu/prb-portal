@@ -15,6 +15,10 @@ export interface RecheckApplication {
    * application), so a later re-check gives the same result. Absent: no date is too late.
    */
   day?: string;
+  /** R1-92: the values under the new version. Absent: `values`. */
+  newValues?: Record<string, unknown>;
+  /** R1-92: the day for the new version. Absent: `day`. */
+  newDay?: string;
 }
 
 /** The fee of the channel of an application: the total in paise, or a code. */
@@ -45,6 +49,11 @@ export type RecheckResult =
       checked: number;
       notEligible: RecheckNotEligible[];
       feeChanges: RecheckFeeChange[];
+      /**
+       * R1-92: the IDs of the applications that the new version does not refuse and cannot accept
+       * as they are: a rule has no result, or the form has an error (a new required field).
+       */
+      undecided: string[];
       /** The IDs of the applications of another configuration version. They are not checked. */
       otherVersion: string[];
     }
@@ -84,6 +93,13 @@ function notEligibleNow(before: CandidateResult, after: CandidateResult): boolea
   return after.overall === 'not_eligible' && before.overall !== 'not_eligible';
 }
 
+/** A rule has no result, or the form has an error that the version before did not have. */
+function undecidedNow(before: CandidateResult, after: CandidateResult): boolean {
+  if (after.overall !== 'eligible') return after.overall === 'unknown';
+  const known = new Set(before.fieldErrors.map((error) => `${error.path} ${error.code}`));
+  return after.fieldErrors.some((error) => !known.has(`${error.path} ${error.code}`));
+}
+
 /**
  * The re-check of the applications for a corrigendum (design §8.4 point 2): the applications that
  * are not eligible now and the fee differences, from the old to the new version of 1 drive. Only
@@ -106,6 +122,7 @@ export function recheckApplications(
   }
   const notEligible: RecheckNotEligible[] = [];
   const feeChanges: RecheckFeeChange[] = [];
+  const undecided: string[] = [];
   const otherVersion: string[] = [];
   let checked = 0;
   for (const application of applications) {
@@ -124,9 +141,10 @@ export function recheckApplications(
     const after = evaluateCandidate(
       newConfig.rules,
       applicationId,
-      application.values,
-      application.day,
+      application.newValues ?? application.values,
+      application.newDay ?? application.day,
     );
+    if (undecidedNow(before, after)) undecided.push(applicationId);
     if (notEligibleNow(before, after)) {
       notEligible.push({
         applicationId,
@@ -148,6 +166,7 @@ export function recheckApplications(
     checked,
     notEligible: byId(notEligible),
     feeChanges: byId(feeChanges),
+    undecided: undecided.sort(compareIds),
     otherVersion: otherVersion.sort(compareIds),
   };
 }

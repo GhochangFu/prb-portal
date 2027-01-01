@@ -213,8 +213,7 @@ finish writes the count of the rows that were read.
 `cancelled`, `undecided`, `late` (integer, default 0), `marker_sum bigint default 0`, `heartbeat_at
 timestamptz`, `failure text` (the list of codes, set if and only if `failed`). Unique index `(drive_code)
 where state = 'running'`. `drive_config_recheck_item`: `dropped boolean default false`. New table
-`drive_config_recheck_mark (recheck_id, chunk, marks bytea)`, primary key `(recheck_id, chunk)`, `on
-delete cascade` (only the clean-up of the tests deletes). UPDATE rights for `prb_admin` only: on the new
+`drive_config_recheck_mark (recheck_id, chunk, marks bytea)`, primary key `(recheck_id, chunk)`. UPDATE rights for `prb_admin` only: on the new
 columns, the counts and the marker of the list; on each column of an item that is not in its key; on
 `marks`. The migration goes first: the present release works with the migrated tables. After the first
 run, the present release must not run again: it would show a `running` or `failed` row as a list. The
