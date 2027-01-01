@@ -115,6 +115,19 @@ describe('TC-R1-153-103 the largest application', () => {
     expect(legacyPagesFitOf(legacyPagesWorstText(rules, facts, WIDEST_LETTER))).not.toBeNull();
   });
 
+  it('TC-R1-166-03 the fee lines count only when a fee row of the drive is more than 0', () => {
+    const { rules, facts } = loaded(configOf());
+    const feeOf = (change: Partial<(typeof rules.fee.rows)[number]>): boolean => {
+      const zero = { applicationFee: 0, processingCharge: 0, channels: { online: 0 } };
+      const rows = rules.fee.rows.map((row) => ({ ...row, ...zero, ...change }));
+      return legacyPagesWorstText({ ...rules, fee: { rows } }, facts, 'W').fee;
+    };
+    expect(feeOf({})).toBe(false);
+    expect(feeOf({ applicationFee: 1 })).toBe(true);
+    expect(feeOf({ processingCharge: 1 })).toBe(true);
+    expect(feeOf({ channels: { online: 1 } })).toBe(true);
+  });
+
   it.each([
     ['number 60 and authority 120', { number: 60, authority: 120 }],
     ['authority 200', { number: 30, authority: 200 }],

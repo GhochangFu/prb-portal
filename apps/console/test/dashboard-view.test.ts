@@ -95,6 +95,15 @@ describe('dashboard view functions', () => {
     expect(valueLabel('other', null, undefined)).toBe('Not given');
   });
 
+  it('TC-R1-165-01 a district without a code is an address in another state', () => {
+    expect(valueLabel('district', null)).toBe('Other state');
+    expect(valueLabel('district', '8', 'Darjeeling')).toBe('Darjeeling');
+    expect(valueLabel('district', '999')).toBe('999');
+    for (const dimension of ['state', 'other'] as const) {
+      expect(valueLabel(dimension, null)).toBe('Not given');
+    }
+  });
+
   it('TC-R1-24-67 (function) the figures are only counts of the statistics', () => {
     const figures = figuresOf(KPSI26_BODY);
     expect(figures).toEqual([

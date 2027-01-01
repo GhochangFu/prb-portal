@@ -4,7 +4,13 @@
 import { ConsoleTable, EmptyState, FigureRow, formatNumber, Notice } from '@prb/ui';
 import type { ReactElement, ReactNode } from 'react';
 import type { StatisticCount, StatisticsBody } from '../../lib/admin-api.server';
-import { calculatedText, figuresOf, staleText, valueLabel } from '../../lib/dashboard-view';
+import {
+  calculatedText,
+  figuresOf,
+  staleText,
+  valueLabel,
+  type Dimension,
+} from '../../lib/dashboard-view';
 import { TEXT } from '../../lib/messages';
 import { langOf } from '../../lib/navigation';
 
@@ -14,7 +20,7 @@ export type DashboardState =
 interface TableSpec {
   caption: string;
   label: string;
-  dimension: 'state' | 'other';
+  dimension: Dimension;
   list: (stats: StatisticsBody) => readonly StatisticCount[];
 }
 
@@ -36,7 +42,7 @@ const TABLES: readonly TableSpec[] = [
   {
     caption: 'Applications by district',
     label: 'District',
-    dimension: 'other',
+    dimension: 'district',
     list: (s) => s.byDistrict,
   },
   { caption: 'Applications by post', label: 'Post', dimension: 'other', list: (s) => s.byPost },

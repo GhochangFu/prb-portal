@@ -147,7 +147,7 @@ describe('dashboard figures', () => {
       [
         ['DJL', '120'],
         ['KOL', '42'],
-        ['Not given', '3'],
+        ['Other state', '3'],
       ],
       [
         ['SI', '162'],

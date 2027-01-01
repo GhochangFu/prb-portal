@@ -56,7 +56,7 @@ test('TC-R1-24-53 the dashboard shows the figures, the 6 tables and the time of 
       rows: [
         ['DJL', '120'],
         ['KOL', '42'],
-        ['Not given', '3'],
+        ['Other state', '3'],
       ],
     },
     {

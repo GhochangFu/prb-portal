@@ -3,7 +3,7 @@
 // 1 application can need) and refuses the drive when 1 of them does not fit 2 pages. So a submit or
 // an edit never fails because of the size of the PDF.
 import type { RuleConfig } from '@prb/rules';
-import { documentSetsOf } from './document-sets.js';
+import { applicationPartsOf } from './document-sets.js';
 import type { ErrorList } from './errors.js';
 import {
   DEFAULT_DECLARATION_POINTS,
@@ -19,7 +19,7 @@ import {
   type LegacyPagesText,
   type PageFit,
 } from './legacy-pages.js';
-import type { DriveFacts } from './types.js';
+import type { DriveFacts, PdfLineFacts } from './types.js';
 
 type FormField = RuleConfig['form']['fields'][number];
 
@@ -53,6 +53,14 @@ const LEGACY_POST_FIELD = 'post_option';
 /** The widest text of the list. */
 function widest(texts: readonly string[]): string {
   return texts.reduce((best, text) => (textWidthOf(text) > textWidthOf(best) ? text : best), '');
+}
+
+/** False when each fee row of the drive is 0: then the PDF has no fee lines (R1-166). */
+function hasFee(rules: RuleConfig): boolean {
+  return rules.fee.rows.some(
+    ({ applicationFee, processingCharge, channels }) =>
+      applicationFee + processingCharge > 0 || Object.values(channels).some((charge) => charge > 0),
+  );
 }
 
 /**
@@ -144,7 +152,7 @@ export function legacyPagesWorstText(
     lines,
     languages: 'Bengali, Nepali',
     religion: of(LEGACY_PAGES_WORST.religion),
-    fee: true,
+    fee: hasFee(rules),
     declarations: declarations.map((text, index) => ({ number: legacyItemNumber(index), text })),
     place: of(LEGACY_PAGES_WORST.place),
     documents,
@@ -160,19 +168,36 @@ export function printsDocuments(rules: Pick<RuleConfig, 'documents'>): boolean {
 }
 
 /**
+ * The lines in the order that needs the largest height: each long line beside a short line. A real
+ * application can leave out a line, and then the other lines move 1 place.
+ */
+function highestOrder(text: LegacyPagesText): LegacyPagesText {
+  const widthOf = ({ label, value }: LegacyPagesText['lines'][number]) =>
+    textWidthOf(`${label} : ${value}`);
+  const sorted = [...text.lines].sort((a, b) => widthOf(b) - widthOf(a));
+  const long = sorted.slice(0, Math.ceil(sorted.length / 2));
+  const short = sorted.slice(long.length).reverse();
+  return {
+    ...text,
+    lines: long.flatMap((line, index) => [line, ...short.slice(index, index + 1)]),
+  };
+}
+
+/**
  * The drive check of a legacy form with the table: `legacy_layout_overflow` at `pdf` when a largest
  * application does not fit 2 pages: with ordinary capital letters in 7 points or more, and with the
  * widest letter of the fonts in the last class. So a real candidate has a form that is easy to read,
- * and no application that the form permits fails. R1-156: the table prints only the documents that
- * the answers need, so documents that exclude each other are not counted together.
+ * and no application that the form permits fails. R1-156, R1-166: the PDF prints only the documents
+ * and the lines that the answers need, so parts that exclude each other are not counted together.
  */
 export function checkLegacyPages(rules: RuleConfig, facts: DriveFacts, errors: ErrorList): void {
   const { pdf } = facts;
   if (pdf === undefined) return;
   const readable = (fit: PageFit) => fit === 'f0' || fit === 'f1' || fit === 'f2';
-  const fits = (documents: RuleConfig['documents']): boolean => {
+  const fits = (documents: RuleConfig['documents'], lines: readonly PdfLineFacts[]): boolean => {
+    const part = { ...facts, pdf: { ...pdf, lines: [...lines] } };
     const fitOf = (pattern: string) =>
-      legacyPagesFitOf(legacyPagesWorstText(rules, { ...facts, pdf }, pattern, documents));
+      legacyPagesFitOf(highestOrder(legacyPagesWorstText(rules, part, pattern, documents)));
     const capitals = fitOf(CAPITAL_TEXT);
     return (
       capitals !== null &&
@@ -181,7 +206,10 @@ export function checkLegacyPages(rules: RuleConfig, facts: DriveFacts, errors: E
       fitOf(WIDEST_LETTER) !== null
     );
   };
-  if (!documentSetsOf(rules).every(fits)) errors.add('pdf', 'legacy_layout_overflow');
+  const parts = applicationPartsOf(rules, pdf.lines);
+  if (!parts.every(({ documents, lines }) => fits(documents, lines))) {
+    errors.add('pdf', 'legacy_layout_overflow');
+  }
 }
 
 /**
