@@ -46,15 +46,20 @@ describe('applicationNumberOf', () => {
   });
 
   it('TC-R1-16-06 the year of the drive comes from the drive configuration', () => {
-    // The year of opensAt as written in the drive file (IST), never the clock.
-    expect(driveYearOf({ opensAt: '2024-03-07T00:00:01+05:30' })).toBe(2024);
-    expect(driveYearOf({ opensAt: '2023-09-01T00:00:01+05:30' })).toBe(2023);
-    // 31 December in IST is 31 December, also when the UTC instant is the same day.
-    expect(driveYearOf({ opensAt: '2025-12-31T23:59:59+05:30' })).toBe(2025);
-    expect(driveYearOf({ opensAt: '2026-01-01T00:00:01+05:30' })).toBe(2026);
-    for (const opensAt of ['', 'x', '24-03-07T00:00:01+05:30', '0999-01-01T00:00:00+05:30']) {
-      expectInvalid(() => driveYearOf({ opensAt }), `'${opensAt}'`);
+    // The year of ageReferenceDate as written in the drive file, never the clock.
+    expect(driveYearOf({ ageReferenceDate: '2024-01-01' })).toBe(2024);
+    expect(driveYearOf({ ageReferenceDate: '2023-12-31' })).toBe(2023);
+    for (const ageReferenceDate of ['', 'x', '24-01-01', '0999-01-01']) {
+      expectInvalid(() => driveYearOf({ ageReferenceDate }), `'${ageReferenceDate}'`);
     }
+  });
+
+  it('TC-R1-164-01 a recruitment of 2026 that opens in January 2027 has the year 26', () => {
+    const facts = { opensAt: '2027-01-15T00:01:00+05:30', ageReferenceDate: '2026-01-01' };
+    const year = driveYearOf(facts);
+    expect(applicationNumberOf(applicationPrefixOf('wbp_cons_2026'), year, 1)).toMatch(/^WC26/);
+    expect(applicationNumberOf(applicationPrefixOf('wbp_wsprf_2026'), year, 1)).toMatch(/^WW26/);
+    expect(applicationNumberOf(applicationPrefixOf('efr_rifleman_2027'), year, 1)).toMatch(/^ER26/);
   });
 
   it('TC-R1-16-07 boundaries: no cut, no bad input', () => {

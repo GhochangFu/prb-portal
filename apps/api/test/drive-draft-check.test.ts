@@ -20,6 +20,12 @@ const CENTRAL = 'prb_central';
 const OPENS = '2027-03-01T00:00:01+05:30';
 const CLOSES = '2027-03-31T23:59:59+05:30';
 
+// The age date of the file is also the reference date of the age rules.
+function setAgeDate(config: JsonObject, date: string): void {
+  config.ageReferenceDate = date;
+  (config.rules as { age: JsonObject }).age.referenceDate = date;
+}
+
 // 14 long lines of the legacy PDF: the longest values cannot fit page 2.
 function longPdf(config: JsonObject): void {
   config.templates = { applicationPdf: 'application_pdf_legacy' };
@@ -155,21 +161,26 @@ describe('the check of a draft', () => {
     await putSource(w, {
       code: 'wbp_cons_2027',
       edit: (config) => {
-        config.opensAt = OPENS;
+        setAgeDate(config, '2027-01-01');
       },
     });
     const draft = editor(w, await started(w, { driveCode: 'wbp_clerk_2027' }));
     expect((await draft.check()).warnings).toStrictEqual([
       { code: 'same_application_prefix', drive: 'wbp_cons_2024', prefix: 'WC' },
     ]);
+    // The year comes from the age date, not from the opening time (R1-164).
     await draft.save(dates(draft.body, { opensAt: OPENS, closesAt: CLOSES }));
+    expect((await draft.check()).warnings).toStrictEqual([
+      { code: 'same_application_prefix', drive: 'wbp_cons_2024', prefix: 'WC' },
+    ]);
+    await draft.save(dates(draft.body, { ageReferenceDate: '2027-01-01' }));
     const check = await draft.check();
     expect(check.warnings).toStrictEqual([
       { code: 'same_application_prefix', drive: 'wbp_cons_2027', prefix: 'WC' },
     ]);
     expect(JSON.stringify(check.errors)).not.toContain('prefix');
-    // An opening with no year has no warning.
-    await draft.save(dates(draft.body, { opensAt: '' }));
+    // An age date with no year has no warning.
+    await draft.save(dates(draft.body, { ageReferenceDate: '' }));
     expect((await draft.check()).warnings).toStrictEqual([]);
   });
 });

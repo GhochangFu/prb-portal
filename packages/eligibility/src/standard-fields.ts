@@ -7,6 +7,9 @@ export const STANDARD_FIELDS = {
   post: 'post_option',
   paperLanguage: 'paper_language',
   serviceGroup: 'service_group',
+  /** The 1 list of the horizontal categories of a drive of 2026 (R1-164). It is in place of the
+   *  fields serviceGroup, mspClaim and exemptedCategory. */
+  horizontal: 'horizontal',
   /** The yes/no claim field of the MSP quota (Meritorious Sports Person). Its checklist entry
    *  gives a box of the kind 'sportsPerson' (R1-61 P22). */
   mspClaim: 'msp',
@@ -37,3 +40,19 @@ export const SERVICE_GROUP_CODES = {
   homeGuard: 'H',
   civicVolunteer: 'C',
 } as const;
+
+/** The option codes of the field horizontal that the application record reads (R1-164). */
+export const HORIZONTAL_CODES = {
+  exServiceman: 'exsm',
+  homeGuardOrNvf: 'hgnvf',
+  sportsPerson: 'msp',
+} as const;
+
+/** The value of the field serviceGroup or, when the form has no such value, the service group of the
+ *  horizontal category. Home Guard and NVF are 1 category there: the code of a home guard. */
+export function serviceGroupOf(serviceGroup: unknown, horizontal: unknown): unknown {
+  if (serviceGroup !== undefined && serviceGroup !== null) return serviceGroup;
+  if (horizontal === HORIZONTAL_CODES.exServiceman) return SERVICE_GROUP_CODES.exServiceman;
+  if (horizontal === HORIZONTAL_CODES.homeGuardOrNvf) return SERVICE_GROUP_CODES.homeGuard;
+  return serviceGroup;
+}

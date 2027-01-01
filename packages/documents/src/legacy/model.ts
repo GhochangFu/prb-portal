@@ -4,6 +4,7 @@
 // holds a code and a field name, never a value.
 import {
   communityFieldOf,
+  serviceGroupOf,
   type DeclarationView,
   type DraftAddress,
   type DraftView,
@@ -41,6 +42,7 @@ const FIELD = {
   category: 'category',
   ews: LEGACY_EWS_FIELD,
   serviceGroup: 'service_group',
+  horizontal: 'horizontal',
   serviceYears: 'service_years',
   serviceMonths: 'service_months',
   serviceDays: 'service_days',
@@ -544,7 +546,10 @@ function fixedPartsOf(view: DraftView, options: LegacyModelOptions, levels: read
   // The marks: the codes first, then the watermark, the barcodes and the checksum.
   const gender = legacyCodeOf('gender', read.value(FIELD.gender));
   const category = legacyCodeOf('category', read.value(FIELD.category));
-  const serviceGroup = legacyCodeOf('serviceGroup', read.value(FIELD.serviceGroup));
+  const serviceGroup = legacyCodeOf(
+    'serviceGroup',
+    serviceGroupOf(read.value(FIELD.serviceGroup), read.value(FIELD.horizontal)),
+  );
   const draft = options.draft === true;
   const watermark = draft ? DRAFT_TEXT : watermarkOf({ name, category, dateOfBirth, serviceGroup });
   const barcode = (page: number) =>

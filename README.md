@@ -2857,9 +2857,10 @@ The number is the prefix of the drive, then the 2-digit year of the drive, then 
 `application_no_seq` padded with `0` to 7 digits: `wbp_cons_2024` gives `WC240000001`
 (`applicationNumberOf` of `@prb/application`, the only place of the format; owner decision of
 2026-12-15, OQ1 (c)). The prefix is the first letter of each of the first 2 parts of the drive
-code that start with a letter: `WC`, `WS`, `KC`, `KS`. The year is the year of `opensAt` of the
-drive file, as written in IST (`driveYearOf`); the clock is never used. The number is unique in 1
-drive only.
+code that start with a letter: `WC`, `WS`, `KC`, `KS`. The year is the year of
+`ageReferenceDate` of the drive file (`driveYearOf`, R1-164), thus the year of the recruitment: a
+drive of 2026 that opens in January 2027 has `26`. The clock is never used. The number is unique in
+1 drive only.
 
 **Large drives:** a value up to 9,999,999 gives 11 characters (R1-155, owner decision of 2026-12-30;
 design §9.5 has more than 1,000,000 applications in 1 drive). A larger value makes a longer number:

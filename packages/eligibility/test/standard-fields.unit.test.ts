@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { STANDARD_FIELDS, postPreferenceFieldOf } from '../src/standard-fields.js';
+import { STANDARD_FIELDS, postPreferenceFieldOf, serviceGroupOf } from '../src/standard-fields.js';
 import { DRIVE_CODES, repoDrive } from './support/drives.js';
 
 describe('the standard fields of the application record', () => {
@@ -28,5 +28,16 @@ describe('the standard fields of the application record', () => {
   it('R1-61 P13 P22 the criminal case field and the exempted category field', () => {
     expect(STANDARD_FIELDS.criminalCase).toBe('criminal_case');
     expect(STANDARD_FIELDS.exemptedCategory).toBe('nco');
+  });
+
+  it('TC-R1-164-04 the service group of a horizontal category', () => {
+    expect(serviceGroupOf(undefined, 'exsm')).toBe('E');
+    expect(serviceGroupOf(null, 'hgnvf')).toBe('H');
+    for (const code of ['none', 'agni', 'msp', 'nco', undefined, null, 3]) {
+      expect(serviceGroupOf(undefined, code)).toBeUndefined();
+    }
+    for (const group of ['N', 'C', 'V', 'Q', '']) {
+      expect(serviceGroupOf(group, 'exsm')).toBe(group);
+    }
   });
 });

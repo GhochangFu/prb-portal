@@ -944,6 +944,7 @@ describe('the entries', () => {
       'profileKeyOf',
       'requiredDocumentsOfEdit',
       'sectionStates',
+      'serviceGroupOf',
       'sha256Hex',
       'storedDeclarationsOf',
       'uploadSlotsOf',

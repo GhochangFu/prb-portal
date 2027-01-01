@@ -43,11 +43,13 @@ export function applicationNumberOf(prefix: string, year: number, seq: number): 
 }
 
 /**
- * The year of the drive: the year of `opensAt` of the drive file, as written (IST). The clock is
- * never used. Throws ApplicationNumberError when `opensAt` does not start with a year from 1000.
+ * The year of the drive: the year of `ageReferenceDate` of the drive file (R1-164). It is the year
+ * of the recruitment, also when the window opens in the next year: the 3 drives of 2026 open in
+ * January 2027, and their numbers have 26 (owner decision). The clock is never used. Throws
+ * ApplicationNumberError when `ageReferenceDate` does not start with a year from 1000.
  */
-export function driveYearOf(facts: { opensAt: string }): number {
-  const match = YEAR_OF_DATE.exec(facts.opensAt);
+export function driveYearOf(facts: { ageReferenceDate: string }): number {
+  const match = YEAR_OF_DATE.exec(facts.ageReferenceDate);
   const year = match === null ? Number.NaN : Number(match[1]);
   if (!(year >= 1000)) throw new ApplicationNumberError();
   return year;

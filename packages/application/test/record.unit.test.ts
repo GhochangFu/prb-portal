@@ -64,6 +64,19 @@ const CONS_SPORTS = editedDrive('wbp_cons_2024', (config) => {
   });
 });
 
+// wbp_cons_2024 with the 1 list of the drives of 2026 in place of the claim fields.
+const CONS_HORIZONTAL = editedDrive('wbp_cons_2024', (config) => {
+  const codes = ['none', 'exsm', 'agni', 'msp', 'nco', 'hgnvf'];
+  fieldsOf(config).push({
+    id: 'horizontal',
+    section: 'service',
+    type: 'pick_list',
+    label: { en: 'Horizontal category', bn: 'অনুভূমিক শ্রেণি' },
+    required: true,
+    options: codes.map((code) => ({ code, label: { en: code, bn: code } })),
+  });
+});
+
 function effectiveOf(drive: LoadedDrive, values: Record<string, unknown>) {
   const { effective, result } = effectiveValues(drive.rules, values, P1);
   return { effective, fee: result.fee };
@@ -110,6 +123,24 @@ describe('applicationColumnsOf', () => {
     expect(
       flags({ msp: true, msp_from: '2015-01-01', msp_to: '2018-01-01', service_group: 'N' }),
     ).toEqual([false, false, false, true]);
+  });
+
+  it('TC-R1-164-02 the flags of a drive with 1 list of horizontal categories', () => {
+    const drive = CONS_HORIZONTAL;
+    const flags = (horizontal: string) => {
+      const values: Record<string, unknown> = { ...CONS_VALUES, horizontal };
+      delete values.service_group;
+      const { effective, fee } = effectiveOf(drive, values);
+      const columns = applicationColumnsOf(drive.rules, effective, fee);
+      expect(columns.extraFields.horizontal).toBe(horizontal);
+      return [columns.isExServiceman, columns.isHomeGuard, columns.isCivicVolunteer, columns.isMsp];
+    };
+    expect(flags('exsm')).toEqual([true, false, false, false]);
+    expect(flags('hgnvf')).toEqual([false, true, false, false]);
+    expect(flags('msp')).toEqual([false, false, false, true]);
+    for (const code of ['none', 'agni', 'nco']) {
+      expect(flags(code), code).toEqual([false, false, false, false]);
+    }
   });
 
   it('R1-16 P6 the post column of wbp_si_2024', () => {

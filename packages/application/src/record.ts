@@ -6,13 +6,17 @@
 // preference field of the form (postPreferenceFieldOf of @prb/eligibility, rank 2, 3, ...) up to
 // the first field that is not in the form or has no text value. A preference field after that
 // stays in extra_fields. The flags is_msp and is_sports read their yes/no claim field, which also
-// stays in extra_fields (the flag cannot tell a hidden field from the answer no).
+// stays in extra_fields (the flag cannot tell a hidden field from the answer no). A drive with the 1
+// list `horizontal` has no such fields: the list gives is_ex_serviceman, is_home_guard and is_msp
+// (R1-164).
 import type { CandidateFee } from '@prb/drives';
 import {
+  HORIZONTAL_CODES,
   PROFILE_FIELDS,
   SERVICE_GROUP_CODES,
   STANDARD_FIELDS,
   postPreferenceFieldOf,
+  serviceGroupOf,
 } from '@prb/eligibility';
 import type { RuleConfig } from '@prb/rules';
 import { isDraftValue, ownValue } from './own.js';
@@ -121,14 +125,16 @@ export function applicationColumnsOf(
       extraFields[field.id] = value;
     }
   }
-  const group = values.get(STANDARD_FIELDS.serviceGroup);
+  const horizontal = values.get(STANDARD_FIELDS.horizontal);
+  const group = serviceGroupOf(values.get(STANDARD_FIELDS.serviceGroup), horizontal);
   return {
     ...text,
     postPreferences: text.post === null ? null : [text.post, ...preferences.values()],
     isExServiceman: group === SERVICE_GROUP_CODES.exServiceman,
     isCivicVolunteer: group === SERVICE_GROUP_CODES.civicVolunteer,
     isHomeGuard: group === SERVICE_GROUP_CODES.homeGuard,
-    isMsp: values.get(STANDARD_FIELDS.mspClaim) === true,
+    isMsp:
+      values.get(STANDARD_FIELDS.mspClaim) === true || horizontal === HORIZONTAL_CODES.sportsPerson,
     isSports: values.get(STANDARD_FIELDS.sportsClaim) === true,
     fee: 'rowId' in fee ? (fee.online / 100).toFixed(2) : null,
     extraFields,

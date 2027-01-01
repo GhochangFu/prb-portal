@@ -25,7 +25,8 @@ export const Z_CONF = `${ZW}?section=submitted`;
 export const T_NOFEE = '2021-03-10T06:30:00.000Z';
 export const Z_NAME = 'No-fee test drive 2021';
 export const Z_NAME_BN = 'ফি ছাড়া পরীক্ষামূলক ড্রাইভ ২০২১';
-export const Z_NUMBER = 'TN210000001';
+/** The year of the number is the year of the age date, 2024 (R1-164), not of the moved opening. */
+export const Z_NUMBER = 'TN240000001';
 
 export interface Zero {
   /** Records and publishes Z0 (a second call records nothing). */
