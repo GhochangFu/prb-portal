@@ -56,6 +56,40 @@ create table drive_config_recheck_mark (
 revoke all on drive_config_recheck_mark from public, prb_app, prb_read, prb_otp_dir;
 grant select, insert, update (marks) on drive_config_recheck_mark to prb_admin;
 grant update (total, checked, not_eligible, fee_changed, cancelled, undecided, late, marker_count,
-  marker_last_id, marker_sum, heartbeat_at, failure) on drive_config_recheck to prb_admin;
+  marker_sum, heartbeat_at, failure) on drive_config_recheck to prb_admin;
 grant update (status, channel, age_result, failed_rules, old_fee_paise, old_fee_code,
   new_fee_paise, new_fee_code, difference_paise, dropped) on drive_config_recheck_item to prb_admin;
+
+-- A list with a decision does not change (0012 had no right to change a count or an entry): its
+-- counts, entries and marks are the record of what the PRB admin approved. The rule is for the
+-- service logins; the lock on the list makes it true also against a decision at the same time.
+create function drive_config_recheck_guard() returns trigger
+  language plpgsql security definer set search_path = pg_catalog, pg_temp
+as $$
+declare
+  v_id bigint;
+begin
+  if session_user not in ('prb_admin', 'prb_app') then
+    return new;
+  end if;
+  if tg_table_name = 'drive_config_recheck' then
+    if old.state not in ('running', 'awaiting_approval') then
+      raise exception 'drive_config_recheck_ended' using errcode = '42501';
+    end if;
+    return new;
+  end if;
+  v_id := new.recheck_id;
+  perform 1 from public.drive_config_recheck r
+    where r.id = v_id and r.state in ('running', 'awaiting_approval') for share;
+  if not found then
+    raise exception 'drive_config_recheck_ended' using errcode = '42501';
+  end if;
+  return new;
+end $$;
+revoke all on function drive_config_recheck_guard() from public;
+create trigger drive_config_recheck_guard before update on drive_config_recheck
+  for each row execute function drive_config_recheck_guard();
+create trigger drive_config_recheck_item_guard before update on drive_config_recheck_item
+  for each row execute function drive_config_recheck_guard();
+create trigger drive_config_recheck_mark_guard before insert or update on drive_config_recheck_mark
+  for each row execute function drive_config_recheck_guard();

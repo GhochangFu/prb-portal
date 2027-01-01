@@ -158,7 +158,6 @@ describe('a complete run', () => {
       cancelled: 25,
       undecided: 0,
       sum: 2525,
-      lastId: 2500,
     });
     // Each checked application has a fee difference; no cancelled one has an entry.
     expect(entries).toHaveLength(2475);
@@ -234,6 +233,17 @@ describe('a complete run', () => {
     expect(failed).toMatchObject({ rowIds: [7, 2400], count: 2 });
     // The run read all pages before it failed.
     expect(source.calls).toHaveLength(4);
+    // It wrote no entries after the first bad row.
+    let written = 0;
+    await expect(
+      collect(V1, V2, {
+        emit: (entries) => {
+          written += entries.length;
+          return Promise.resolve();
+        },
+      }),
+    ).rejects.toBeInstanceOf(RecheckApplicationUnreadable);
+    expect(written).toBe(0);
 
     // Row values that throw: also a row that cannot be read, with no text of the error.
     source.set(CODE, copies(1));

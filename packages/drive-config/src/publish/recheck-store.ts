@@ -200,14 +200,14 @@ async function writeCounts(
   recheckId: string,
   marks: MarkBytes,
 ): Promise<{ checked: number; notEligible: number; feeChanged: number }> {
-  const { total, cancelled, undecided, sum, lastId } = totalsOf(marks);
+  const { total, cancelled, undecided, sum } = totalsOf(marks);
   const written = await sql<{
     checked: number;
     not_eligible: number;
     fee_changed: number;
   }>`update drive_config_recheck set total = ${total}, checked = ${total - cancelled},
       cancelled = ${cancelled}, undecided = ${undecided}, marker_count = ${total},
-      marker_sum = ${sum}, marker_last_id = ${lastId === null ? null : String(lastId)},
+      marker_sum = ${sum},
       not_eligible = item.not_eligible, fee_changed = item.fee_changed
     from (select count(*) filter (where kind = 'not_eligible')::int as not_eligible,
         count(*) filter (where kind = 'fee_change')::int as fee_changed
@@ -281,7 +281,18 @@ export async function failRecheck(
   return changed.numAffectedRows === 1n;
 }
 
-/** The newest run of a version when it works or failed, else `null`. A dead run shows as failed. */
+/** A run of the drive works now (not a dead run). The start checks it again under the lock. */
+export async function recheckWorks(db: Db, driveCode: string, deadMs: number): Promise<boolean> {
+  const found = await sql`select from drive_config_recheck where drive_code = ${driveCode}
+    and state = 'running'
+    and heartbeat_at >= clock_timestamp() - make_interval(secs => ${deadMs / 1000})`.execute(db);
+  return found.rows.length > 0;
+}
+
+/**
+ * The newest run of a version when it works or failed, else `null`. A dead run shows as failed. A
+ * failed run shows only while a publish of the version is possible: not for a live version.
+ */
 export async function readRecheckRun(
   db: Db,
   driveCode: string,
@@ -298,8 +309,12 @@ export async function readRecheckRun(
     made_at: Date;
     failure: RecheckFailure | null;
     dead: boolean | null;
+    open: boolean;
   }>`select state, checked, total, made_at, failure,
-      heartbeat_at < clock_timestamp() - make_interval(secs => ${deadMs / 1000}) as dead
+      heartbeat_at < clock_timestamp() - make_interval(secs => ${deadMs / 1000}) as dead,
+      exists (select from drive_config_publish as publish
+        where publish.drive_code = ${driveCode} and publish.version = ${version}
+          and publish.state in ('approved', 'awaiting_recheck')) as open
     from drive_config_recheck where drive_code = ${driveCode} and to_version = ${version}
     order by id desc limit 1`.execute(db);
   const row = found.rows[0];
@@ -307,6 +322,9 @@ export async function readRecheckRun(
     return null;
   }
   const dead = row.state === 'running' && row.dead === true;
+  if ((dead || row.state === 'failed') && !row.open) {
+    return null;
+  }
   return {
     state: row.state === 'failed' || dead ? 'failed' : 'running',
     checked: row.checked,
@@ -365,6 +383,7 @@ async function writeLate(trx: Trx, recheckId: string, run: LateRun): Promise<voi
  * - `marker`: the applications now. Another marker than that of the list gives `recheck_stale`.
  * - `late`: the late applications of the open list `open`, which the caller checked with no
  *   transaction. They go into the list. Another open list gives `invalid_state`.
+ * `seen`: the ID of the list that the person read. Another open list gives `recheck_stale`.
  */
 export async function approveRecheck(
   trx: Trx,
@@ -374,6 +393,7 @@ export async function approveRecheck(
     actorId: string;
     reason: string | null;
     now: Date;
+    seen?: string | undefined;
   } & ({ marker: RecheckMarker } | { late: { open: OpenRecheckMarks; run: LateRun } }),
 ): Promise<Outcome<{ state: 'published'; fromVersion: number }>> {
   const { driveCode, version, actorId, reason, now } = input;
@@ -389,6 +409,9 @@ export async function approveRecheck(
   const { open } = allowed;
   if ((await driveStateOf(trx, driveCode)) !== 'ready') {
     return refuse('drive_not_ready');
+  }
+  if (input.seen !== undefined && input.seen !== open.id) {
+    return refuse('recheck_stale');
   }
   if ('late' in input) {
     const { late } = input;

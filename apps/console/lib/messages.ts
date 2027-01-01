@@ -41,9 +41,9 @@ export const TEXT = {
   recheckUnavailable:
     'The applications cannot be checked now. Nothing has changed. Try again later.',
   recheckStale:
-    'Applications changed after the list was made. Tick “Also check and approve the applications that changed after this list”, or ask a super admin to publish the version again.',
+    'Applications changed after the list was made, or a new list replaced it. Look at the list on this page. Then tick “Also check and approve the applications that changed after this list”, or ask a super admin to publish the version again.',
   recheckTooManyLate:
-    'Too many applications changed after the list was made. Nothing has changed. A super admin must publish the version again to make a new list.',
+    'Too many applications changed after the list was made, or the check of them took too long. Nothing has changed. A super admin must publish the version again to make a new list.',
   recheckRunning:
     'The applications are checked now. The version cannot be published again before the check ends.',
   candidatesFailed: 'The test candidates do not pass with this version. It cannot be approved.',
@@ -325,12 +325,15 @@ export const DRIVE_TEXT = {
     'Submitted applications in the drive: Unknown (this list is from before the portal counted them)',
   applicationsCancelled: (count: string) => `Cancelled by PRB (not checked): ${count}`,
   undecided: (count: string) =>
-    `Applications with no clear result: ${count}. The new version asks for a value that they do not have. The lists below do not show them.`,
+    `Applications with no clear result: ${count}. The new version asks for a value or a document that they do not have. The lists below do not show them.`,
   applicationsLate: (count: string) =>
     `Checked at the approval, because they changed after the list: ${count}`,
-  changedSince: (count: string) => `Changed under an older version after this list: ${count}`,
+  changedSince: (count: string) =>
+    `Changes under an older version after this list (submitted, edited or cancelled): ${count}`,
   changedSinceUnknown:
-    'Changed under an older version after this list: Unknown now. Load the page again.',
+    'Changes under an older version after this list: Unknown now. Load the page again.',
+  comparedWith:
+    'Each application is compared with the version that it was submitted under, also when that version is older.',
   includeLateLegend: 'Applications that changed after this list',
   includeLate: 'Also check and approve the applications that changed after this list',
   includeLateHint:

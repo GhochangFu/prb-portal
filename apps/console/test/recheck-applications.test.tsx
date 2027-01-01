@@ -80,6 +80,7 @@ const VIEW: VersionView = {
 };
 
 const RECHECK: RecheckView = {
+  recheckId: '12',
   driveCode: CODE,
   fromVersion: 1,
   toVersion: 2,
@@ -135,7 +136,12 @@ describe('the counts of the re-check page', () => {
     expect(html).toContain('Submitted applications in the drive: 1,234');
     expect(html).toContain('Applications checked: 1,200');
     expect(html).toContain('Cancelled by PRB (not checked): 34');
-    expect(html).toContain('Changed under an older version after this list: 0');
+    expect(html).toContain(
+      'Changes under an older version after this list (submitted, edited or cancelled): 0',
+    );
+    expect(html).toContain(
+      'Each application is compared with the version that it was submitted under',
+    );
     // Only when there is one.
     expect(html).not.toContain('no clear result');
     expect(html).not.toContain('Checked at the approval');
@@ -180,6 +186,7 @@ describe('the tick of the approval', () => {
     expect(box).toContain('value="yes"');
     expect(box).not.toContain('checked');
     expect(html).toContain(DRIVE_TEXT.includeLateHint);
+    expect(html).toContain('name="recheckId" value="12"');
   });
 
   it('TC-R1-92-61 (notice) a list that is old shows its notice on the page of the tick', async () => {

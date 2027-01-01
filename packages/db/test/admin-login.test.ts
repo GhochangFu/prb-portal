@@ -295,7 +295,6 @@ const RECHECK_RIGHTS = [
     'undecided',
     'late',
     'marker_count',
-    'marker_last_id',
     'marker_sum',
     'heartbeat_at',
     'failure',
@@ -605,6 +604,8 @@ describe('R1-117 the audit protection for prb_admin', () => {
       expect(functions, database).toEqual([
         { name: 'audit_record_change', admin: true },
         { name: 'audit_require_context', admin: true },
+        // R1-92 (0044): a re-check list with a decision does not change.
+        ...(database === CENTRAL ? [{ name: 'drive_config_recheck_guard', admin: true }] : []),
       ]);
     }
   });

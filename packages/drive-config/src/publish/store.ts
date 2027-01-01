@@ -668,6 +668,10 @@ export async function withdrawVersion(
   await sql`update drive_config_publish set state = 'withdrawn', withdrawn_by = ${actorId},
       withdrawn_at = ${now}, withdrawal_reason = ${reason}
     where drive_code = ${driveCode} and version = ${version}`.execute(trx);
+  // A re-check run of the version ends (R1-92): it can write nothing more, and another version can
+  // start its run. Else it could end on a later approval that nobody published.
+  await sql`update drive_config_recheck set state = 'failed', failure = 'version_changed'
+    where drive_code = ${driveCode} and to_version = ${version} and state = 'running'`.execute(trx);
   return { ok: true, state: 'withdrawn' };
 }
 
@@ -841,6 +845,7 @@ export async function readRecheck(
   }));
   return {
     ok: true,
+    id: row.id,
     fromVersion: row.from_version,
     toVersion: row.to_version,
     state: row.state,

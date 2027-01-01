@@ -268,6 +268,8 @@ describe('POST /drives/:code/versions/:version/act', () => {
         { includeLate: true, reason: 'OK' },
       ],
       [{ includeLate: 'true' }, {}],
+      [{ recheckId: '12' }, { recheckId: '12' }],
+      [{ recheckId: 'x' }, {}],
       [{ includeLate: '' }, {}],
     ] as [Record<string, string>, Record<string, unknown>][]) {
       actMock.mockReset();

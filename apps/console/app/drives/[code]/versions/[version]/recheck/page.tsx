@@ -96,6 +96,7 @@ export default async function RecheckPage({
               token={formTokenOf(call.token, code, version, 'recheck-approve')}
               id="recheck-approve-reason"
               label={TEXT.approveRecheck}
+              recheckId={recheck.recheckId}
               fieldLabel={TEXT.approvalReason}
               required={false}
               variant="primary"

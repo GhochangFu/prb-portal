@@ -323,6 +323,7 @@ describe('the labels and the fold of the test candidates', () => {
 });
 
 const RECHECK: RecheckView = {
+  recheckId: '12',
   driveCode: 'kp_cons_2024',
   fromVersion: 1,
   toVersion: 2,

@@ -163,7 +163,7 @@ const ADMIN_ONLY = [
   ...insert('drive_config_recheck_mark'),
   ...update('drive_config_recheck_mark', 'marks'),
   ...update('drive_config_recheck', 'total', 'checked', 'not_eligible', 'fee_changed', 'cancelled'),
-  ...update('drive_config_recheck', 'undecided', 'late', 'marker_count', 'marker_last_id'),
+  ...update('drive_config_recheck', 'undecided', 'late', 'marker_count'),
   ...update('drive_config_recheck', 'marker_sum', 'heartbeat_at', 'failure'),
   ...update('drive_config_recheck_item', 'status', 'channel', 'age_result', 'failed_rules'),
   ...update('drive_config_recheck_item', 'old_fee_paise', 'old_fee_code', 'new_fee_paise'),

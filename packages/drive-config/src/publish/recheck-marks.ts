@@ -21,8 +21,6 @@ export interface MarkTotals {
   undecided: number;
   /** The sum of the marks. */
   sum: number;
-  /** The highest row ID (`null`: no application). */
-  lastId: number | null;
 }
 
 export function chunkOf(id: number): number {
@@ -49,6 +47,10 @@ export function markOf(bytes: MarkBytes, id: number): number {
   return (bytes.get(chunkOf(id))?.[(id - 1) % MARK_CHUNK] ?? 0) & MAX_MARK;
 }
 
+export function isUndecided(bytes: MarkBytes, id: number): boolean {
+  return ((bytes.get(chunkOf(id))?.[(id - 1) % MARK_CHUNK] ?? 0) & UNDECIDED) !== 0;
+}
+
 /** The sum of the marks of 1 chunk. */
 export function chunkSum(buffer: Buffer | undefined): number {
   let sum = 0;
@@ -59,15 +61,14 @@ export function chunkSum(buffer: Buffer | undefined): number {
 }
 
 export function totalsOf(bytes: MarkBytes): MarkTotals {
-  const totals: MarkTotals = { total: 0, cancelled: 0, undecided: 0, sum: 0, lastId: null };
-  for (const [chunk, buffer] of bytes) {
-    for (const [index, byte] of buffer.entries()) {
+  const totals: MarkTotals = { total: 0, cancelled: 0, undecided: 0, sum: 0 };
+  for (const buffer of bytes.values()) {
+    for (const byte of buffer) {
       if (byte === 0) continue;
       totals.total += 1;
       totals.sum += byte & MAX_MARK;
       if ((byte & UNDECIDED) !== 0) totals.undecided += 1;
       if ((byte & CANCELLED) !== 0) totals.cancelled += 1;
-      totals.lastId = Math.max(totals.lastId ?? 0, chunk * MARK_CHUNK + index + 1);
     }
   }
   return totals;

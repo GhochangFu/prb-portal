@@ -154,6 +154,8 @@ export interface PublishStateBody extends StateBody {
 // of the application ID; the counts are those of the complete list. An entry has no value of the
 // application (no name, no birth date, no mobile).
 export interface RecheckBody {
+  /** The ID of this list, for the approval. */
+  recheckId: string;
   driveCode: string;
   fromVersion: number;
   toVersion: number;
@@ -191,11 +193,17 @@ export class ReasonBody {
 }
 
 // The body of the approval of a re-check (route 10): includeLate also checks the applications that
-// came after the list (R1-92). Only true or false, else 400.
+// came after the list (R1-92). Only true or false, else 400. recheckId: the list that the person saw
+// (route 9); another open list gives 409 recheck_stale.
 export class RecheckApproveBody extends ReasonBody {
   @ValidateIf((_body: object, value: unknown) => value !== undefined)
   @IsBoolean()
   includeLate?: boolean;
+
+  @ValidateIf((_body: object, value: unknown) => value !== undefined)
+  @IsString()
+  @Matches(/^[1-9][0-9]{0,18}$/)
+  recheckId?: string;
 }
 
 // The body of an approval (route 6): the hash of the content that the approver saw (64 lower-case

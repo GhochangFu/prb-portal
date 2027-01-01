@@ -83,7 +83,10 @@ changes, as today. With the tick (`includeLate: true`):
 4. 1 `withAudit`: the lock of the drive, all checks again, the open list has the same ID and
    `marker_sum` (else `invalid_state`), write the entries, the bytes and the counts, and approve.
 
-More than 20,000 changed applications, or more than 5 s in step 3: 409 `recheck_too_many_late` ("make the
+The body can name the list that the person saw (`recheckId`; the console sends it). Another open list
+gives `recheck_stale`, with and without the tick.
+
+More than 10,000 changed applications, or more than 5 s in step 3: 409 `recheck_too_many_late` ("make the
 list again"), so that the answer comes in the 10 s of the console. The PRB admin sees the late entries
 only after the approval: the text of the tick says so, and the page and the audit event give the numbers.
 To show them first is not possible for a change that touches each application (for example a fee): new
@@ -112,6 +115,7 @@ gives `200` with `recheckRunning: true`, and the run goes on. The version page s
   wakes up writes nothing.
 - `made_at` is the start of the run. The person of `published_by` is the person who started it, so the
   rule "a person who published cannot approve" stays.
+- A withdraw of the version sets its run to `failed` (`version_changed`) in the same transaction.
 - Start, finish and fail take the lock of the drive and write 1 audit event (`withAudit`). A batch and a
   heartbeat take no lock and write no event (`withAuditContext`).
 - Reasons against a job of the worker: the worker has the login `prb_app`, the publish store is for the
@@ -126,8 +130,8 @@ ID. The engine runs on 100 applications, then gives the event loop free.
 
 **D9. Least rights.** No new right on a drive database: `prb_admin` can already read `application`
 (F3), and a narrower right has no effect while it is a member of `prb_app` (R1-118 owns that gap). The
-query reads the answers (columns and `extra_fields`), the 6 values of F10 with a JSON path, and the
-columns of the port. It never reads the name, the parents, the contact, the address line, `candidate_id`,
+query reads the answers (columns and `extra_fields`), the 6 values of F10 and the 3 exam years (for a year
+field that is new in the new version) with a JSON path, and the columns of the port. It never reads the name, the parents, the contact, the address line, `candidate_id`,
 `place` or `declaration`. The transaction is read only. The new rights of the central migration go to
 `prb_admin` only, never to `prb_app`. No DELETE.
 
@@ -145,7 +149,8 @@ text of a database error.
 **D11. The counts.** A list shows: applications in the drive (total), checked, not checked because
 cancelled, not decided, and late (D5). total = checked + cancelled. "Not decided" = the new version does not
 refuse the application, but an eligibility rule has no result, or the new version finds an error in the
-form that the own version does not find, for example a new required field that the candidate did not see. The page shows a warning when this
+form that the own version does not find, for example a new required field that the candidate did not see,
+or the new version needs a document that the own version did not need. The page shows a warning when this
 count is not 0. The count "another version" shows only for an old list that has it. The page says that each
 application is compared with the version that it was submitted under.
 
@@ -157,7 +162,7 @@ ignores a dropped entry. The 2 counts of the list are counted again. The audit l
 
 - `POST .../publish`: `200 { driveCode, version, state, recheck?, recheckRunning? }`. New: 409
   `recheck_running`.
-- `POST .../recheck/approve`: body `{ reason?, includeLate?: boolean }`. New: 409
+- `POST .../recheck/approve`: body `{ reason?, includeLate?: boolean, recheckId?: string }`. New: 409
   `recheck_too_many_late`.
 - `GET .../recheck`: new keys `total` (null for an old list), `cancelled`, `undecided`, `late`,
   `changedSince` (null when the drive database does not answer in 3 s: the page says so).
@@ -189,8 +194,9 @@ interface ApplicationSource {
   page(driveCode: string, o: { afterId: number; limit: number }): Promise<readonly SourceRow[]>;
   rows(driveCode: string, ids: readonly number[]): Promise<readonly SourceRow[]>; // at most 1000
   // The sum of the marks by floor((id - 1) / 1000), of the versions below `below`.
-  sums(driveCode: string, below: number): Promise<{ count: number; lastId: number | null; sums: ReadonlyMap<number, number> }>;
-  marks(driveCode: string, chunk: number): Promise<readonly { id: number; mark: number }[]>;
+  sums(driveCode: string, below: number, maxMs?: number): Promise<{ count: number; sums: ReadonlyMap<number, number> }>;
+  // The applications of these groups whose mark is not the stored one.
+  changed(driveCode: string, below: number, stored: ReadonlyMap<number, Buffer>): Promise<readonly { id: number; mark: number }[]>;
 }
 // recheck-run.ts (no database)
 collectRecheck(source, { driveCode, newConfig, configOf, emit, signal?, onProgress? }): Promise<RecheckCounts>
@@ -215,7 +221,8 @@ timestamptz`, `failure text` (the list of codes, set if and only if `failed`). U
 where state = 'running'`. `drive_config_recheck_item`: `dropped boolean default false`. New table
 `drive_config_recheck_mark (recheck_id, chunk, marks bytea)`, primary key `(recheck_id, chunk)`. UPDATE rights for `prb_admin` only: on the new
 columns, the counts and the marker of the list; on each column of an item that is not in its key; on
-`marks`. The migration goes first: the present release works with the migrated tables. After the first
+`marks`. A trigger refuses a change of a list with a decision, of its entries and of its marks for the
+service logins. The migration goes first: the present release works with the migrated tables. After the first
 run, the present release must not run again: it would show a `running` or `failed` row as a list. The
 runbook says so.
 
@@ -308,3 +315,25 @@ the findings that say the same.
 | The answer can come after the 10 s of the console                                                       | D       | minor   | yes     | A time limit of 5 s (D5)                                                                                          |
 | `made_at`, `total` during the run, an old list with the tick                                            | B       | minor   | yes     | D5, D7, "Signatures"                                                                                              |
 | `channel` has no column; a host that hangs gives no 503 in 4 s; wrong source of a right; group size 500 | F       | minor   | yes     | Text corrected. A host that hangs shows as a failed run later                                                     |
+
+## Code and security review of the diff
+
+Tokens: code review 205,370; security review 158,370; spec and test review 174,390.
+
+| Finding                                                                         | Reader   | Level | Real or not | What changed                                                                                                               |
+| ------------------------------------------------------------------------------- | -------- | ----- | ----------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Page loads can hold all drive connections, so a run fails                       | Both     | major | yes         | The database ends this read after 3 s; page loads at the same time share 1 read; a publish reads nothing while a run works |
+| The sum of the marks is not in the time limit of the request                    | Code     | major | @SUM@       | @SUM2@                                                                                                                     |
+| The approval does not name the list that the person saw                         | Security | minor | yes         | `recheckId` in the page, the form and the approval                                                                         |
+| A withdraw does not end the run                                                 | Both     | minor | yes         | The withdraw sets the run to `failed`                                                                                      |
+| The new rights make a list with a decision changeable                           | Security | minor | yes         | A trigger in migration 0044                                                                                                |
+| The right on `marker_last_id` is not needed                                     | Security | minor | yes         | Removed, with the code that wrote it                                                                                       |
+| A run with a bad row still writes all its entries                               | Security | minor | yes         | No entry is written after the first bad row                                                                                |
+| The audit event of a late approval does not count the ones with no clear result | Security | minor | yes         | `undecided` and `cancelled` in the event                                                                                   |
+| The warning of a failed run stays on a live version                             | Code     | minor | yes         | Shown only while the version can be published                                                                              |
+| A new exam year field gives no clear result, but the snapshot has the year      | Code     | minor | yes         | The re-check takes the year of the snapshot                                                                                |
+| No integration test for applications of 2 older versions                        | Spec     | major | yes         | TC-R1-92-48                                                                                                                |
+| The page does not say what is compared; 2 texts are not exact                   | Spec     | minor | yes         | Texts corrected                                                                                                            |
+| 6 weak tests                                                                    | Spec     | minor | yes         | Tests made stronger (24, 36, 43, 44, 56); TC-46: a submit during a run is in TC-70                                         |
+| A new necessary document shows nowhere                                          | Code     | minor | yes         | It counts as not decided                                                                                                   |
+| An edited category is lost when the new version splits the options              | Code     | minor | yes         | The edited answer stays                                                                                                    |

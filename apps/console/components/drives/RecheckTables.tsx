@@ -66,6 +66,7 @@ export function RecheckCounts({ recheck }: { recheck: RecheckView }): ReactEleme
       <p>{DRIVE_TEXT.applicationsChecked(formatNumber(recheck.checked))}</p>
       {total === null ? null : (
         <>
+          <p>{DRIVE_TEXT.comparedWith}</p>
           <p>{DRIVE_TEXT.applicationsCancelled(formatNumber(recheck.cancelled))}</p>
           {recheck.late === 0 ? null : (
             <p>{DRIVE_TEXT.applicationsLate(formatNumber(recheck.late))}</p>

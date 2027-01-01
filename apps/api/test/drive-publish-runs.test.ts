@@ -8,7 +8,7 @@ import {
 } from '@prb/drive-config/test-support';
 import type { SourceRow } from '@prb/drive-config/publish';
 import type request from 'supertest';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { RecheckRunner } from '../src/drive-publish/recheck-runner.js';
 import {
   usePublishWorld,
@@ -186,6 +186,34 @@ describe('the run', () => {
     expect(w.M.logs.lines.join('\n')).not.toContain('A-0099');
   });
 
+  it('TC-R1-92-48 applications of 2 older versions, and a version that cannot be loaded', async () => {
+    const w = world();
+    await w.g3();
+    expect((await approve(w)).status).toBe(200);
+    // Version 1 is not the published version now.
+    await w.prepareAs('SA1', CODE, 3);
+    await w.approveAs('SA2', CODE, 3);
+    w.fake.set(CODE, [lateOf('A-0001'), lateOf('A-0002', { configVersion: 2 })]);
+    const v3 = versionOf(CODE, 3);
+    expect((await post(w, 'SA1', `${v3}/publish`)).status).toBe(200);
+    const list = await w.send('PA1', 'get', `${v3}/recheck`);
+    // Version 3 has the fee of version 2, so only the application of version 1 has a difference.
+    expect(list.body).toMatchObject({
+      total: 2,
+      checked: 2,
+      feeChangedCount: 1,
+      feeChanges: [{ applicationId: 'A-0001' }],
+    });
+
+    await w.changeContent(CODE, 1);
+    w.fake.set(CODE, [lateOf('A-0001'), lateOf('A-0002'), lateOf('A-0003')]);
+    expectError(await post(w, 'SA1', `${v3}/publish`), 503, 'recheck_unavailable');
+    expect((await runs(w)).at(-1)).toMatchObject({
+      state: 'failed',
+      failure: 'version_unreadable',
+    });
+  });
+
   it('TC-R1-92-57 the audit log has 1 event for each step, with no value', async () => {
     const w = world();
     await w.g2();
@@ -213,7 +241,7 @@ describe('the run', () => {
         {
           state: 'published',
           publishedVersion: 2,
-          late: { applications: 1, notEligible: 0, feeChanged: 1 },
+          late: { applications: 1, notEligible: 0, feeChanged: 1, undecided: 0, cancelled: 0 },
         },
       ],
     ]);
@@ -231,10 +259,14 @@ describe('the approval', () => {
     w.fake.set(CODE, [...recheckTestApplications(), lateOf('A-0010')]);
     await w.cookie('PA1');
     const before = await w.snapshot();
+    // Another list than the open one, also with the tick.
+    expectError(await approve(w, { includeLate: true, recheckId: '999999' }), 409, 'recheck_stale');
     expectError(await approve(w), 409, 'recheck_stale');
     expectError(await approve(w, { includeLate: false }), 409, 'recheck_stale');
     await w.nothingChanged(before);
-    const res = await approve(w, { includeLate: true });
+    const seen = await w.send('PA1', 'get', RECHECK);
+    const { recheckId } = seen.body as { recheckId: string };
+    const res = await approve(w, { includeLate: true, recheckId });
     expect(res.status, res.text).toBe(200);
     expect(await stateOf(w)).toBe('published');
     const list = await w.send('PA1', 'get', RECHECK);
@@ -259,7 +291,7 @@ describe('the approval', () => {
     runner.settings.lateLimit = 1;
     expectError(await approve(w, { includeLate: true }), 409, 'recheck_too_many_late');
     runner.settings.lateLimit = 20_000;
-    runner.settings.lateMs = 0;
+    runner.settings.lateMs = -1;
     expectError(await approve(w, { includeLate: true }), 409, 'recheck_too_many_late');
     await w.nothingChanged(before);
   });
@@ -281,14 +313,28 @@ describe('the approval', () => {
     const w = world();
     await w.g3();
     await w.pg.guardOff('prb_central', (c) =>
-      c.query('update drive_config_publish set persons = array_append(persons, $1::uuid) where version = 2', [
-        w.account('PA1').account.id,
-      ]),
+      c.query(
+        'update drive_config_publish set persons = array_append(persons, $1::uuid) where version = 2',
+        [w.account('PA1').account.id],
+      ),
     );
     w.fake.failNext(1);
     expectCoded(await approve(w, { includeLate: true }), 403, 'approver_took_part');
     w.fake.failNext(0);
     expect(w.fake.rowCalls).toStrictEqual([]);
+  });
+
+  it('TC-R1-92-36 (API) a list from before R1-92 with the tick needs an equal marker', async () => {
+    const w = world();
+    await w.g3();
+    await w.pg.guardOff('prb_central', async (c) => {
+      await c.query('delete from drive_config_recheck_mark');
+      await c.query(
+        'update drive_config_recheck set total = null, marker_count = 0, marker_sum = 0',
+      );
+    });
+    expectError(await approve(w, { includeLate: true }), 409, 'recheck_stale');
+    expect(await stateOf(w)).toBe('awaiting_recheck');
   });
 
   it('TC-R1-92-56 the list shows the changes under an older version after it', async () => {
@@ -309,5 +355,13 @@ describe('the approval', () => {
     const without = await w.send('PA1', 'get', RECHECK);
     expect(without.status).toBe(200);
     expect(without.body).toMatchObject({ total: 6, changedSince: null });
+    // A read that gives no answer: the page waits at most 3 s, and 2 loads share 1 read.
+    const sums = vi.spyOn(w.fake, 'sums').mockReturnValue(new Promise(() => undefined));
+    const began = Date.now();
+    const loads = await Promise.all([1, 2].map(() => w.send('PA1', 'get', RECHECK)));
+    for (const load of loads) expect(load.body).toMatchObject({ total: 6, changedSince: null });
+    expect(Date.now() - began).toBeLessThan(6000);
+    expect(sums).toHaveBeenCalledTimes(1);
+    sums.mockRestore();
   });
 });

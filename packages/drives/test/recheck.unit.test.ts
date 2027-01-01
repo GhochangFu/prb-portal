@@ -353,6 +353,16 @@ describe('recheckApplications', () => {
     const byForm = okResult(recheckApplications(K1, K2F, [a1]));
     expect(byForm.undecided).toStrictEqual([a1.applicationId]);
     expect(byForm.notEligible).toStrictEqual([]);
+    // A new necessary document: the application has no such file.
+    const K2D = copyOf(2, (config) => {
+      (getAt(config, 'rules.documents') as JsonObject[]).push({
+        id: 'new_document',
+        label: { en: 'New document', bn: 'নতুন নথি' },
+      });
+    });
+    const byDocument = okResult(recheckApplications(K1, K2D, [a1]));
+    expect(byDocument.undecided).toStrictEqual([a1.applicationId]);
+    expect(byDocument.notEligible).toStrictEqual([]);
     expect(okResult(recheckApplications(K1, K2, [a1])).undecided).toStrictEqual([]);
   });
 });

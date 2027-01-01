@@ -5,7 +5,7 @@
 import { setImmediate } from 'node:timers/promises';
 import { latestDayOf, recheckApplications } from '@prb/drives';
 import type { RecheckApplication } from '@prb/drives';
-import { MARK_CHUNK, MAX_MARK, chunkSum, markOf, setMark } from './recheck-marks.js';
+import { MARK_CHUNK, MAX_MARK, chunkSum, isUndecided, setMark } from './recheck-marks.js';
 import type { MarkBytes } from './recheck-marks.js';
 import type {
   ApplicationSource,
@@ -268,6 +268,10 @@ class Checker {
     return entries;
   }
 
+  get failed(): boolean {
+    return this.badCount > 0;
+  }
+
   /** The reading goes to the end, so 1 run names the bad rows. Then it fails: no list has a hole. */
   end(): void {
     if (this.badCount > 0) {
@@ -311,6 +315,8 @@ export async function collectRecheck(
       break;
     }
     rest.push(...(await checker.check(page)));
+    // A run with a bad row fails at its end, so it writes no more entries.
+    if (checker.failed) rest = [];
     while (rest.length > RECHECK_GROUP_SIZE) {
       await input.emit(rest.slice(0, RECHECK_GROUP_SIZE));
       rest = rest.slice(RECHECK_GROUP_SIZE);
@@ -328,8 +334,9 @@ export async function readMarker(
   source: ApplicationSource,
   driveCode: string,
   below: number,
+  maxMs?: number,
 ): Promise<RecheckMarker> {
-  const { count, sums } = await read(() => source.sums(driveCode, below));
+  const { count, sums } = await read(() => source.sums(driveCode, below, maxMs));
   let sum = 0;
   for (const part of sums.values()) {
     sum += part;
@@ -373,23 +380,24 @@ export async function collectLate(
 
   async function late(): Promise<LateRun | 'too_many'> {
     const { sums } = await read(() => source.sums(driveCode, below));
-    const ids: number[] = [];
     const chunks: number[] = [];
     for (const [chunk, sum] of [...sums].sort(([a], [b]) => a - b)) {
-      if (chunkSum(stored.get(chunk)) === sum) continue;
-      chunks.push(chunk);
-      for (const entry of await read(() => source.marks(driveCode, chunk))) {
-        if (markOf(stored, entry.id) !== entry.mark) ids.push(entry.id);
-      }
-      if (ids.length > limit) return 'too_many';
-      if (Date.now() > until) throw new TooLate();
+      if (chunkSum(stored.get(chunk)) !== sum) chunks.push(chunk);
     }
+    const bytes = new Map(chunks.map((c) => [c, stored.get(c) ?? Buffer.alloc(MARK_CHUNK)]));
+    const ids =
+      chunks.length === 0
+        ? []
+        : (await read(() => source.changed(driveCode, below, bytes))).map((entry) => entry.id);
+    if (ids.length > limit) return 'too_many';
+    if (Date.now() > until) throw new TooLate();
     // A copy of each chunk that changes: the bytes of the stored list stay as they are.
     for (const chunk of chunks) {
       marks.set(chunk, Buffer.from(stored.get(chunk) ?? Buffer.alloc(MARK_CHUNK)));
     }
     const entries: RecheckEntry[] = [];
     const changed: string[] = [];
+    let cancelled = 0;
     for (let start = 0; start < ids.length; start += RECHECK_PAGE_SIZE) {
       const part = ids.slice(start, start + RECHECK_PAGE_SIZE);
       const rows = checkedRows(
@@ -404,10 +412,12 @@ export async function collectLate(
       }
       entries.push(...(await checker.check(rows)));
       changed.push(...rows.map((row) => row.applicationId));
+      cancelled += rows.filter((row) => row.cancelled).length;
       if (Date.now() > until) throw new TooLate();
     }
     checker.end();
-    return { changed, entries, marks, chunks };
+    const undecided = ids.filter((id) => isUndecided(marks, id)).length;
+    return { changed, entries, marks, chunks, undecided, cancelled };
   }
 
   try {

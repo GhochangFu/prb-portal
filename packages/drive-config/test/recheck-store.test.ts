@@ -192,12 +192,12 @@ async function versionState(version = 2): Promise<string | undefined> {
   });
 }
 
-/** The list without its time and its late count. */
+/** The list without its ID, its time and its late count. */
 async function view() {
   const result = await readRecheck(app, CODE, 2, 1000);
   if (!result.ok) return result;
   const { late, state } = result;
-  const list = { ...result, madeAt: null, late: null, state: null };
+  const list = { ...result, id: null, madeAt: null, late: null, state: null };
   return { late, state, list };
 }
 
@@ -334,6 +334,10 @@ describe('a run', () => {
         withdrawVersion(trx, { ...KEY, actorId: staff.preparer, reason: 'A mistake', now: NOW }),
       ),
     ).toMatchObject({ ok: true });
+    // The withdraw ended the run: it can write nothing more, and another run can start.
+    expect(await states()).toStrictEqual([['failed', 'version_changed']]);
+    expect(await write((trx) => beatRecheck(trx, runId, 1))).toBe(false);
+    expect(await readRecheckRun(app, CODE, 2, DEAD_MS)).toBeNull();
     expect(
       await step((trx) =>
         finishRecheck(trx, {
@@ -350,7 +354,7 @@ describe('a run', () => {
       await write((trx) =>
         failRecheck(trx, { runId, driveCode: CODE, failure: 'version_changed' }),
       ),
-    ).toBe(true);
+    ).toBe(false);
     expect(await states()).toStrictEqual([['failed', 'version_changed']]);
     expect(await versionState()).toBe('withdrawn');
   });
@@ -485,6 +489,17 @@ describe('the approval with the late applications', () => {
     if (a1 === undefined) throw new Error('no application');
     expect(await publish()).toMatchObject({ ok: true });
     fake.set(CODE, [...recheckTestApplications(), { ...a1, applicationId: 'A-0011' }]);
+    // The person saw another list than the open one.
+    expect(
+      await step(async (trx) =>
+        approveRecheck(trx, {
+          ...DECISION,
+          actorId: staff.prbAdmin,
+          marker: await readMarker(fake, CODE, 2),
+          seen: '999999',
+        }),
+      ),
+    ).toStrictEqual({ ok: false, code: 'recheck_stale' });
     const both = [await lateApproval(), await lateApproval()];
     const old = await lateApproval();
     const results = await Promise.all(both.map((approve) => approve()));

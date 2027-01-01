@@ -37,6 +37,7 @@ import {
   readMarker,
   readOpenMarks,
   readRecheckRun,
+  recheckWorks,
   readVersionConfig,
   readVersionFile,
   recheckApproverRefusal,
@@ -223,12 +224,16 @@ function lateCounts(run: LateRun): {
   applications: number;
   notEligible: number;
   feeChanged: number;
+  undecided: number;
+  cancelled: number;
 } {
   const notEligible = run.entries.filter((entry) => entry.kind === 'not_eligible').length;
   return {
     applications: run.changed.length,
     notEligible,
     feeChanged: run.entries.length - notEligible,
+    undecided: run.undecided,
+    cancelled: run.cancelled,
   };
 }
 
@@ -238,6 +243,8 @@ export class DrivePublishService {
   readonly source: ApplicationSource;
   // The pool of the runtime with the types of the tables of the store (the write functions).
   private readonly central: Kysely<CentralTables>;
+  // The reads of changedSince now, by drive and version: page loads at the same time share 1 read.
+  private readonly changedReads = new Map<string, Promise<number | null>>();
 
   constructor(
     @Inject(STAFF_RUNTIME) private readonly runtime: StaffRuntime,
@@ -572,6 +579,7 @@ export class DrivePublishService {
       );
       return {
         driveCode,
+        recheckId: view.id,
         fromVersion: view.fromVersion,
         toVersion: view.toVersion,
         state: view.state,
@@ -608,7 +616,11 @@ export class DrivePublishService {
     call: PublishCall,
     driveCode: string,
     versionText: string,
-    body: { reason?: string | undefined; includeLate?: boolean | undefined },
+    body: {
+      reason?: string | undefined;
+      includeLate?: boolean | undefined;
+      recheckId?: string | undefined;
+    },
   ): Promise<StateBody> {
     checkDriveCode(driveCode);
     const version = versionNumber(versionText);
@@ -632,7 +644,7 @@ export class DrivePublishService {
         late === null
           ? {
               marker: await this.fromPort(call, driveCode, version, () =>
-                readMarker(this.source, driveCode, version),
+                readMarker(this.source, driveCode, version, this.runner.settings.lateMs),
               ),
             }
           : { late };
@@ -657,6 +669,7 @@ export class DrivePublishService {
             actorId: call.actor.id,
             reason,
             now: this.runtime.now(),
+            seen: body.recheckId,
             ...check,
           });
           return result.ok && result.fromVersion !== from
@@ -758,6 +771,10 @@ export class DrivePublishService {
     reason: string | null,
     plan: CorrigendumPlan,
   ): Promise<PublishStateBody> {
+    const { deadMs, waitMs } = this.runner.settings;
+    const until = Date.now() + waitMs;
+    // No read of the applications while a run of the drive works.
+    if (await recheckWorks(this.central, driveCode, deadMs)) throw coded('recheck_running');
     // The context of the request now: the run can be longer than the request.
     const audit = call.auditOf({
       action: 'drive_config.published',
@@ -775,6 +792,7 @@ export class DrivePublishService {
       source: this.source,
       actorId: call.actor.id,
       audit,
+      until,
     });
     if (result === null) {
       const state = plan.kind === 'renew' ? 'awaiting_recheck' : 'approved';
@@ -820,16 +838,25 @@ export class DrivePublishService {
     version: number,
     sum: number,
   ): Promise<number | null> {
+    const key = `${driveCode}/${String(version)}`;
+    let read = this.changedReads.get(key);
+    if (read === undefined) {
+      // The database ends the query at the limit, so a slow read does not hold a connection.
+      read = readMarker(this.source, driveCode, version, CHANGED_SINCE_MS)
+        .then(
+          (marker) => marker.sum,
+          () => null,
+        )
+        .finally(() => this.changedReads.delete(key));
+      this.changedReads.set(key, read);
+    }
     let timer: NodeJS.Timeout | undefined;
     const end = new Promise<null>((resolve) => {
       timer = setTimeout(resolve, CHANGED_SINCE_MS, null);
     });
-    const read = readMarker(this.source, driveCode, version).then(
-      (marker) => marker.sum - sum,
-      () => null,
-    );
     try {
-      return await Promise.race([read, end]);
+      const now = await Promise.race([read, end]);
+      return now === null ? null : now - sum;
     } finally {
       clearTimeout(timer);
     }

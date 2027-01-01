@@ -51,7 +51,8 @@ export type RecheckResult =
       feeChanges: RecheckFeeChange[];
       /**
        * R1-92: the IDs of the applications that the new version does not refuse and cannot accept
-       * as they are: a rule has no result, or the form has an error (a new required field).
+       * as they are: a rule has no result, the form has an error (a new required field), or a new
+       * document is necessary.
        */
       undecided: string[];
       /** The IDs of the applications of another configuration version. They are not checked. */
@@ -93,11 +94,17 @@ function notEligibleNow(before: CandidateResult, after: CandidateResult): boolea
   return after.overall === 'not_eligible' && before.overall !== 'not_eligible';
 }
 
-/** A rule has no result, or the form has an error that the version before did not have. */
+/**
+ * A rule has no result, the form has an error that the version before did not have, or a document
+ * is necessary that the version before did not ask for.
+ */
 function undecidedNow(before: CandidateResult, after: CandidateResult): boolean {
   if (after.overall !== 'eligible') return after.overall === 'unknown';
   const known = new Set(before.fieldErrors.map((error) => `${error.path} ${error.code}`));
-  return after.fieldErrors.some((error) => !known.has(`${error.path} ${error.code}`));
+  return (
+    after.fieldErrors.some((error) => !known.has(`${error.path} ${error.code}`)) ||
+    after.requiredDocuments.some((id) => !before.requiredDocuments.includes(id))
+  );
 }
 
 /**

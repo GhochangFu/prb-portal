@@ -39,6 +39,7 @@ const ACTIONS: readonly DriveAction[] = [
   'withdraw',
 ];
 const CONTENT_HASH = /^[0-9a-f]{64}$/;
+const RECHECK_ID = /^[1-9][0-9]{0,18}$/;
 
 function seeOther(location: string): Response {
   return new Response(null, {
@@ -89,6 +90,9 @@ function bodyOf(
       return {
         ...(reason === '' ? {} : { reason }),
         ...(field(form, 'includeLate') === 'yes' ? { includeLate: true } : {}),
+        ...(RECHECK_ID.test(field(form, 'recheckId'))
+          ? { recheckId: field(form, 'recheckId') }
+          : {}),
       };
     case 'prepare':
     case 'publish':

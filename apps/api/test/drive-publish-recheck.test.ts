@@ -490,7 +490,7 @@ describe('the PRB admin decides the re-check list', () => {
     expect(await readyVersion(w, CODE)).toBe(1);
 
     // The port has only reads (tsc checks the key set).
-    expectTypeOf<keyof ApplicationSource>().toEqualTypeOf<'page' | 'rows' | 'sums' | 'marks'>();
+    expectTypeOf<keyof ApplicationSource>().toEqualTypeOf<'page' | 'rows' | 'sums' | 'changed'>();
 
     await approveRecheck(w, CODE, 2);
     onlyPages();
@@ -736,6 +736,7 @@ describe('the PRB admin decides the re-check list', () => {
     expect(res.headers['cache-control']).toBe('no-store');
     expect(res.body).toStrictEqual({
       driveCode: CODE,
+      recheckId: expect.stringMatching(/^[1-9][0-9]*$/),
       fromVersion: 1,
       toVersion: 2,
       state: 'awaiting_approval',

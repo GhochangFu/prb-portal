@@ -253,6 +253,10 @@ describe('R1-29 the central tables of the configuration publish', () => {
           // R1-108 (0038): a test set of prb_recorder needs a running request.
           expected.push(['drive_config_test_set_request', 'O', []]);
         }
+        if (table === 'drive_config_recheck' || table === 'drive_config_recheck_item') {
+          // R1-92 (0044): a list with a decision does not change.
+          expected.push([`${table}_guard`, 'O', []]);
+        }
         if (table === 'drive_config_publish') {
           // R1-108 (0038): the alerts of a publish, and the persons of each row.
           expected.push(['drive_config_alert_published', 'O', []]);
@@ -460,6 +464,23 @@ describe('R1-29 the central tables of the configuration publish', () => {
       for (const [label, statement] of refused) {
         expect((await refusedIn(c, statement)).code, label).toBe('42501');
       }
+      // A list with a decision is a record: its counts, entries and marks do not change.
+      await inTx(c, async (trx) => {
+        await mark(trx);
+        await trx.query("update drive_config_recheck set state = 'stale' where id = $1", [
+          recheckId,
+        ]);
+        const bytes: Run = (t) =>
+          t.query('update drive_config_recheck_mark set marks = $1', [Buffer.alloc(1000, 1)]);
+        for (const statement of [run, item, bytes, mark]) {
+          await trx.query('savepoint ended');
+          await expect(statement(trx)).rejects.toMatchObject({
+            code: '42501',
+            message: 'drive_config_recheck_ended',
+          });
+          await trx.query('rollback to savepoint ended');
+        }
+      });
     });
     await asApp(async (c) => {
       for (const statement of [mark, run, item, read]) {

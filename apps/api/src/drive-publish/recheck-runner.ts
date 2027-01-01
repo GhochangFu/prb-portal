@@ -50,6 +50,8 @@ export interface RunInput {
   actorId: string;
   /** The actor, the object, the reason and the request ID of the audit events. */
   audit: AuditContext;
+  /** The request waits for the run up to this time (Date.now()). */
+  until: number;
 }
 
 /** A refusal of the store, or the end of a run. */
@@ -122,7 +124,7 @@ export class RecheckRunner implements OnModuleDestroy {
     /** A run with no heartbeat for this time is dead. */
     deadMs: 60_000,
     /** The late check of the approval: the most applications and the most time. */
-    lateLimit: 20_000,
+    lateLimit: 10_000,
     lateMs: 5_000,
   };
   private readonly central: Kysely<CentralTables>;
@@ -136,7 +138,7 @@ export class RecheckRunner implements OnModuleDestroy {
     this.central = runtime.db.$extendTables<Tables>();
   }
 
-  /** Starts a run. `null`: it works longer than `waitMs` and goes on. */
+  /** Starts a run. `null`: it works longer than `until` and goes on. */
   async run(input: RunInput): Promise<RunResult | null> {
     const { driveCode, version, plan, marker, audit } = input;
     const expect: RecheckExpectation =
@@ -170,7 +172,7 @@ export class RecheckRunner implements OnModuleDestroy {
 
     let timer: NodeJS.Timeout | undefined;
     const wait = new Promise<null>((resolve) => {
-      timer = setTimeout(resolve, this.settings.waitMs, null);
+      timer = setTimeout(resolve, Math.max(0, input.until - Date.now()), null);
     });
     try {
       return await Promise.race([work, wait]);

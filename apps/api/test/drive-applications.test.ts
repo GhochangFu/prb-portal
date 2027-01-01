@@ -4,6 +4,7 @@
 import { createDriveConnections, loadDriveConnectionsConfig } from '@prb/db/connections';
 import type { DriveDatabase } from '@prb/db/connections';
 import {
+  MARK_CHUNK,
   collectRecheck,
   readVersionConfig,
   type ApplicationSource,
@@ -19,6 +20,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { snapshotFactsOf, parseSnapshot } from '../src/application/snapshot.js';
 import { DriveConnectionsHolder } from '../src/application/drive-connections.provider.js';
 import { driveApplications } from '../src/drive-publish/drive-applications.js';
+import { DOMICILE_COLUMN, GENDER_COLUMN } from '../src/drives/application-columns.js';
 import { DrivePublishService } from '../src/drive-publish/drive-publish.service.js';
 import { RECHECK_SOURCE } from '../src/drive-publish/tokens.js';
 import type { ApiApp } from './account-world.js';
@@ -149,6 +151,16 @@ async function send(
   return m.send(method, path, { cookie, ...(content === undefined ? {} : { body: content }) });
 }
 
+async function publishState(w: HoldWorld): Promise<unknown> {
+  const rows = await w.central((client) =>
+    client.query<JsonObject>(
+      'select state from public.drive_config_publish where drive_code = $1 and version = 2',
+      [DE],
+    ),
+  );
+  return rows.rows[0]?.state;
+}
+
 function runRows(w: HoldWorld): Promise<JsonObject[]> {
   return w.central(
     async (client) =>
@@ -216,6 +228,7 @@ describe('the app with no test port', () => {
     expect(res.status, res.text).toBe(503);
     expect(res.body).toMatchObject({ error: 'recheck_unavailable' });
     expect(await runRows(w)).toStrictEqual([]);
+    expect(await publishState(w)).toBe('approved');
     const { m } = await w.seedStaff('SA1');
     const logs = m.logs.lines.join('\n');
     expect(logs).toContain('"errorCode":"drive_unavailable"');
@@ -347,10 +360,44 @@ describe('the source', () => {
     const [row] = await pageOf(source, DE);
     await source.rows(DE, [Number(made.applicationId)]);
     await source.sums(DE, 2);
-    await source.marks(DE, 0);
+    await source.changed(DE, 2, new Map([[0, Buffer.alloc(MARK_CHUNK)]]));
 
     const text = queries.join('\n');
-    expect(text).toMatch(/read only/);
+    // 4 reads, each in its own read-only transaction.
+    expect(text.match(/read only/g)).toHaveLength(4);
+    expect(text).not.toMatch(/\b(insert|update|delete)\b/i);
+    // The exact columns of a page.
+    const page = queries.find((query) => query.includes('"application_no"')) ?? '';
+    const columns = page.slice(0, page.indexOf(' from "application"')).match(/"\w+"/g) ?? [];
+    expect([...new Set(columns)].sort()).toStrictEqual(
+      [
+        'application_no',
+        'birth_date',
+        'cancelled',
+        'caste',
+        'config_version',
+        'district_code',
+        'dob',
+        DOMICILE_COLUMN,
+        'edited_at',
+        'extra_fields',
+        GENDER_COLUMN,
+        'graduation',
+        'higher_secondary',
+        'id',
+        'madhyamik',
+        'mark',
+        'post',
+        'post_preferences',
+        'profile_category',
+        'profile_gender',
+        'state_code',
+        'subdivision_code',
+        'submitted_at',
+      ]
+        .map((name) => `"${name}"`)
+        .sort(),
+    );
     expect(text).toMatch(/"id" > \$/);
     expect(text).not.toMatch(/offset|select \*|for (update|share)/i);
     for (const column of [
@@ -382,8 +429,49 @@ describe('the source', () => {
         'address,permanent,subdivision,code',
       ]),
     );
+    // And the 3 exam years of the form (R1-152).
+    expect(
+      [...text.matchAll(/education\[\*\] \? \(@\.level == "(\w+)"\)\.(\w+)/g)].map((m) => m[2]),
+    ).toSatisfy((keys: string[]) => keys.length >= 3 && keys.every((key) => key === 'year'));
     const own = await configOf(w, DE, 1);
     expect(row?.valuesFor(own, own, undefined)).toMatchObject({ birth_date: facts?.dateOfBirth });
+  });
+
+  it('TC-R1-92-47 a new year field takes the snapshot, and an edited choice stays', async () => {
+    const w = world();
+    const c = await w.capp();
+    await editDrive(w, DE);
+    const made = await submittedOn(w, c, DE, E1);
+    // Version 2 has no OBC, only OBC-A and OBC-B.
+    await seedVersion(w, {
+      code: DE,
+      version: 2,
+      publish: false,
+      edit: laterVersion((config) => {
+        Reflect.deleteProperty(config, 'editWindow');
+        config.rules = withoutObc(config.rules);
+      }),
+    });
+    // The profile of an OBC candidate who chose G in the edit window.
+    await w.pg.guardOff(driveDb(DE), (client) =>
+      client.query(
+        "update public.application set caste = 'G', profile_snapshot = jsonb_set(profile_snapshot, '{personal,category}', '\"OBC\"')",
+      ),
+    );
+    const [row] = await pageOf(sourceOf(w), DE);
+    const stored = await applicationOf(w, DE, made.id);
+    const snapshot = parseSnapshot(stored?.profile_snapshot);
+    const year = snapshot?.education.find((item) => item.level === 'madhyamik')?.year;
+    const full = await configOf(w, DE, 1);
+    // Version 1 as if it did not ask for the year.
+    const fields = full.rules.form.fields.filter((field) => field.id !== 'class_x_year');
+    const own = { ...full, rules: { ...full.rules, form: { ...full.rules.form, fields } } };
+    const target = await configOf(w, DE, 2);
+    expect(year).toBeTypeOf('number');
+    expect(row?.valuesFor(own, target, undefined)).toMatchObject({
+      class_x_year: year,
+      category: 'G',
+    });
   });
 
   it('TC-R1-92-45 cancelled, held and not submitted rows', async () => {
@@ -408,12 +496,48 @@ describe('the source', () => {
     expect(count).toBe(2);
     expect([...sums.values()].reduce((a, b) => a + b, 0)).toBe(3);
     expect((await source.sums(DE, 1)).count).toBe(0);
-    expect(await source.marks(DE, 0)).toStrictEqual([
+    // TC-R1-92-24: a payment and the end of a hold change no mark.
+    await setState(w, DE, held.id, 'submitted');
+    await w.pg.guardOff(driveDb(DE), (client) =>
+      client.query(
+        "update public.application set fee = 100, payment_state = 'paid' where id = $1",
+        [held.applicationId],
+      ),
+    );
+    expect([...(await source.sums(DE, 2)).sums.values()]).toStrictEqual([...sums.values()]);
+    const none = new Map([[0, Buffer.alloc(MARK_CHUNK)]]);
+    expect(await source.changed(DE, 1, none)).toStrictEqual([]);
+    expect(await source.changed(DE, 2, none)).toStrictEqual([
       { id: Number(cancelled.applicationId), mark: 2 },
+      { id: Number(held.applicationId), mark: 1 },
+    ]);
+    // More than 100 chunks: 1 scan with the same answer.
+    const many = new Map(
+      Array.from({ length: 101 }, (_, chunk) => [chunk, Buffer.alloc(MARK_CHUNK)]),
+    );
+    expect(await source.changed(DE, 2, many)).toStrictEqual([
+      { id: Number(cancelled.applicationId), mark: 2 },
+      { id: Number(held.applicationId), mark: 1 },
+    ]);
+    // The high bits of a stored byte are no part of the mark.
+    const known = Buffer.alloc(MARK_CHUNK);
+    known[Number(cancelled.applicationId) - 1] = 2 | 32;
+    expect(await source.changed(DE, 2, new Map([[0, known]]))).toStrictEqual([
       { id: Number(held.applicationId), mark: 1 },
     ]);
   });
 });
+
+/** The value without the option O (OBC) in each list. */
+function withoutObc(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value
+      .filter((item: unknown) => item !== 'O' && (item as JsonObject | null)?.code !== 'O')
+      .map(withoutObc);
+  }
+  if (typeof value !== 'object' || value === null) return value;
+  return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, withoutObc(item)]));
+}
 
 /** Version 1 of the area drive: no area field, and no rule that reads it. */
 function noArea(config: JsonObject): void {

@@ -25,6 +25,7 @@ export {
   finishRecheck,
   readOpenMarks,
   readRecheckRun,
+  recheckWorks,
   startRecheck,
   writeRecheckItems,
 } from './publish/recheck-store.js';

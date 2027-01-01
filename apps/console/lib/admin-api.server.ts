@@ -358,6 +358,8 @@ export type FeeValue = number | { code: string };
 /** The answer of GET /admin/v1/drives/:driveCode/versions/:version/recheck. */
 export interface RecheckView {
   driveCode: string;
+  /** The ID of this list, for the approval. */
+  recheckId: string;
   fromVersion: number;
   toVersion: number;
   state: string;

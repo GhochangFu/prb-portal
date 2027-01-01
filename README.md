@@ -5307,15 +5307,16 @@ application.
 - Each page is 1 short read-only transaction with a limit of 30 s, so no submit waits for the run.
 - A run that cannot read all applications fails and makes no list. It never shows "0 applications". The
   version page shows the reason, and the published version does not change. Publish again.
+- A withdraw of the version ends its run.
 - A stop of the API ends the run (`interrupted`). When the process dies, the run counts as dead after 60 s
   with no heartbeat. Then publish again.
 - The run reads only the answers of the form, 6 values of the profile snapshot (the date of birth, the
-  gender, the category, and the codes of the permanent state, district and subdivision), the application number and the times. It
-  reads no name, no contact and no address line.
+  gender, the category, and the codes of the permanent state, district and subdivision), the 3 exam
+  years of the snapshot, the application number and the times. It reads no name, no contact and no address line.
 
 **The counts.** The page shows how many submitted applications the drive has, how many were checked, and how
 many PRB cancelled. A warning shows the count of the applications with no clear result: the new version
-does not refuse them, but it asks for a value that they do not have.
+does not refuse them, but it asks for a value or a document that they do not have.
 
 **Applications that change after the list.** The list keeps 1 byte (a mark) for each application under an older version.
 It changes with each submit, each edit and a cancel. The approval reads the marks again:
@@ -5325,10 +5326,12 @@ It changes with each submit, each edit and a cancel. The approval reads the mark
   applications that changed after this list". Then the API checks only these applications and puts them into the
   list with the approval. Or a super admin publishes again: this makes a new list, and the old list gets the
   state `stale`. A publish when nothing changed gives `409` `invalid_state`.
-- More than 20,000 changed applications, or more than 5 s: `409` `recheck_too_many_late`. A super admin
+- The approval names the list that the PRB admin saw (`recheckId`). When a new list replaced it: `409`
+  `recheck_stale`. A list with a decision does not change any more (a rule of the database).
+- More than 10,000 changed applications, or more than 5 s: `409` `recheck_too_many_late`. A super admin
   publishes again.
 - A candidate can submit in the moment between the last check and the approval, or finish a draft of the older version later. The page shows
-  the count "Changed under an older version after this list", also after the approval.
+  the count "Changes under an older version after this list", also after the approval.
 - `503` `recheck_unavailable`: the applications cannot be read, before the start or in the first 4 s. The
   API writes 1 log line `recheck_unavailable` with a code, and for an application that cannot be read its row ID. Try again later.
 

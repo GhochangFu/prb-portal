@@ -1,7 +1,7 @@
 // The application inputs of the re-check tests and a fake application port (R1-29, section
 // "Shared values" of the test cases: `APPS`). For tests only.
 import type { RecheckApplication } from '@prb/drives';
-import { chunkOf } from '../publish/recheck-marks.js';
+import { chunkOf, markOf } from '../publish/recheck-marks.js';
 import type { ApplicationSource, SourceRow } from '../publish/types.js';
 import { sample32 } from './versions.js';
 
@@ -24,8 +24,8 @@ export type FakeApplicationSource = ApplicationSource & {
   calls: PageCall[];
   /** The IDs of each call of `rows`. */
   rowCalls: number[][];
-  /** The chunk of each call of `marks`. */
-  markCalls: number[];
+  /** The chunks of each call of `changed`. */
+  markCalls: number[][];
   /**
    * Sets the applications of a drive. An application with no `id` gets the next free row ID the
    * first time, and keeps it.
@@ -83,7 +83,7 @@ export function fakeApplicationSource(
   let replaced: ApplicationSource['page'] | null = null;
   const calls: PageCall[] = [];
   const rowCalls: number[][] = [];
-  const markCalls: number[] = [];
+  const markCalls: number[][] = [];
 
   function rowOf(driveCode: string, entry: FakeApplication): SourceRow {
     const key = `${driveCode}/${entry.applicationId}`;
@@ -161,11 +161,12 @@ export function fakeApplicationSource(
         return { count: rows.length, sums };
       });
     },
-    marks(driveCode, chunk) {
-      markCalls.push(chunk);
+    changed(driveCode, below, stored) {
+      markCalls.push([...stored.keys()]);
       return answer(() =>
         rowsOf(driveCode)
-          .filter((row) => chunkOf(row.id) === chunk)
+          .filter((row) => row.configVersion < below && stored.has(chunkOf(row.id)))
+          .filter((row) => markOf(new Map(stored), row.id) !== row.mark)
           .map(({ id, mark }) => ({ id, mark })),
       );
     },

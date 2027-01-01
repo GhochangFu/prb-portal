@@ -69,7 +69,7 @@ describe('drive configuration texts and formats', () => {
 
   it('TC-R1-29-70 (texts) the other failures of the notes have a text', () => {
     expect(actionMessage({ status: 409, error: 'recheck_stale' })).toBe(
-      'Applications changed after the list was made. Tick “Also check and approve the applications that changed after this list”, or ask a super admin to publish the version again.',
+      'Applications changed after the list was made, or a new list replaced it. Look at the list on this page. Then tick “Also check and approve the applications that changed after this list”, or ask a super admin to publish the version again.',
     );
     expect(actionMessage({ status: 422, error: 'test_candidates_failed' })).toBe(
       'The test candidates do not pass with this version. It cannot be approved.',

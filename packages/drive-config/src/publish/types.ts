@@ -177,10 +177,17 @@ export interface ApplicationSource {
   ): Promise<readonly SourceRow[]>;
   /** The applications with these IDs (at most 1000), in the order of the ID. */
   rows(driveCode: string, ids: readonly number[]): Promise<readonly SourceRow[]>;
-  /** The marks of all applications of a version below `below`. */
-  sums(driveCode: string, below: number): Promise<SourceSums>;
-  /** The mark of each application of 1 chunk. */
-  marks(driveCode: string, chunk: number): Promise<readonly { id: number; mark: number }[]>;
+  /** The marks of all applications of a version below `below`. `maxMs`: the most time of the read. */
+  sums(driveCode: string, below: number, maxMs?: number): Promise<SourceSums>;
+  /**
+   * The applications of these chunks of a version below `below` whose mark is not the
+   * stored one, in the order of the ID.
+   */
+  changed(
+    driveCode: string,
+    below: number,
+    stored: ReadonlyMap<number, Buffer>,
+  ): Promise<readonly { id: number; mark: number }[]>;
 }
 
 /** The plan that the caller of startRecheck saw (planPublish). */
@@ -207,6 +214,9 @@ export interface LateRun {
   marks: MarkBytes;
   /** The chunks with a late application. */
   chunks: number[];
+  /** How many of the late applications have no clear result, and how many PRB cancelled. */
+  undecided: number;
+  cancelled: number;
 }
 
 /** An open list with its marks, as the late check reads it. */
@@ -238,6 +248,8 @@ export interface RecheckRunView {
 
 /** The newest complete re-check list of a version, with at most `limit` entries in each list. */
 export interface RecheckView {
+  /** The ID of the list. The approval names the list that the person saw. */
+  id: string;
   fromVersion: number;
   toVersion: number;
   state: RecheckState;

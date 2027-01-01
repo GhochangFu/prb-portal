@@ -91,6 +91,7 @@ const VIEW: VersionView = {
 };
 
 const RECHECK: RecheckView = {
+  recheckId: '12',
   driveCode: CODE,
   fromVersion: 1,
   toVersion: 2,

@@ -39,6 +39,7 @@ export function ReasonForm({
   hint,
   revision,
   seenState,
+  recheckId,
   tick,
 }: {
   /** The act route of the version or of the draft. */
@@ -64,6 +65,8 @@ export function ReasonForm({
   revision?: number;
   /** The state of the official PDF that the person saw (R1-131). */
   seenState?: 'waiting' | 'public';
+  /** The ID of the re-check list that the person saw (R1-92). */
+  recheckId?: string;
   /** A tick under the reason (R1-92). It is never set at the start; its value is `yes`. */
   tick?: { name: string; legend: string; label: string; hint: string };
 }): ReactElement {
@@ -108,6 +111,7 @@ export function ReasonForm({
       {revision === undefined ? null : (
         <input type="hidden" name="revision" value={String(revision)} />
       )}
+      {recheckId === undefined ? null : <input type="hidden" name="recheckId" value={recheckId} />}
       {seenState === undefined ? null : <input type="hidden" name="state" value={seenState} />}
       <div className={error === undefined ? 'rb-field' : 'rb-field rb-field-error'}>
         <label className="rb-label" htmlFor={id}>
