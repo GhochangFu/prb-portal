@@ -118,6 +118,8 @@ export type HttpErrorCode =
   | 'version_unreadable' // 409
   | 'content_changed' // 409
   | 'recheck_stale' // 409
+  | 'recheck_running' // 409 (R1-92)
+  | 'recheck_too_many_late' // 409 (R1-92)
   | 'same_version' // 422
   | 'test_candidates_missing' // 422
   | 'test_candidates_failed' // 422

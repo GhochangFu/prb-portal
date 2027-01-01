@@ -5164,8 +5164,10 @@ A recorded version is not live. 2 super admins publish it in the console (R1-29,
 §8.4). The central migration `0012_drive_config_publish` adds 4 tables: `drive_config_test_set`
 (see above), `drive_config_publish` (the publish state of each version), `drive_config_recheck`
 (each re-check list of a corrigendum) and `drive_config_recheck_item` (the entries of a list).
-`prb_app` reads the 4 tables and adds rows to the last 3. It changes only some columns of
-`drive_config_publish` and `drive_config_recheck`. It cannot write a version or a test set, and it
+The central migration `0044_recheck_run` adds `drive_config_recheck_mark` (the marks of a list, R1-92).
+`prb_app` reads the 4 tables of 0012 and adds rows to the last 3. It changes only some columns of
+`drive_config_publish` and `drive_config_recheck`. Only `prb_admin` writes the marks and the counts of a run, and
+changes an entry of a list. It cannot write a version or a test set, and it
 cannot remove a row.
 
 1. **Prepare.** A super admin (`config.publish`) prepares a recorded version: state `prepared`.
@@ -5265,12 +5267,11 @@ ends.
 When a drive has a published version, the publish of a newer approved version (a corrigendum)
 does not make it live at once (design §8.4, corrigendum points 1 to 3):
 
-1. The API reads the applications of the drive through the application port, 1000 applications
-   for each page, and runs the published version and the new version on each application of the
-   published version. It stores the list: the applications that are not eligible now, the
-   applications whose fee of their channel changes, and the count of the applications of another
-   version (these are not checked). The new version gets the state `awaiting_recheck`. The
-   published version does not change.
+1. The API reads the submitted applications of the drive database, 1000 for each page (R1-92). It runs 2
+   versions on each application: the version that it was submitted under, and the new version. It
+   stores the list: the applications that are not eligible now, and the applications whose fee of
+   their channel changes. An application that PRB cancelled is counted and not checked. The new version
+   gets the state `awaiting_recheck`. The published version does not change.
 2. A PRB admin (`corrigendum.approve`) reads the list and approves it. Then the new version is
    `published` and the version before it is `superseded`. Or the PRB admin refuses the list with a
    reason: state `recheck_refused`. The published version stays, and the version list shows the
@@ -5298,19 +5299,41 @@ log line `recheck_export_failed`. The line has only the request ID, the account 
 code, the version, the list, the count of the lines sent and the error code, never a value of an
 application.
 
-The list keeps a marker of the applications: their count and the highest application ID. The
-approval reads the marker again:
+**The run (R1-92).** The check of 1,000,000 applications needs minutes, so it is a run in the admin group:
 
-- `409` `recheck_stale`: the applications changed after the list was made. The approval changes
-  nothing. A super admin must publish the version again: this makes a new list, and the old list
-  gets the state `stale`. A publish when the marker did not change gives `409` `invalid_state`.
-  The marker does not see a changed value in an application when no application is added.
-- `503` `recheck_unavailable`: the application source cannot be read. The publish or the approval
-  changes nothing, and the API writes 1 log line `recheck_unavailable`. Try again later.
+- The publish waits 4 s for the run. When the run needs more time, the answer is `200` with
+  `recheckRunning: true`, and the version page shows the progress. 1 drive has 1 run at a time: another publish
+  gets `409` `recheck_running`.
+- Each page is 1 short read-only transaction with a limit of 30 s, so no submit waits for the run.
+- A run that cannot read all applications fails and makes no list. It never shows "0 applications". The
+  version page shows the reason, and the published version does not change. Publish again.
+- A stop of the API ends the run (`interrupted`). When the process dies, the run counts as dead after 60 s
+  with no heartbeat. Then publish again.
+- The run reads only the answers of the form, 6 values of the profile snapshot (the date of birth, the
+  gender, the category, and the codes of the permanent state, district and subdivision), the application number and the times. It
+  reads no name, no contact and no address line.
 
-**Until R1-14 (the application drafts), the production application source gives no
-application.** So each re-check list is empty (0 applications checked), and the PRB admin
-approves or refuses an empty list.
+**The counts.** The page shows how many submitted applications the drive has, how many were checked, and how
+many PRB cancelled. A warning shows the count of the applications with no clear result: the new version
+does not refuse them, but it asks for a value that they do not have.
+
+**Applications that change after the list.** The list keeps 1 byte (a mark) for each application under an older version.
+It changes with each submit, each edit and a cancel. The approval reads the marks again:
+
+- No change: the list is approved.
+- A change: `409` `recheck_stale`, and nothing changes. The PRB admin can tick "Also check and approve the
+  applications that changed after this list". Then the API checks only these applications and puts them into the
+  list with the approval. Or a super admin publishes again: this makes a new list, and the old list gets the
+  state `stale`. A publish when nothing changed gives `409` `invalid_state`.
+- More than 20,000 changed applications, or more than 5 s: `409` `recheck_too_many_late`. A super admin
+  publishes again.
+- A candidate can submit in the moment between the last check and the approval, or finish a draft of the older version later. The page shows
+  the count "Changed under an older version after this list", also after the approval.
+- `503` `recheck_unavailable`: the applications cannot be read, before the start or in the first 4 s. The
+  API writes 1 log line `recheck_unavailable` with a code, and for an application that cannot be read its row ID. Try again later.
+
+A list from before R1-92 has no marks and no total. The page shows "Unknown" for the total. The old portal read
+no application, so publish again to replace such a list.
 
 ### Routes of the configuration publish
 
@@ -5392,7 +5415,9 @@ before the route runs.
 | `drive_config.approved`          | An approval by the second super admin                                                                                             |
 | `drive_config.refused`           | A refusal by the second super admin                                                                                               |
 | `drive_config.published`         | A publish: the first version, a corrigendum, or a new list after `recheck_stale`                                                  |
-| `drive_config.recheck_approved`  | The approval of a re-check list by a PRB admin                                                                                    |
+| `drive_config.recheck_started`   | The start of a re-check run (R1-92); `new_value` has `total`                                                                      |
+| `drive_config.recheck_failed`    | A re-check run that made no list (R1-92); `new_value` has the code `failure`                                                      |
+| `drive_config.recheck_approved`  | The approval of a re-check list by a PRB admin; `new_value.late` has the counts of the applications that came after the list      |
 | `drive_config.recheck_refused`   | The refusal of a re-check list by a PRB admin                                                                                     |
 | `drive_config.recheck_exported`  | A download of a full re-check list (no data change); `new_value` has `list`, `rows`, `fileName` and `recheckId`                   |
 | `drive_config.withdrawn`         | The withdraw of an approved version (R1-56), with the reason                                                                      |
@@ -5419,6 +5444,8 @@ The object of a version is `drive_config` `<code>/<version>`.
 | `same_version`            | 422    | The compare of a version with the same version                                                         |
 | `test_candidates_missing` | 422    | The version has no stored test set. Run `record` for the same file again (runbook 9)                   |
 | `test_candidates_failed`  | 422    | The stored test candidates do not pass with this version                                               |
+| `recheck_running`         | 409    | A re-check run of the drive works now                                                                  |
+| `recheck_too_many_late`   | 409    | Too many applications changed after the re-check list was made. A super admin publishes again          |
 | `recheck_unavailable`     | 503    | The application source cannot be read. Try again later                                                 |
 | `too_many_requests`       | 429    | 2 downloads of a re-check list already run in this process. `Retry-After: 5`                           |
 
@@ -6124,6 +6151,16 @@ distinct from 0) <> (payment_state is not distinct from 'not_required')`. A PRB 
 
     **To go back:** set `DRAFT_PDF=off` first, then the old release. The table can stay. A published drive
     version with the new keys does not load in the old release.
+
+32. **The deployment of R1-92 (the re-check reads the applications).**
+    1. Publish no corrigendum during the deployment.
+    2. Run `pnpm --filter @prb/db migrate` (central `0044_recheck_run`; no change of a drive database).
+    3. Deploy the admin group of the API, then the console.
+    4. A list that waits for the approval was made with no application. Publish that version again.
+
+    **To go back:** the old release works with the new tables, but it reads no application. Do not publish a
+    corrigendum with it. When a run was `running` or `failed`, the old release shows it as an empty list: do
+    not approve it there.
 
 ## Source control
 

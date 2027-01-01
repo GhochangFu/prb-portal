@@ -145,7 +145,7 @@ text of a database error.
 **D11. The counts.** A list shows: applications in the drive (total), checked, not checked because
 cancelled, not decided, and late (D5). total = checked + cancelled. "Not decided" = the new version does not
 refuse the application, but an eligibility rule has no result, or the new version finds an error in the
-form, for example a new required field that the candidate did not see. The page shows a warning when this
+form that the own version does not find, for example a new required field that the candidate did not see. The page shows a warning when this
 count is not 0. The count "another version" shows only for an old list that has it. The page says that each
 application is compared with the version that it was submitted under.
 
