@@ -3,7 +3,7 @@
 // "None", and "The first 1000 are shown." when the answer has only a part of the list. Under each
 // list with a count above 0: a plain link to the download of the full list as a CSV file (R1-55;
 // no next/link, so no prefetch of a file).
-import { Button, ConsoleTable, DetailCard, formatNumber } from '@prb/ui';
+import { Button, ConsoleTable, DetailCard, formatNumber, Notice } from '@prb/ui';
 import type { ReactElement } from 'react';
 import type { RecheckExportList, RecheckView } from '../../lib/admin-api.server';
 import { formatFee, formatFeeDifference, recheckExportHref } from '../../lib/drive-view';
@@ -48,6 +48,40 @@ function Section({
 /** The word of the state of a re-check. */
 export function recheckStateWord(state: string): string {
   return wordOf(DRIVE_WORDS.recheckState, state, TEXT.unknown);
+}
+
+/**
+ * The counts of a list (R1-92). A list from before R1-92 (`total` null) has only the count of the
+ * checked applications and of those of another version.
+ */
+export function RecheckCounts({ recheck }: { recheck: RecheckView }): ReactElement {
+  const { total, changedSince } = recheck;
+  return (
+    <>
+      <p>
+        {total === null
+          ? DRIVE_TEXT.totalUnknown
+          : DRIVE_TEXT.applicationsTotal(formatNumber(total))}
+      </p>
+      <p>{DRIVE_TEXT.applicationsChecked(formatNumber(recheck.checked))}</p>
+      {total === null ? null : (
+        <>
+          <p>{DRIVE_TEXT.applicationsCancelled(formatNumber(recheck.cancelled))}</p>
+          {recheck.late === 0 ? null : (
+            <p>{DRIVE_TEXT.applicationsLate(formatNumber(recheck.late))}</p>
+          )}
+          <p>
+            {changedSince === null
+              ? DRIVE_TEXT.changedSinceUnknown
+              : DRIVE_TEXT.changedSince(formatNumber(changedSince))}
+          </p>
+        </>
+      )}
+      {recheck.undecided === 0 ? null : (
+        <Notice tone="warning">{DRIVE_TEXT.undecided(formatNumber(recheck.undecided))}</Notice>
+      )}
+    </>
+  );
 }
 
 export function RecheckTables({ recheck }: { recheck: RecheckView }): ReactElement {
@@ -107,7 +141,9 @@ export function RecheckTables({ recheck }: { recheck: RecheckView }): ReactEleme
           }))}
         />
       </Section>
-      <p>{DRIVE_TEXT.otherVersionCount(formatNumber(recheck.otherVersionCount))}</p>
+      {recheck.total === null ? (
+        <p>{DRIVE_TEXT.otherVersionCount(formatNumber(recheck.otherVersionCount))}</p>
+      ) : null}
     </>
   );
 }

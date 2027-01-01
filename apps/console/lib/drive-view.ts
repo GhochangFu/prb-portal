@@ -26,6 +26,9 @@ export const DRIVE_NOTICES = [
   'reason_too_long',
   'approval_reason_too_long',
   'recheck_stale',
+  'recheck_started',
+  'recheck_running',
+  'recheck_too_many_late',
   'candidates_missing',
   'candidates_failed',
   'not_ready',
@@ -126,6 +129,8 @@ const MESSAGE_OF_CODE: Readonly<Record<string, string>> = {
   reason_too_long: TEXT.reasonTooLong,
   recheck_unavailable: TEXT.recheckUnavailable,
   recheck_stale: TEXT.recheckStale,
+  recheck_running: TEXT.recheckRunning,
+  recheck_too_many_late: TEXT.recheckTooManyLate,
   test_candidates_failed: TEXT.candidatesFailed,
   test_candidates_missing: TEXT.candidatesMissing,
   drive_not_ready: TEXT.driveNotReady,
@@ -168,6 +173,8 @@ const NOTICE_OF_CODE: Readonly<Record<string, DriveNotice>> = {
   reason_required: 'reason_required',
   reason_too_long: 'reason_too_long',
   recheck_stale: 'recheck_stale',
+  recheck_running: 'recheck_running',
+  recheck_too_many_late: 'recheck_too_many_late',
   test_candidates_missing: 'candidates_missing',
   test_candidates_failed: 'candidates_failed',
   drive_not_ready: 'not_ready',
@@ -208,7 +215,8 @@ export function noticeOf(
 
 /**
  * The notice of a page after a done action (status 200). A publish gives `awaiting_recheck` when
- * the answer has this state (a corrigendum waits for the re-check approval), else `published`.
+ * the answer has this state (a corrigendum waits for the re-check approval), `recheck_started` when
+ * the check goes on after the answer (R1-92), else `published`.
  */
 export function doneNotice(action: DriveAction, body: unknown): DriveNotice {
   switch (action) {
@@ -219,8 +227,11 @@ export function doneNotice(action: DriveAction, body: unknown): DriveNotice {
     case 'refuse':
       return 'refused';
     case 'publish': {
-      const state =
-        typeof body === 'object' && body !== null ? (body as { state?: unknown }).state : undefined;
+      const { state, recheckRunning } = (body ?? {}) as {
+        state?: unknown;
+        recheckRunning?: unknown;
+      };
+      if (recheckRunning === true) return 'recheck_started';
       return state === 'awaiting_recheck' ? 'awaiting_recheck' : 'published';
     }
     case 'recheck-approve':

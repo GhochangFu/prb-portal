@@ -39,7 +39,9 @@ export default async function PublishPage({ params }: { params: Params }): Promi
   const { call, loaded } = await readVersion(path, code, version);
   const view = loadedValue(loaded, path);
   const again = view.state === 'awaiting_recheck';
+  const running = view.recheckRun?.state === 'running';
   const canPublish =
+    !running &&
     (view.state === 'approved' || again) &&
     call.me !== undefined &&
     allowsInDrive(call.me, 'config.publish', code);
@@ -61,7 +63,7 @@ export default async function PublishPage({ params }: { params: Params }): Promi
           </ActionForm>
         </DetailCard>
       ) : (
-        <p>{TEXT.publishNotNow}</p>
+        <p>{running ? TEXT.recheckRunning : TEXT.publishNotNow}</p>
       )}
       <p>
         <a href={versionPath}>{DRIVE_TEXT.goBackToVersion(view.version)}</a>

@@ -201,7 +201,7 @@ describe('the run of a re-check', () => {
   it('TC-R1-92-62 the version page shows the progress and a link to load it again', async () => {
     signedIn(SA1);
     const html = await versionHtml({ state: 'approved', recheckRun: RUNNING });
-    expect(html).toContain('250,000 of 1,000,000 applications are checked');
+    expect(html).toContain('2,50,000 of 10,00,000 applications are checked');
     expect(html).toContain('8 December 2026, 10:00:00 am IST');
     expect(html).toMatch(
       /<a [^>]*href="\/drives\/kp_cons_2024\/versions\/2"[^>]*>Load this page again/,
