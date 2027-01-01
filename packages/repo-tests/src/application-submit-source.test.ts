@@ -18,8 +18,10 @@ describe('the format of the application number', () => {
     // apps/api/src/helpdesk have the search kind 'application_no' (a name of the request body, not
     // the column). R1-76: the model and the template of the legacy PDF have the field name (no
     // format). R1-114: the message search has the same search kind.
+    // R1-92: the read of the applications for the re-check.
     expect(files.filter((file) => /\bapplication_no\b/.test(code(file)))).toEqual([
       STORE,
+      'apps/api/src/drive-publish/drive-applications.ts',
       'apps/api/src/helpdesk/helpdesk.service.ts',
       'apps/api/src/helpdesk/search-input.ts',
       'apps/api/src/messages/messages.service.ts',

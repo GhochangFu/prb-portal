@@ -3,11 +3,12 @@
 // check. A query key that the route does not know, or a repeated key, gives 400. The global
 // ValidationPipe refuses a body key that the route does not know, or a value of a wrong type (400).
 import { BadRequestException } from '@nestjs/common';
-import { IsString, Matches, NotContains, ValidateIf } from 'class-validator';
+import { IsBoolean, IsString, Matches, NotContains, ValidateIf } from 'class-validator';
 import type {
   CompareSections,
   ConfigLabels,
   PublishState,
+  RecheckRunView,
   RecheckState,
   RecheckView,
   SeatMatrixView,
@@ -81,6 +82,16 @@ export interface RecheckSummary {
   notEligible: number;
   feeChanged: number;
   otherVersion: number;
+  /** All submitted applications of the drive (R1-92). null: a list from before R1-92. */
+  total: number | null;
+  cancelled: number;
+  undecided: number;
+  late: number;
+}
+
+// The newest re-check run of the version when it works or failed (route 3, R1-92).
+export interface RecheckRunBody extends Omit<RecheckRunView, 'startedAt'> {
+  startedAt: string;
 }
 
 // The decision on a version in the state `prepared` (R1-108, owner answer Q1 (a)). mine: why the
@@ -101,6 +112,7 @@ export interface VersionBody extends VersionItem {
   publishedVersion: number | null;
   testCandidates: TestCandidateReport;
   recheck: RecheckSummary | null;
+  recheckRun: RecheckRunBody | null;
   decision: VersionDecision | null;
   origin: { sourceDrive: string; sourceVersion: number } | null;
   labels: ConfigLabels;
@@ -131,15 +143,19 @@ export interface RecheckCounts {
   feeChanged: number;
 }
 
-// The answer of a publish (route 8). A corrigendum also has the counts of its re-check list.
+// The answer of a publish (route 8). A corrigendum also has the counts of its re-check list, or
+// recheckRunning: the run needs more time and goes on (R1-92).
 export interface PublishStateBody extends StateBody {
   recheck?: RecheckCounts;
+  recheckRunning?: true;
 }
 
 // The newest re-check list of a version (route 9). Each list has at most 1000 entries, in the order
 // of the application ID; the counts are those of the complete list. An entry has no value of the
 // application (no name, no birth date, no mobile).
 export interface RecheckBody {
+  /** The ID of this list, for the approval. */
+  recheckId: string;
   driveCode: string;
   fromVersion: number;
   toVersion: number;
@@ -149,21 +165,45 @@ export interface RecheckBody {
   notEligibleCount: number;
   feeChangedCount: number;
   otherVersionCount: number;
+  /** All submitted applications of the drive (R1-92). null: a list from before R1-92. */
+  total: number | null;
+  /** Not checked, because PRB cancelled them. */
+  cancelled: number;
+  /** The new version does not refuse them, and it has no result. */
+  undecided: number;
+  /** Checked at the approval: they came after the list. */
+  late: number;
+  /** Changes under an older version after this list. null: the drive database did not answer. */
+  changedSince: number | null;
   notEligible: RecheckView['notEligible'];
   feeChanges: RecheckView['feeChanges'];
 }
 
-// The body of the routes 5, 7, 8, 10 and 11: an optional reason. A reason that is not a string,
+// The body of the routes 5, 7, 8 and 11 (route 10 adds a key): an optional reason. A reason that is not a string,
 // also null, gives 400 (API contract, input rule 4). The service checks the text: more than 1000
 // code points gives 422 reason_too_long; on the routes that need a reason (7 and 11), no reason, an
 // empty reason or only white space gives 422 reason_required. The audit event has the reason. 1
-// class for the 5 routes: their bodies have the same rules.
+// class for these routes: their bodies have the same rules.
 export class ReasonBody {
   // IsOptional would also skip null; only a missing key skips the check.
   @ValidateIf((_body: object, value: unknown) => value !== undefined)
   @IsString()
   @NotContains('\u0000')
   reason?: string;
+}
+
+// The body of the approval of a re-check (route 10): includeLate also checks the applications that
+// came after the list (R1-92). Only true or false, else 400. recheckId: the list that the person saw
+// (route 9); another open list gives 409 recheck_stale.
+export class RecheckApproveBody extends ReasonBody {
+  @ValidateIf((_body: object, value: unknown) => value !== undefined)
+  @IsBoolean()
+  includeLate?: boolean;
+
+  @ValidateIf((_body: object, value: unknown) => value !== undefined)
+  @IsString()
+  @Matches(/^[1-9][0-9]{0,18}$/)
+  recheckId?: string;
 }
 
 // The body of an approval (route 6): the hash of the content that the approver saw (64 lower-case

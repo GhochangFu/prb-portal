@@ -201,7 +201,12 @@ describe('2 requests at the same time', () => {
       );
       const { won, lost } = split(answers, label);
       expect((won.body as { state: string }).state, label).toBe('awaiting_recheck');
-      expectCoded(lost, 409, 'invalid_state', { state: 'awaiting_recheck' }, label);
+      // R1-92: the loser comes during the run, or after it.
+      if ((lost.body as { error: string }).error === 'recheck_running') {
+        expectCoded(lost, 409, 'recheck_running', {}, label);
+      } else {
+        expectCoded(lost, 409, 'invalid_state', { state: 'awaiting_recheck' }, label);
+      }
       expect(await recheckCounts(w), label).toStrictEqual({ lists: 1, items: 4 });
       expect((await countOf(w, ['drive_config.published'], CODE, 2)) - before, label).toBe(1);
     }
@@ -375,16 +380,8 @@ describe('repeated requests', () => {
     }
     expect((await countOf(w, actions, CODE, 2)) - before).toBe(4);
     expect((await recheckCounts(w)).lists).toBe(1);
-    // The pages of 1 list (the first publish), then only the marker reads of the second publish and
-    // of the approval (C5). The second approval reads nothing.
-    const page = (afterId: string | null) => ({ driveCode: CODE, afterId, limit: 1000 });
-    expect(w.fake.calls).toStrictEqual([
-      page(null),
-      page('A-0006'),
-      page(null),
-      page('A-0006'),
-      page(null),
-      page('A-0006'),
-    ]);
+    // The pages of 1 list (the first publish). The other requests read only the marks (R1-92).
+    const page = (afterId: number) => ({ driveCode: CODE, afterId, limit: 1000 });
+    expect(w.fake.calls).toStrictEqual([page(0), page(6)]);
   });
 });

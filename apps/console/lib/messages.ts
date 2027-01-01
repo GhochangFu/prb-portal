@@ -41,7 +41,11 @@ export const TEXT = {
   recheckUnavailable:
     'The applications cannot be checked now. Nothing has changed. Try again later.',
   recheckStale:
-    'The applications changed after the list was made. A super admin must publish the version again to make a new list.',
+    'Applications changed after the list was made, or a new list replaced it. Look at the list on this page. Then tick “Also check and approve the applications that changed after this list”, or ask a super admin to publish the version again.',
+  recheckTooManyLate:
+    'Too many applications changed after the list was made, or the check of them took too long. Nothing has changed. A super admin must publish the version again to make a new list.',
+  recheckRunning:
+    'The applications are checked now. The version cannot be published again before the check ends.',
   candidatesFailed: 'The test candidates do not pass with this version. It cannot be approved.',
   candidatesMissing:
     'This version has no test candidates. Record it again with its test candidate file.',
@@ -65,6 +69,8 @@ export const TEXT = {
   noticeRefused: 'The version is refused.',
   noticeAwaitingRecheck:
     'The version is published. The list of applications waits for the approval of a PRB admin.',
+  noticeRecheckStarted:
+    'The check of the applications started and needs some time. This page shows its progress.',
   noticeRecheckApproved: 'The re-check is approved. The version is published.',
   noticeRecheckRefused: 'The re-check is refused.',
   noticePublished: 'The version is published.',
@@ -144,6 +150,17 @@ export const DRIVE_WORDS = {
     approved: 'Approved',
     refused: 'Refused',
     stale: 'Replaced by a new list',
+  },
+  /** Why a re-check made no list (R1-92), and what to do. */
+  recheckFailure: {
+    source_unavailable:
+      'The applications of the drive cannot be read. Publish again later. If it fails again, tell the technical team.',
+    application_unreadable:
+      'The data of one or more applications cannot be read. Tell the technical team.',
+    version_unreadable: 'An older version of the drive cannot be read. Tell the technical team.',
+    version_changed: 'The version or the drive changed during the check. Publish again.',
+    interrupted: 'The check stopped before its end. Publish again.',
+    internal: 'The check failed. Tell the technical team.',
   },
   /** The sections of the compare view, in the order of the page. */
   section: {
@@ -302,6 +319,30 @@ export const DRIVE_TEXT = {
   checkedAt: (madeAt: string) => `Checked at ${madeAt}`,
   recheckState: (state: string) => `State: ${state}`,
   applicationsChecked: (count: string) => `Applications checked: ${count}`,
+  // R1-92: the counts of a list and the run that makes it.
+  applicationsTotal: (count: string) => `Submitted applications in the drive: ${count}`,
+  totalUnknown:
+    'Submitted applications in the drive: Unknown (this list is from before the portal counted them)',
+  applicationsCancelled: (count: string) => `Cancelled by PRB (not checked): ${count}`,
+  undecided: (count: string) =>
+    `Applications with no clear result: ${count}. The new version asks for a value or a document that they do not have. The lists below do not show them.`,
+  applicationsLate: (count: string) =>
+    `Checked at the approval, because they changed after the list: ${count}`,
+  changedSince: (count: string) =>
+    `Changes under an older version after this list (submitted, edited or cancelled): ${count}`,
+  changedSinceUnknown:
+    'Changes under an older version after this list: Unknown now. Load the page again.',
+  comparedWith:
+    'Each application is compared with the version that it was submitted under, also when that version is older.',
+  includeLateLegend: 'Applications that changed after this list',
+  includeLate: 'Also check and approve the applications that changed after this list',
+  includeLateHint:
+    'They are checked when you approve. You see their results only after the approval, in the lists of this page.',
+  runProgress: (checked: string, total: string, startedAt: string) =>
+    `The check started at ${startedAt}. ${checked} of ${total} applications are checked.`,
+  runReload: 'Load this page again',
+  runFailed: (startedAt: string) => `The check that started at ${startedAt} did not end.`,
+  runNoList: 'It made no list, and the published version did not change.',
   goToVersion: (version: number) => `Go to version ${String(version)}`,
   listHeadingCount: (title: string, count: string) => `${title} (${count})`,
   notEligibleHeading: 'Applications that are not eligible now',

@@ -13,7 +13,9 @@ export {
 } from './versions.js';
 export type { JsonObject, TreeDrive } from './versions.js';
 export { fakeApplicationSource, recheckTestApplications } from './applications.js';
-export type { FakeApplicationSource, PageCall } from './applications.js';
+export type { FakeApplication, FakeApplicationSource, PageCall } from './applications.js';
+export { runRecheck } from './recheck.js';
+export type { RunStep } from './recheck.js';
 export { setUnreserved } from './unreserved.js';
 export { publishForTest, seedPublishStaff } from './publish.js';
 export type { PublishStaff } from './publish.js';

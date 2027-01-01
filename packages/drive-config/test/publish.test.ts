@@ -12,13 +12,9 @@ import type pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { recordDriveConfig } from '../src/index.js';
 import {
-  RecheckPairRefused,
-  RecheckPortInvalid,
-  RecheckSourceUnavailable,
   approveRecheck,
   RECHECK_EXPORT_BATCH,
   approveVersion,
-  collectRecheck,
   compareVersions,
   findRecheckExport,
   listDriveStates,
@@ -28,12 +24,10 @@ import {
   publishFirst,
   readRecheck,
   readRecheckExportItems,
-  readRecheckMarker,
-  readVersionConfig,
+  readMarker,
   refuseRecheck,
   refuseVersion,
   runTestCandidates,
-  storeRecheck,
   withdrawVersion,
 } from '../src/publish-entry.js';
 import type { ApplicationSource, RecheckMarker } from '../src/publish-entry.js';
@@ -46,6 +40,7 @@ import {
   fakeApplicationSource,
   publishForTest,
   recheckTestApplications,
+  runRecheck,
   seedPublishStaff,
   thirdVersion,
 } from '../src/test-support/index.js';
@@ -156,26 +151,12 @@ async function publish(code: string, version: number, source: ApplicationSource 
       publishFirst(trx, { driveCode: code, version, actorId: staff.preparer, now: NOW }),
     );
   }
-  const run = await collectRecheck(source, {
+  return runRecheck(app, step, source, {
     driveCode: code,
-    oldConfig: plan.oldConfig,
-    newConfig: plan.newConfig,
+    version,
+    actorId: staff.preparer,
+    now: NOW,
   });
-  // The plan that the caller saw: the store refuses when it changed under the lock.
-  const expected =
-    plan.kind === 'renew'
-      ? { kind: 'renew' as const, stored: plan.stored }
-      : { kind: 'corrigendum' as const };
-  return step((trx) =>
-    storeRecheck(trx, {
-      driveCode: code,
-      version,
-      actorId: staff.preparer,
-      now: NOW,
-      run,
-      expect: expected,
-    }),
-  );
 }
 
 /** The count of the audit_event rows of the store steps. */
@@ -294,15 +275,6 @@ function manyApplications(): RecheckApplication[] {
   }));
 }
 
-async function configs() {
-  const oldConfig = await readVersionConfig(app, CODE, 1);
-  const newConfig = await readVersionConfig(app, CODE, 2);
-  if (!oldConfig.ok || !newConfig.ok) {
-    throw new Error('version not readable');
-  }
-  return { driveCode: CODE, oldConfig: oldConfig.config, newConfig: newConfig.config };
-}
-
 /** Records a version made with editedVersionFiles with the migration login. */
 async function recordEdited(version: number): Promise<void> {
   const files = editedVersionFiles({
@@ -327,6 +299,7 @@ async function recordEdited(version: number): Promise<void> {
 async function clearPublish(): Promise<void> {
   await superuser(async (client) => {
     await client.query('set session_replication_role = replica');
+    await client.query('delete from drive_config_recheck_mark');
     await client.query('delete from drive_config_recheck_item');
     await client.query('delete from drive_config_recheck');
     await client.query('delete from drive_config_publish');
@@ -578,33 +551,7 @@ describe('publish and the re-check of a corrigendum', () => {
     await approve(CODE, 2);
     const plan = await planPublish(app, { driveCode: CODE, version: 2 });
     expect(plan).toMatchObject({ ok: true, kind: 'corrigendum', fromVersion: 1 });
-    const run = await collectRecheck(fake, await configs());
-    expect(run).toMatchObject({
-      fromVersion: 1,
-      toVersion: 2,
-      checked: 6,
-      notEligible: [],
-      otherVersion: 0,
-      marker: { count: 6, lastId: 'A-0006' },
-    });
-    expect(run.feeChanges.map((change) => change.applicationId)).toStrictEqual([
-      'A-0001',
-      'A-0003',
-      'A-0004',
-      'A-0005',
-    ]);
-    expect(
-      await step((trx) =>
-        storeRecheck(trx, {
-          driveCode: CODE,
-          version: 2,
-          actorId: staff.preparer,
-          now: NOW,
-          run,
-          expect: { kind: 'corrigendum' },
-        }),
-      ),
-    ).toStrictEqual({
+    expect(await publish(CODE, 2)).toStrictEqual({
       ok: true,
       state: 'awaiting_recheck',
       recheck: { checked: 6, notEligible: 0, feeChanged: 4 },
@@ -664,7 +611,7 @@ describe('publish and the re-check of a corrigendum', () => {
   });
 
   it('TC-R1-29-42 (store) paging', async () => {
-    fake.set(CODE, manyApplications());
+    fake = fakeApplicationSource({ [CODE]: manyApplications() });
     await publishAll(CODE, 1);
     await prepare(CODE, 2);
     await approve(CODE, 2);
@@ -674,7 +621,7 @@ describe('publish and the re-check of a corrigendum', () => {
       recheck: { checked: 2501, notEligible: 0, feeChanged: 2501 },
     });
     expect(fake.calls).toStrictEqual(
-      [null, 'B-01000', 'B-02000', 'B-02501'].map((afterId) => ({
+      [0, 1000, 2000, 2501].map((afterId) => ({
         driveCode: CODE,
         afterId,
         limit: 1000,
@@ -683,46 +630,6 @@ describe('publish and the re-check of a corrigendum', () => {
     const items = await itemRows();
     expect(items).toHaveLength(2501);
     expect(new Set(items.map((item) => item.application_id)).size).toBe(2501);
-  });
-
-  it('TC-R1-29-49 (store) port contract', async () => {
-    const input = await configs();
-    const [a1, a2] = recheckTestApplications();
-    if (a1 === undefined || a2 === undefined) {
-      throw new Error('no application');
-    }
-    const bad: RecheckApplication[][] = [[a1, a1], [{ ...a1, applicationId: '' }], [a2, a1]];
-    for (const apps of bad) {
-      fake.set(CODE, apps);
-      await expect(collectRecheck(fake, input)).rejects.toBeInstanceOf(RecheckPortInvalid);
-      await expect(readRecheckMarker(fake, CODE)).rejects.toBeInstanceOf(RecheckPortInvalid);
-    }
-    fake.override(() => Promise.resolve(manyApplications().slice(0, 1001)));
-    await expect(collectRecheck(fake, input)).rejects.toBeInstanceOf(RecheckPortInvalid);
-    fake.override(() =>
-      Promise.resolve([{ ...a1, status: 'sent' }] as unknown as RecheckApplication[]),
-    );
-    await expect(collectRecheck(fake, input)).rejects.toBeInstanceOf(RecheckPortInvalid);
-    fake.override(null);
-
-    fake.set(CODE, recheckTestApplications());
-    fake.failNext(1);
-    const failed = await collectRecheck(fake, input).catch((error: unknown) => error);
-    expect(failed).toBeInstanceOf(RecheckSourceUnavailable);
-    fake.override(() => Promise.reject(new Error('connection to app-db.internal failed')));
-    const thrown = await readRecheckMarker(fake, CODE).catch((error: unknown) => error);
-    expect(thrown).toBeInstanceOf(RecheckSourceUnavailable);
-    expect((thrown as Error).message).not.toContain('app-db');
-    expect((thrown as Error).message).not.toContain('connection');
-    fake.override(null);
-    expect(await readRecheckMarker(fake, CODE)).toStrictEqual({ count: 6, lastId: 'A-0006' });
-    fake.set(CODE, []);
-    expect(await readRecheckMarker(fake, CODE)).toStrictEqual({ count: 0, lastId: null });
-    // A pair that recheckApplications refuses: a named error with a fixed message.
-    const swapped = { driveCode: CODE, oldConfig: input.newConfig, newConfig: input.oldConfig };
-    const pair = await collectRecheck(fake, swapped).catch((error: unknown) => error);
-    expect(pair).toBeInstanceOf(RecheckPairRefused);
-    expect((pair as Error).message).toBe('recheck_pair_refused');
   });
 
   it('TC-R1-29-86 (store) a changed marker', async () => {
@@ -735,8 +642,8 @@ describe('publish and the re-check of a corrigendum', () => {
       throw new Error('no application');
     }
     fake.set(CODE, [...recheckTestApplications(), { ...a1, applicationId: 'A-0008' }]);
-    const marker = await readRecheckMarker(fake, CODE);
-    expect(marker).toStrictEqual({ count: 7, lastId: 'A-0008' });
+    const marker = await readMarker(fake, CODE, 2);
+    expect(marker).toStrictEqual({ count: 7, sum: 7 });
 
     const before = await snapshot();
     expect(await approveList(2, marker)).toStrictEqual({ ok: false, code: 'recheck_stale' });
@@ -747,7 +654,7 @@ describe('publish and the re-check of a corrigendum', () => {
       ok: true,
       kind: 'renew',
       fromVersion: 1,
-      stored: { count: 6, lastId: 'A-0006' },
+      stored: { count: 6, sum: 6 },
     });
     expect(await publish(CODE, 2)).toStrictEqual({
       ok: true,
@@ -863,13 +770,14 @@ describe('2 requests at the same time on 1 drive', () => {
       const events = await stepEvents();
       const results = await Promise.all([publish(CODE, 2), publish(CODE, 2)]);
       expect(results.filter((result) => result.ok)).toHaveLength(1);
-      expect(results.find((result) => !result.ok)).toStrictEqual({
-        ok: false,
-        code: 'invalid_state',
-        state: 'awaiting_recheck',
-      });
+      // R1-92: the other run works, or its list is already there.
+      expect([
+        { ok: false, code: 'recheck_running' },
+        { ok: false, code: 'invalid_state', state: 'awaiting_recheck' },
+      ]).toContainEqual(results.find((result) => !result.ok));
       expect((await recheckRows()).map((row) => row.state)).toStrictEqual(['awaiting_approval']);
-      expect(await stepEvents()).toBe(events + 1);
+      // The start and the finish.
+      expect(await stepEvents()).toBe(events + 2);
     }
   });
 
@@ -897,18 +805,19 @@ describe('2 requests at the same time on 1 drive', () => {
       const events = await stepEvents();
       const results = await Promise.all([publish(CODE, 2), publish(CODE, 2)]);
       expect(results.filter((result) => result.ok)).toHaveLength(1);
-      expect(results.find((result) => !result.ok)).toStrictEqual({
-        ok: false,
-        code: 'invalid_state',
-        state: 'awaiting_recheck',
-      });
+      // R1-92: the other run works, or its list is already there.
+      expect([
+        { ok: false, code: 'recheck_running' },
+        { ok: false, code: 'invalid_state', state: 'awaiting_recheck' },
+      ]).toContainEqual(results.find((result) => !result.ok));
       expect((await recheckRows()).map((row) => [row.state, row.marker_count])).toStrictEqual([
         ['stale', 6],
         ['awaiting_approval', 7],
       ]);
-      expect(await stepEvents()).toBe(events + 1);
+      expect(await stepEvents()).toBe(events + 2);
     }
   });
+
   it('TC-R1-29-66 (store) 2 prepares of 2 versions give exactly 1 success', async () => {
     for (let round = 0; round < 5; round += 1) {
       await clearPublish();
@@ -995,18 +904,13 @@ describe('the read functions of the publish', () => {
 
     await prepare(CODE, 2);
     await approve(CODE, 2);
-    const run = await collectRecheck(fake, await configs());
     expect(
-      await step((trx) =>
-        storeRecheck(trx, {
-          driveCode: CODE,
-          version: 2,
-          actorId: staff.approver,
-          now: t1,
-          run,
-          expect: { kind: 'corrigendum' },
-        }),
-      ),
+      await runRecheck(app, step, fake, {
+        driveCode: CODE,
+        version: 2,
+        actorId: staff.approver,
+        now: t1,
+      }),
     ).toMatchObject({ ok: true });
     // The publish request of version 2: it is not live.
     expect(await entryOf(2)).toMatchObject({

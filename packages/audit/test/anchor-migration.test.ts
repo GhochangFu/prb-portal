@@ -141,6 +141,7 @@ describe('migration 0006_audit_anchor', () => {
         '0040_drive_official_pdf',
         '0041_profile_obc_community',
         '0042_account_identity_change',
+        '0044_recheck_run',
       ],
     });
     expect(await migrateCentral({ url: world.migratorUrl })).toEqual({ applied: [] });
@@ -180,6 +181,7 @@ describe('migration 0006_audit_anchor', () => {
       '0040_drive_official_pdf',
       '0041_profile_obc_community',
       '0042_account_identity_change',
+      '0044_recheck_run',
     ];
     expect(historyAfter.filter((row) => !newFiles.includes(String(row.name)))).toEqual(
       historyBefore,

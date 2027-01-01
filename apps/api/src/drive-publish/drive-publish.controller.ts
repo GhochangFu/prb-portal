@@ -17,6 +17,7 @@ import { staffOf } from '../staff/request.js';
 import {
   ApproveBody,
   ReasonBody,
+  RecheckApproveBody,
   noQuery,
   queryOf,
   type CompareBody,
@@ -190,7 +191,7 @@ export class DrivePublishController {
   recheckApprove(
     @Param('driveCode') driveCode: string,
     @Param('version') version: string,
-    @Body() body: ReasonBody,
+    @Body() body: RecheckApproveBody,
     @Req() req: Request,
   ): Promise<StateBody> {
     noQuery(req);

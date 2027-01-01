@@ -231,6 +231,7 @@ describe('R1-07 the central staff tables', () => {
         '0040_drive_official_pdf',
         '0041_profile_obc_community',
         '0042_account_identity_change',
+        '0044_recheck_run',
       ],
     });
 

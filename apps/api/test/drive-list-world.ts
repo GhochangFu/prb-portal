@@ -90,6 +90,9 @@ export function useDriveListWorld(
       // (re-check, publish, test set) go before the version.
       await pg.guardOff(CENTRAL, async (c) => {
         await c.query(
+          "delete from public.drive_config_recheck_mark where recheck_id in (select id from public.drive_config_recheck where to_version > 1 or drive_code like 't\\_%')",
+        );
+        await c.query(
           "delete from public.drive_config_recheck_item where recheck_id in (select id from public.drive_config_recheck where to_version > 1 or drive_code like 't\\_%')",
         );
         await c.query(

@@ -30,12 +30,10 @@ import {
 } from '@prb/drive-config';
 import {
   approveVersion,
-  collectRecheck,
   listVersions,
   planPublish,
   prepareVersion,
   publishFirst,
-  storeRecheck,
   type CentralTables,
   type Trx,
 } from '@prb/drive-config/publish';
@@ -47,6 +45,7 @@ import {
   editedVersionFiles,
   fakeApplicationSource,
   recheckTestApplications,
+  runRecheck,
   seatMatrixEdit,
   seatSingleObcEdit,
   thirdVersion,
@@ -434,12 +433,12 @@ async function start(
   let fault: Fault | undefined;
 
   // 1 store step in withAudit with the staff member as the actor. A refusal throws.
-  const step = async (
+  const step = async <T extends { ok: boolean }>(
     op: Extract<ControlOp, { op: 'drive-step' }>,
     action: string,
-    fn: (trx: Trx) => Promise<{ ok: boolean }>,
-  ): Promise<void> => {
-    await withAudit(
+    fn: (trx: Trx) => Promise<T>,
+  ): Promise<T> =>
+    withAudit(
       store,
       {
         actorId: op.actorId,
@@ -452,10 +451,10 @@ async function start(
       async (trx) => {
         const result = await fn(trx);
         if (!result.ok) throw new Error(`${action} refused: ${JSON.stringify(result)}`);
+        return result;
       },
       { isolationLevel: 'read committed' },
     );
-  };
 
   // The steps of the publish, with the store functions that M uses.
   const driveStep = async (op: Extract<ControlOp, { op: 'drive-step' }>): Promise<void> => {
@@ -490,18 +489,13 @@ async function start(
       );
       return;
     }
-    const run = await collectRecheck(fake, {
+    const made = await runRecheck(store, (fn) => step(op, 'drive_config.published', fn), fake, {
       driveCode,
-      oldConfig: plan.oldConfig,
-      newConfig: plan.newConfig,
+      version,
+      actorId,
+      now: now(),
     });
-    const expect =
-      plan.kind === 'renew'
-        ? { kind: 'renew' as const, stored: plan.stored }
-        : { kind: 'corrigendum' as const };
-    await step(op, 'drive_config.published', (trx) =>
-      storeRecheck(trx, { driveCode, version, actorId, now: now(), run, expect }),
-    );
+    if (!made.ok) throw new Error(`re-check refused: ${made.code}`);
   };
 
   // R1-108: 1 run of the recorder. Its log lines go to the log of the services.

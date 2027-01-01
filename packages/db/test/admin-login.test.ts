@@ -278,6 +278,41 @@ const PDF_RIGHTS = [
   ]),
 ];
 
+// R1-92 (0044_recheck_run): the background run of a re-check and the marks of its applications.
+const MARK_COLUMNS = ['recheck_id', 'chunk', 'marks'];
+const RECHECK_RIGHTS = [
+  'table drive_config_recheck_mark SELECT',
+  'table drive_config_recheck_mark INSERT',
+  ...columnRights('drive_config_recheck_mark', 'SELECT', MARK_COLUMNS),
+  ...columnRights('drive_config_recheck_mark', 'INSERT', MARK_COLUMNS),
+  ...columnRights('drive_config_recheck_mark', 'UPDATE', ['marks']),
+  ...columnRights('drive_config_recheck', 'UPDATE', [
+    'total',
+    'checked',
+    'not_eligible',
+    'fee_changed',
+    'cancelled',
+    'undecided',
+    'late',
+    'marker_count',
+    'marker_sum',
+    'heartbeat_at',
+    'failure',
+  ]),
+  ...columnRights('drive_config_recheck_item', 'UPDATE', [
+    'status',
+    'channel',
+    'age_result',
+    'failed_rules',
+    'old_fee_paise',
+    'old_fee_code',
+    'new_fee_paise',
+    'new_fee_code',
+    'difference_paise',
+    'dropped',
+  ]),
+];
+
 describe('R1-117 the role prb_admin', () => {
   it('TC-R1-117-01 bootstrap makes a login that is only a member of prb_app, also at a second run', async () => {
     await world.stateR();
@@ -396,6 +431,7 @@ describe('R1-117 the role prb_admin', () => {
                 ...STAFF_LOCK_RIGHTS,
                 ...DRAFT_RIGHTS,
                 ...PDF_RIGHTS,
+                ...RECHECK_RIGHTS,
               ]
             : [];
         expect(
@@ -568,6 +604,8 @@ describe('R1-117 the audit protection for prb_admin', () => {
       expect(functions, database).toEqual([
         { name: 'audit_record_change', admin: true },
         { name: 'audit_require_context', admin: true },
+        // R1-92 (0044): a re-check list with a decision does not change.
+        ...(database === CENTRAL ? [{ name: 'drive_config_recheck_guard', admin: true }] : []),
       ]);
     }
   });

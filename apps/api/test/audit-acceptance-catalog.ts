@@ -431,12 +431,20 @@ const DRIVE_ROUTES: Record<string, Entry> = {
       'drive_config_alert',
       'drive_config_recheck',
       'drive_config_recheck_item',
+      'drive_config_recheck_mark',
     ],
+    also: ['drive_config.recheck_started', 'drive_config.recheck_failed'],
   }),
   [`GET ${VERSION}/recheck`]: audited('drives', 'staff', 'drive_config.recheck_read'),
   [`GET ${VERSION}/recheck/export`]: audited('drives', 'staff', 'drive_config.recheck_exported'),
   [`POST ${VERSION}/recheck/approve`]: audited('drives', 'staff', 'drive_config.recheck_approved', {
-    tables: ['drive_config_recheck', 'drive_config_publish', 'drive_config_alert'],
+    tables: [
+      'drive_config_recheck',
+      'drive_config_recheck_item',
+      'drive_config_recheck_mark',
+      'drive_config_publish',
+      'drive_config_alert',
+    ],
   }),
   [`POST ${VERSION}/recheck/refuse`]: audited('drives', 'staff', 'drive_config.recheck_refused', {
     tables: ['drive_config_recheck', 'drive_config_publish'],

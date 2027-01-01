@@ -197,6 +197,7 @@ TC-R1-35-31 reads the rights from the catalogue of PostgreSQL and compares them 
 - Central database, staff: `staff_account` (insert, and update of its columns), `staff_permission_grant` (insert, update of
   `revoked_at`), `staff_recovery_code` (insert, update of `used_at`).
 - Central database, drives: `drive_config_publish` and `drive_config_recheck` (insert, update), `drive_config_recheck_item` (insert).
+- R1-92 adds no right of `prb_app`: only `prb_admin` writes the marks and the run columns of the re-check.
 - Central database, candidates: `duplicate_entry` (update of the 4 columns of the decision), `candidate_link` (insert, and update of the
   4 columns of the unlink), `hold_check_work` (insert, by the trigger of `candidate_link`), and the functions
   `contact_request_open` and `contact_request_warned`.

@@ -127,6 +127,7 @@ describe('recheckApplications', () => {
       checked: 6,
       notEligible: [],
       feeChanges: HIGHER_FEES,
+      undecided: ['A-0006'],
       otherVersion: [],
     });
   });
@@ -165,6 +166,7 @@ describe('recheckApplications', () => {
       checked: 2,
       notEligible: [],
       feeChanges: [],
+      undecided: ['A-0006'],
       otherVersion: [],
     });
   });
@@ -202,6 +204,7 @@ describe('recheckApplications', () => {
       checked: 0,
       notEligible: [],
       feeChanges: [],
+      undecided: [],
       otherVersion: [],
     });
   });
@@ -308,5 +311,58 @@ describe('recheckApplications', () => {
       'a-1',
       'b-1',
     ]);
+  });
+
+  it('TC-R1-92-01 the values and the day of each version', () => {
+    const [a1] = apps();
+    if (a1 === undefined) throw new Error('no application');
+    // Before: the sample (eligible). After: a birth date that is too old for the new version.
+    const list = [{ ...a1, newValues: { ...a1.values, birth_date: '1950-01-01' } }];
+    const result = okResult(recheckApplications(K1, K2L, list));
+    expect(result.notEligible.map((entry) => entry.applicationId)).toStrictEqual([
+      a1.applicationId,
+    ]);
+    // No new values: the result of the same values.
+    expect(okResult(recheckApplications(K1, K2L, [a1])).notEligible).toStrictEqual([]);
+  });
+
+  it('TC-R1-92-02 an application that the new version cannot decide', () => {
+    const [a1] = apps();
+    if (a1 === undefined) throw new Error('no application');
+    const without = (key: string): Record<string, unknown> =>
+      Object.fromEntries(Object.entries(a1.values).filter(([id]) => id !== key));
+    // A rule reads the category: the result is unknown.
+    const byRule = okResult(
+      recheckApplications(K1, K2, [{ ...a1, newValues: without('category') }]),
+    );
+    expect(byRule.undecided).toStrictEqual([a1.applicationId]);
+    expect(byRule.notEligible).toStrictEqual([]);
+    // A new required field that no rule reads: the form has an error.
+    const K2F = copyOf(2, (config) => {
+      const fields = getAt(config, 'rules.form.fields') as JsonObject[];
+      const first = fields[0];
+      if (first === undefined) throw new Error('no field');
+      fields.push({
+        id: 'new_question',
+        section: first.section,
+        type: 'yes_no',
+        label: { en: 'New question', bn: 'নতুন প্রশ্ন' },
+        required: true,
+      });
+    });
+    const byForm = okResult(recheckApplications(K1, K2F, [a1]));
+    expect(byForm.undecided).toStrictEqual([a1.applicationId]);
+    expect(byForm.notEligible).toStrictEqual([]);
+    // A new necessary document: the application has no such file.
+    const K2D = copyOf(2, (config) => {
+      (getAt(config, 'rules.documents') as JsonObject[]).push({
+        id: 'new_document',
+        label: { en: 'New document', bn: 'নতুন নথি' },
+      });
+    });
+    const byDocument = okResult(recheckApplications(K1, K2D, [a1]));
+    expect(byDocument.undecided).toStrictEqual([a1.applicationId]);
+    expect(byDocument.notEligible).toStrictEqual([]);
+    expect(okResult(recheckApplications(K1, K2, [a1])).undecided).toStrictEqual([]);
   });
 });

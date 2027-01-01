@@ -259,6 +259,52 @@ describe('POST /drives/:code/versions/:version/act', () => {
     actMock.mockResolvedValueOnce({ status: 400, body: { error: 'bad_request' } });
     expect((await post(form('prepare'))).status).toBe(500);
   });
+
+  it('TC-R1-92-61 (route) the tick goes to M as true, and no other value does', async () => {
+    for (const [extra, body] of [
+      [{ includeLate: 'yes' }, { includeLate: true }],
+      [
+        { includeLate: 'yes', reason: 'OK' },
+        { includeLate: true, reason: 'OK' },
+      ],
+      [{ includeLate: 'true' }, {}],
+      [{ recheckId: '12' }, { recheckId: '12' }],
+      [{ recheckId: 'x' }, {}],
+      [{ includeLate: '' }, {}],
+    ] as [Record<string, string>, Record<string, unknown>][]) {
+      actMock.mockReset();
+      actMock.mockResolvedValue({ status: 200, body: {} });
+      await post(form('recheck-approve', extra));
+      expect(actMock.mock.calls[0]?.[5]).toStrictEqual(body);
+    }
+    // The other forms do not send it.
+    actMock.mockReset();
+    actMock.mockResolvedValue({ status: 200, body: {} });
+    await post(form('recheck-refuse', { reason: 'No', includeLate: 'yes' }));
+    expect(actMock.mock.calls[0]?.[5]).toStrictEqual({ reason: 'No' });
+  });
+
+  it('TC-R1-92-63 (route) the answers of a long run and of late applications', async () => {
+    actMock.mockResolvedValueOnce({
+      status: 200,
+      body: { driveCode: CODE, version: 2, state: 'approved', recheckRunning: true },
+    });
+    expect((await post(form('publish'))).headers.get('location')).toBe(
+      `${PAGE}?notice=recheck_started`,
+    );
+    actMock.mockResolvedValueOnce({ status: 409, body: { error: 'recheck_running' } });
+    expect((await post(form('publish'))).headers.get('location')).toBe(
+      `${PAGE}?notice=recheck_running`,
+    );
+    // The tick is on the re-check page.
+    for (const error of ['recheck_stale', 'recheck_too_many_late']) {
+      actMock.mockResolvedValueOnce({ status: 409, body: { error } });
+      expect((await post(form('recheck-approve'))).headers.get('location')).toBe(
+        `${PAGE}/recheck?notice=${error}`,
+      );
+    }
+  });
+
   it('TC-R1-56-15 the act route with the action withdraw', async () => {
     const REASON = 'The advertisement is cancelled by order 7/2026';
     const locations: string[] = [];

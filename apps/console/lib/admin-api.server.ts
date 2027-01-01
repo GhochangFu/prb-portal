@@ -263,6 +263,19 @@ export interface VersionView extends VersionEntry {
     notEligible: number;
     feeChanged: number;
     otherVersion: number;
+    /** All submitted applications of the drive (R1-92). null: a list from before R1-92. */
+    total: number | null;
+    cancelled: number;
+    undecided: number;
+    late: number;
+  } | null;
+  /** The newest re-check run when it works or failed (R1-92), else null. */
+  recheckRun: {
+    state: 'running' | 'failed';
+    checked: number;
+    total: number;
+    startedAt: string;
+    failure: string | null;
   } | null;
   /**
    * Only for a prepared version (R1-108, owner answer Q1): why the caller cannot decide on it, and
@@ -345,6 +358,8 @@ export type FeeValue = number | { code: string };
 /** The answer of GET /admin/v1/drives/:driveCode/versions/:version/recheck. */
 export interface RecheckView {
   driveCode: string;
+  /** The ID of this list, for the approval. */
+  recheckId: string;
   fromVersion: number;
   toVersion: number;
   state: string;
@@ -353,6 +368,16 @@ export interface RecheckView {
   notEligibleCount: number;
   feeChangedCount: number;
   otherVersionCount: number;
+  /** All submitted applications of the drive (R1-92). null: a list from before R1-92. */
+  total: number | null;
+  /** Not checked, because PRB cancelled them. */
+  cancelled: number;
+  /** The new version gives no clear result for them. */
+  undecided: number;
+  /** Checked at the approval: they changed after the list. */
+  late: number;
+  /** Changes under an older version after this list. null: not known now. */
+  changedSince: number | null;
   notEligible: {
     applicationId: string;
     status: string;
@@ -452,7 +477,7 @@ export async function act(
   code: string,
   version: string,
   action: DriveAction,
-  body: Record<string, string>,
+  body: Record<string, string | boolean>,
 ): Promise<{ status: number; body: unknown } | { network: true }> {
   const base = checkedPath(code, version);
   if (base === undefined || !Object.hasOwn(ACTION_ROUTE, action)) {

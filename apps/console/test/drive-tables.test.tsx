@@ -323,6 +323,7 @@ describe('the labels and the fold of the test candidates', () => {
 });
 
 const RECHECK: RecheckView = {
+  recheckId: '12',
   driveCode: 'kp_cons_2024',
   fromVersion: 1,
   toVersion: 2,
@@ -332,6 +333,11 @@ const RECHECK: RecheckView = {
   notEligibleCount: 1001,
   feeChangedCount: 3,
   otherVersionCount: 1234567,
+  total: null,
+  cancelled: 0,
+  undecided: 0,
+  late: 0,
+  changedSince: null,
   notEligible: [
     {
       applicationId: 'A-0001',

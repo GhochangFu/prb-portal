@@ -557,6 +557,7 @@ export function createWorld(connections: Connections): World {
         await c.query('delete from public.drive_statistic');
         await c.query('delete from public.drive_statistic_run');
         // R1-29: the publish and re-check rows, and the versions above the versions of the start.
+        await c.query('delete from public.drive_config_recheck_mark');
         await c.query('delete from public.drive_config_recheck_item');
         await c.query('delete from public.drive_config_recheck');
         await c.query('delete from public.drive_config_publish');

@@ -83,6 +83,7 @@ const VIEW: VersionView = {
   withdrawalReason: null,
   testCandidates: { status: 'passed', total: 1, passed: 1, failed: 0, results: [] },
   recheck: null,
+  recheckRun: null,
   decision: null,
   origin: null,
   labels: { fields: {}, documents: {} },
@@ -90,6 +91,7 @@ const VIEW: VersionView = {
 };
 
 const RECHECK: RecheckView = {
+  recheckId: '12',
   driveCode: CODE,
   fromVersion: 1,
   toVersion: 2,
@@ -99,6 +101,11 @@ const RECHECK: RecheckView = {
   notEligibleCount: 0,
   feeChangedCount: 0,
   otherVersionCount: 0,
+  total: 0,
+  cancelled: 0,
+  undecided: 0,
+  late: 0,
+  changedSince: 0,
   notEligible: [],
   feeChanges: [],
 };
@@ -564,6 +571,10 @@ describe('the withdraw of an approved version (R1-56)', () => {
             notEligible: 0,
             feeChanged: 4,
             otherVersion: 0,
+            total: 6,
+            cancelled: 0,
+            undecided: 0,
+            late: 0,
           },
         },
       ]) {

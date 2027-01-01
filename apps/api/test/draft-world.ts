@@ -16,6 +16,7 @@ import request from 'supertest';
 import { afterAll, beforeEach, expect } from 'vitest';
 import type { DriveConnectionsHolder } from '../src/application/drive-connections.provider.js';
 import { DRIVE_CONNECTIONS } from '../src/application/tokens.js';
+import { RECHECK_DRIVES } from '../src/drive-publish/tokens.js';
 import { HOLD_DRIVES } from '../src/hold/tokens.js';
 import { IPA, ORIGIN, UA, type ApiApp, type Row } from './account-world.js';
 import { cand, seedVersion, useDriveListWorld, type Cand } from './drive-list-world.js';
@@ -41,7 +42,7 @@ const CENTRAL = 'prb_central';
 // of an admin app reads its settings (at its get, with no wait before it) with the URL of the admin
 // group in their place.
 export function useAdminDriveLogin(app: INestApplication, adminGroupUrl: string): void {
-  for (const token of [HOLD_DRIVES, DRIVE_CONNECTIONS]) {
+  for (const token of [HOLD_DRIVES, RECHECK_DRIVES, DRIVE_CONNECTIONS]) {
     const holder = app.get<DriveConnectionsHolder>(token, { strict: false });
     const get = holder.get.bind(holder);
     holder.get = (driveCode) => {

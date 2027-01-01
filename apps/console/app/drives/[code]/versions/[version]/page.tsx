@@ -8,6 +8,7 @@ import {
   Button,
   DetailCard,
   DetailGrid,
+  formatNumber,
   Notice,
   type PagePart,
   PageStrip,
@@ -48,7 +49,7 @@ import {
   type ReasonNotice,
 } from '../../../../../lib/drive-view';
 import { formTokenOf } from '../../../../../lib/form-token.server';
-import { DRIVE_TEXT, TEXT } from '../../../../../lib/messages';
+import { DRIVE_TEXT, DRIVE_WORDS, TEXT, wordOf } from '../../../../../lib/messages';
 import type { SearchParams } from '../../../../../lib/search-params';
 
 const TITLE = DRIVE_TEXT.versionTitle;
@@ -163,6 +164,58 @@ function Origin({ view }: { view: VersionView }): ReactNode {
   );
 }
 
+// The link to the confirm page of the publish. While a re-check works (R1-92): a text, no link.
+function PublishLink({
+  running,
+  variant,
+  href,
+  children,
+}: {
+  running: boolean;
+  variant: 'primary' | 'secondary';
+  href: string;
+  children: string;
+}): ReactNode {
+  if (running) return <p>{TEXT.recheckRunning}</p>;
+  return (
+    <div className="rb-actions">
+      <Button variant={variant} href={href}>
+        {children}
+      </Button>
+    </div>
+  );
+}
+
+// The re-check run that works or failed (R1-92).
+function RecheckRun({
+  run,
+  path,
+}: {
+  run: NonNullable<VersionView['recheckRun']>;
+  path: string;
+}): ReactNode {
+  const startedAt = formatIstDateTime(run.startedAt);
+  if (run.state === 'running') {
+    return (
+      <>
+        <p>
+          {DRIVE_TEXT.runProgress(formatNumber(run.checked), formatNumber(run.total), startedAt)}
+        </p>
+        <p>
+          <a href={path}>{DRIVE_TEXT.runReload}</a>
+        </p>
+      </>
+    );
+  }
+  const words = DRIVE_WORDS.recheckFailure;
+  return (
+    <Notice tone="warning">
+      <p>{`${DRIVE_TEXT.runFailed(startedAt)} ${DRIVE_TEXT.runNoList}`}</p>
+      <p>{wordOf(words, run.failure, words.internal)}</p>
+    </Notice>
+  );
+}
+
 // The controls of the state for the staff member (versionControls), or null when there is none.
 function Controls({
   view,
@@ -181,6 +234,7 @@ function Controls({
   withdrawReasonError: ReasonNotice | undefined;
 }): ReactNode {
   const url = `${path}/act`;
+  const running = view.recheckRun?.state === 'running';
   let controls: ReactNode = null;
   if (kind === 'prepare') {
     controls = (
@@ -232,11 +286,9 @@ function Controls({
     );
   } else if (kind === 'publish') {
     controls = (
-      <div className="rb-actions">
-        <Button variant="primary" href={`${path}/publish`}>
-          {TEXT.publish}
-        </Button>
-      </div>
+      <PublishLink running={running} variant="primary" href={`${path}/publish`}>
+        {TEXT.publish}
+      </PublishLink>
     );
   } else if (kind === 'recheck_link' || kind === 'recheck_and_publish') {
     controls = (
@@ -247,11 +299,9 @@ function Controls({
           </Button>
         </p>
         {kind === 'recheck_link' ? null : (
-          <div className="rb-actions">
-            <Button variant="secondary" href={`${path}/publish`}>
-              {TEXT.publishAgain}
-            </Button>
-          </div>
+          <PublishLink running={running} variant="secondary" href={`${path}/publish`}>
+            {TEXT.publishAgain}
+          </PublishLink>
         )}
       </>
     );
@@ -292,7 +342,9 @@ function partsOf(view: VersionView, kind: ReturnType<typeof versionControls>): P
     { id: 'files', title: DRIVE_TEXT.filesHeading },
     { id: 'candidates', title: DRIVE_TEXT.candidatesHeading },
     { id: 'seat-matrix', title: DRIVE_TEXT.seatMatrixHeading },
-    ...(view.recheck === null ? [] : [{ id: 'recheck', title: DRIVE_TEXT.recheckHeading }]),
+    ...(view.recheck === null && view.recheckRun === null
+      ? []
+      : [{ id: 'recheck', title: DRIVE_TEXT.recheckHeading }]),
   ];
 }
 
@@ -312,7 +364,7 @@ export default async function VersionPage({
   // A form error is not a status message: the form shows it at its field.
   const formError = formErrorOf(shown?.notice);
   const kind = versionControls(view, call.me);
-  const { recheck } = view;
+  const { recheck, recheckRun } = view;
   return (
     <>
       <PageStrip
@@ -356,19 +408,24 @@ export default async function VersionPage({
           <TestCandidateTable report={view.testCandidates} labels={view.labels} />
         </DetailCard>
         <SeatMatrixTable seatMatrix={view.seatMatrix} />
-        {recheck === null ? null : (
+        {recheck === null && recheckRun === null ? null : (
           <DetailCard id="recheck" title={DRIVE_TEXT.recheckHeading}>
-            <p>
-              {DRIVE_TEXT.recheckSummary(
-                recheckStateWord(recheck.state),
-                formatIstDateTime(recheck.madeAt),
-              )}
-            </p>
-            <p>
-              <Button variant="secondary" href={`${path}/recheck`}>
-                {DRIVE_TEXT.viewRecheck}
-              </Button>
-            </p>
+            {recheckRun === null ? null : <RecheckRun run={recheckRun} path={path} />}
+            {recheck === null ? null : (
+              <>
+                <p>
+                  {DRIVE_TEXT.recheckSummary(
+                    recheckStateWord(recheck.state),
+                    formatIstDateTime(recheck.madeAt),
+                  )}
+                </p>
+                <p>
+                  <Button variant="secondary" href={`${path}/recheck`}>
+                    {DRIVE_TEXT.viewRecheck}
+                  </Button>
+                </p>
+              </>
+            )}
           </DetailCard>
         )}
       </PartsList>

@@ -39,6 +39,7 @@ const ACTIONS: readonly DriveAction[] = [
   'withdraw',
 ];
 const CONTENT_HASH = /^[0-9a-f]{64}$/;
+const RECHECK_ID = /^[1-9][0-9]{0,18}$/;
 
 function seeOther(location: string): Response {
   return new Response(null, {
@@ -70,8 +71,11 @@ function isAction(value: string): value is DriveAction {
 }
 
 // The body of the call: the hash of the page for approve, the reason for a refusal, and the
-// reason of a re-check approval only when it is given.
-function bodyOf(action: DriveAction, form: FormData | null): Record<string, string> | undefined {
+// reason and the tick (R1-92) of a re-check approval only when they are given.
+function bodyOf(
+  action: DriveAction,
+  form: FormData | null,
+): Record<string, string | boolean> | undefined {
   const reason = field(form, 'reason');
   switch (action) {
     case 'approve': {
@@ -83,7 +87,13 @@ function bodyOf(action: DriveAction, form: FormData | null): Record<string, stri
     case 'withdraw':
       return { reason };
     case 'recheck-approve':
-      return reason === '' ? {} : { reason };
+      return {
+        ...(reason === '' ? {} : { reason }),
+        ...(field(form, 'includeLate') === 'yes' ? { includeLate: true } : {}),
+        ...(RECHECK_ID.test(field(form, 'recheckId'))
+          ? { recheckId: field(form, 'recheckId') }
+          : {}),
+      };
     case 'prepare':
     case 'publish':
       return {};
@@ -162,6 +172,12 @@ export async function POST(
     }
     // A person of the version, or a writer of its draft: the page of the form says why (R1-108).
     if (known.notice === 'took_part' || known.notice === 'changed_draft')
+      return withNotice(known.notice, formPage);
+    // The re-check page has the tick for the applications after the list (R1-92).
+    if (
+      action === 'recheck-approve' &&
+      (known.notice === 'recheck_stale' || known.notice === 'recheck_too_many_late')
+    )
       return withNotice(known.notice, formPage);
     if (!isReasonNotice(known.notice)) return withNotice(known.notice);
     return withNotice(reasonNoticeOf(action, known.notice), formPage);

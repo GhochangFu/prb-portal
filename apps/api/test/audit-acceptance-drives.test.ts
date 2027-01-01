@@ -1,6 +1,6 @@
 // The audit acceptance test of the drive configuration (R1-36): the versions, the publish with 2
 // persons, the re-check of a corrigendum (R1-29, R1-56) and the drafts (R1-106, R1-108).
-import { CODE } from '@prb/drive-config/test-support';
+import { CODE, recheckTestApplications } from '@prb/drive-config/test-support';
 import { describe, expect, it } from 'vitest';
 import { useAcceptance } from './audit-acceptance-world.js';
 import {
@@ -65,7 +65,14 @@ describe('the functions of the drive configuration in the audit log', () => {
     await get(exportPath('not_eligible'));
     await post('PA1', `${second}/recheck/refuse`, { reason: REASON });
     await w.P(CODE, 3);
-    await post('PA1', `${versionOf(CODE, 3)}/recheck/approve`, { reason: REASON });
+    // An application that came after the list: the approval writes its entry and its mark (R1-92).
+    const [first] = recheckTestApplications();
+    if (first === undefined) throw new Error('no application');
+    w.fake.set(CODE, [...recheckTestApplications(), { ...first, applicationId: 'A-0010' }]);
+    await post('PA1', `${versionOf(CODE, 3)}/recheck/approve`, {
+      reason: REASON,
+      includeLate: true,
+    });
   });
 
   it('TC-R1-36-08 (b) a draft is started, saved, checked, sent, cancelled, moved and discarded', async () => {

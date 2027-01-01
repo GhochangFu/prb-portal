@@ -22,11 +22,9 @@ import {
 } from '@nestjs/common';
 import { errorFields, withAudit, type AuditContext } from '@prb/audit';
 import {
-  RecheckPortInvalid,
-  RecheckSourceUnavailable,
   approveRecheck,
   approveVersion,
-  collectRecheck,
+  collectLate,
   compareVersions,
   draftWritersOf,
   labelsOf,
@@ -36,7 +34,10 @@ import {
   prepareVersion,
   publishFirst,
   readRecheck,
-  readRecheckMarker,
+  readMarker,
+  readOpenMarks,
+  readRecheckRun,
+  recheckWorks,
   readVersionConfig,
   readVersionFile,
   recheckApproverRefusal,
@@ -45,7 +46,6 @@ import {
   withdrawVersion,
   runTestCandidates,
   seatMatrixView,
-  storeRecheck,
   versionOrigin,
   type ApplicationSource,
   type CentralTables,
@@ -54,9 +54,9 @@ import {
   type Outcome,
   type PublishPlan,
   type PublishState,
-  type RecheckExpectation,
-  type RecheckMarker,
-  type RecheckRun,
+  type LateRun,
+  type OpenRecheckMarks,
+  type RecheckFailure,
   type Refusal,
   type Trx,
   type VersionEntry,
@@ -79,7 +79,7 @@ import type { Logger } from 'pino';
 import type { AuditAction } from '../audit/request-audit.js';
 import type { StaffRuntime } from '../staff/staff.runtime.js';
 import { STAFF_RUNTIME } from '../staff/tokens.js';
-import { APPLICATION_SOURCE, NO_APPLICATIONS } from './application-source.js';
+import { APPLICATION_SOURCE } from './application-source.js';
 import {
   versionNumber,
   type CompareBody,
@@ -89,6 +89,7 @@ import {
   type Person,
   type PublishStateBody,
   type RecheckBody,
+  type RecheckRunBody,
   type RecheckSummary,
   type StateBody,
   type VersionBody,
@@ -96,6 +97,8 @@ import {
   type VersionItem,
   type VersionListBody,
 } from './drive-publish.dto.js';
+import { RecheckRunner, recheckFailure } from './recheck-runner.js';
+import { RECHECK_SOURCE } from './tokens.js';
 
 // The tables of the store as a type that $extendTables of Kysely takes (an index signature).
 type Tables = { [K in keyof CentralTables]: CentralTables[K] };
@@ -107,6 +110,8 @@ const MAX_REASON = 1000;
 const READ_ROLES: readonly string[] = PERMISSIONS[PERMISSION].roles;
 // The most entries of each list of the re-check answer (route 9, planner decision P9).
 const RECHECK_LIST_LIMIT = 1000;
+// The page of a re-check list waits this time for the applications now (R1-92).
+const CHANGED_SINCE_MS = 3_000;
 
 // The files of a recorded version that can go out (R1-108): a closed list.
 const FILE_NAMES: readonly string[] = [
@@ -148,6 +153,7 @@ const STATUS: Record<Refusal['code'], number> = {
   version_unreadable: 409,
   content_changed: 409,
   recheck_stale: 409,
+  recheck_running: 409,
   same_version: 422,
   test_candidates_missing: 422,
   test_candidates_failed: 422,
@@ -191,10 +197,6 @@ function objectOf(driveCode: string, version: number): { objectType: string; obj
   return { objectType: 'drive_config', objectId: `${driveCode}/${String(version)}` };
 }
 
-function sameMarker(a: RecheckMarker, b: RecheckMarker): boolean {
-  return a.count === b.count && a.lastId === b.lastId;
-}
-
 function invalidState(state: PublishState): CodedHttpException {
   return new CodedHttpException(409, 'invalid_state', { details: { state } });
 }
@@ -217,19 +219,41 @@ function driveItem(entry: DriveStateEntry): DriveItem {
   };
 }
 
+// The counts of the late applications for the audit event. No application number.
+function lateCounts(run: LateRun): {
+  applications: number;
+  notEligible: number;
+  feeChanged: number;
+  undecided: number;
+  cancelled: number;
+} {
+  const notEligible = run.entries.filter((entry) => entry.kind === 'not_eligible').length;
+  return {
+    applications: run.changed.length,
+    notEligible,
+    feeChanged: run.entries.length - notEligible,
+    undecided: run.undecided,
+    cancelled: run.cancelled,
+  };
+}
+
 @Injectable()
 export class DrivePublishService {
   // The port to the applications (the re-check of a corrigendum).
   readonly source: ApplicationSource;
   // The pool of the runtime with the types of the tables of the store (the write functions).
   private readonly central: Kysely<CentralTables>;
+  // The reads of changedSince now, by drive and version: page loads at the same time share 1 read.
+  private readonly changedReads = new Map<string, Promise<number | null>>();
 
   constructor(
     @Inject(STAFF_RUNTIME) private readonly runtime: StaffRuntime,
     @Inject(LOGGER) private readonly logger: Logger,
-    @Optional() @Inject(APPLICATION_SOURCE) source?: ApplicationSource,
+    @Inject(RecheckRunner) private readonly runner: RecheckRunner,
+    @Inject(RECHECK_SOURCE) drives: ApplicationSource,
+    @Optional() @Inject(APPLICATION_SOURCE) test?: ApplicationSource,
   ) {
-    this.source = source ?? NO_APPLICATIONS;
+    this.source = test ?? drives;
     this.central = runtime.db.$extendTables<Tables>();
   }
 
@@ -299,6 +323,7 @@ export class DrivePublishService {
           if (item === undefined) throw coded('version_not_found');
           const testCandidates = await runTestCandidates(trx, driveCode, version);
           const recheck = await this.recheckSummary(trx, call, driveCode, version);
+          const recheckRun = await this.recheckRun(trx, driveCode, version);
           const key = { driveCode, version, contentHash: item.contentHash };
           const decision = await this.decisionOf(trx, call, item, key);
           const origin = await versionOrigin(trx, key);
@@ -310,6 +335,7 @@ export class DrivePublishService {
             ...item,
             testCandidates,
             recheck,
+            recheckRun,
             decision,
             origin,
             labels: config.ok ? labelsOf(config.config) : { fields: {}, documents: {} },
@@ -495,11 +521,10 @@ export class DrivePublishService {
 
   // Route 8: a super admin publishes an approved version. The first version of a drive is live at
   // once. A version after a published version (a corrigendum) needs the re-check of the
-  // applications, in 3 steps: the plan (no lock), the re-check list through the port (no
-  // transaction), then the store of the list in 1 withAudit (state awaiting_recheck). The published
-  // version does not change until a PRB admin approves the list. A version in awaiting_recheck gets
-  // a new list only when the marker of the port changed (planner decision P1), else 409
-  // invalid_state.
+  // applications: a run that goes on after the answer when it needs more than some seconds (R1-92,
+  // RecheckRunner). At its end the version goes to awaiting_recheck. The published version does not
+  // change until a PRB admin approves the list. A version in awaiting_recheck gets a new list only
+  // when the marker of the port changed (planner decision P1), else 409 invalid_state.
   publish(
     call: PublishCall,
     driveCode: string,
@@ -542,34 +567,46 @@ export class DrivePublishService {
   recheck(call: PublishCall, driveCode: string, versionText: string): Promise<RecheckBody> {
     checkDriveCode(driveCode);
     const version = versionNumber(versionText);
-    return this.guarded(call, driveCode, version, () =>
-      withAudit(
+    return this.guarded(call, driveCode, version, async (): Promise<RecheckBody> => {
+      const view = await withAudit(
         this.runtime.db,
         call.auditOf({ action: 'drive_config.recheck_read', ...objectOf(driveCode, version) }),
-        async (trx): Promise<RecheckBody> => {
-          const view = await readRecheck(trx, driveCode, version, RECHECK_LIST_LIMIT);
-          if (!view.ok) throw this.refused(call, view, driveCode, version);
-          return {
-            driveCode,
-            fromVersion: view.fromVersion,
-            toVersion: view.toVersion,
-            state: view.state,
-            madeAt: view.madeAt.toISOString(),
-            checked: view.checked,
-            notEligibleCount: view.notEligibleCount,
-            feeChangedCount: view.feeChangedCount,
-            otherVersionCount: view.otherVersionCount,
-            notEligible: view.notEligible,
-            feeChanges: view.feeChanges,
-          };
+        async (trx) => {
+          const found = await readRecheck(trx, driveCode, version, RECHECK_LIST_LIMIT);
+          if (!found.ok) throw this.refused(call, found, driveCode, version);
+          return found;
         },
-      ),
-    );
+      );
+      return {
+        driveCode,
+        recheckId: view.id,
+        fromVersion: view.fromVersion,
+        toVersion: view.toVersion,
+        state: view.state,
+        madeAt: view.madeAt.toISOString(),
+        checked: view.checked,
+        notEligibleCount: view.notEligibleCount,
+        feeChangedCount: view.feeChangedCount,
+        otherVersionCount: view.otherVersionCount,
+        total: view.total,
+        cancelled: view.cancelled,
+        undecided: view.undecided,
+        late: view.late,
+        // After the transaction: the drive database can be slow.
+        changedSince:
+          view.total === null ? null : await this.changedSince(driveCode, version, view.marker.sum),
+        notEligible: view.notEligible,
+        feeChanges: view.feeChanges,
+      };
+    });
   }
 
   // Route 10: a PRB admin approves the re-check list: the version is live and the version before it
   // is superseded. The service reads the marker of the port again (outside the transaction); a
-  // different marker changes nothing (409 recheck_stale, planner decision P1). The published version
+  // different marker changes nothing (409 recheck_stale, planner decision P1). With includeLate
+  // (R1-92), the service checks the applications that changed after the list, and they go into the
+  // list with the approval; too many or too slow: 409 recheck_too_many_late. A list from before
+  // R1-92 has no marks, so it always needs an equal marker. The published version
   // goes into the audit event: the service reads it before the transaction, and the store gives the
   // version of the list again under the lock; a difference gives 409 invalid_state. A drive that is
   // not ready gives 409 drive_not_ready before the port is read. A person who wrote the draft of the
@@ -579,7 +616,11 @@ export class DrivePublishService {
     call: PublishCall,
     driveCode: string,
     versionText: string,
-    body: { reason?: string | undefined },
+    body: {
+      reason?: string | undefined;
+      includeLate?: boolean | undefined;
+      recheckId?: string | undefined;
+    },
   ): Promise<StateBody> {
     checkDriveCode(driveCode);
     const version = versionNumber(versionText);
@@ -597,9 +638,16 @@ export class DrivePublishService {
       const plan = await planPublish(this.central, { driveCode, version });
       if (!plan.ok && plan.code === 'drive_not_ready') throw coded('drive_not_ready');
       const from = list.publishedVersion;
-      const marker = await this.fromPort(call, driveCode, version, () =>
-        readRecheckMarker(this.source, driveCode),
-      );
+      const late =
+        body.includeLate === true ? await this.lateOf(call, driveCode, version, plan) : null;
+      const check =
+        late === null
+          ? {
+              marker: await this.fromPort(call, driveCode, version, () =>
+                readMarker(this.source, driveCode, version, this.runner.settings.lateMs),
+              ),
+            }
+          : { late };
       await this.change(
         call,
         driveCode,
@@ -607,7 +655,11 @@ export class DrivePublishService {
         {
           action: 'drive_config.recheck_approved',
           oldValue: { state: 'awaiting_recheck', publishedVersion: from },
-          newValue: { state: 'published', publishedVersion: version },
+          newValue: {
+            state: 'published',
+            publishedVersion: version,
+            ...(late === null ? {} : { late: lateCounts(late.run) }),
+          },
           reason,
         },
         async (trx) => {
@@ -617,7 +669,8 @@ export class DrivePublishService {
             actorId: call.actor.id,
             reason,
             now: this.runtime.now(),
-            marker,
+            seen: body.recheckId,
+            ...check,
           });
           return result.ok && result.fromVersion !== from
             ? { ok: false, code: 'invalid_state', state: 'awaiting_recheck' }
@@ -709,9 +762,8 @@ export class DrivePublishService {
     res.end(bytes);
   }
 
-  // The publish of a corrigendum, after the plan: the re-check list through the port, then the store
-  // of the list with the plan that the service saw (the store refuses under the lock when the plan
-  // changed: 409 invalid_state).
+  // The publish of a corrigendum, after the plan: the marker of the port, then the run. The store
+  // checks the plan that the service saw again under the lock, at the start and at the end.
   private async publishCorrigendum(
     call: PublishCall,
     driveCode: string,
@@ -719,48 +771,99 @@ export class DrivePublishService {
     reason: string | null,
     plan: CorrigendumPlan,
   ): Promise<PublishStateBody> {
-    const run = await this.fromPort(call, driveCode, version, async (): Promise<RecheckRun> => {
-      if (plan.kind === 'renew') {
-        const marker = await readRecheckMarker(this.source, driveCode);
-        if (sameMarker(marker, plan.stored)) throw invalidState('awaiting_recheck');
-      }
-      return collectRecheck(this.source, {
+    const { deadMs, waitMs } = this.runner.settings;
+    const until = Date.now() + waitMs;
+    // No read of the applications while a run of the drive works.
+    if (await recheckWorks(this.central, driveCode, deadMs)) throw coded('recheck_running');
+    // The context of the request now: the run can be longer than the request.
+    const audit = call.auditOf({
+      action: 'drive_config.published',
+      reason,
+      ...objectOf(driveCode, version),
+    });
+    const marker = await this.fromPort(call, driveCode, version, () =>
+      readMarker(this.source, driveCode, version),
+    );
+    const result = await this.runner.run({
+      driveCode,
+      version,
+      plan,
+      marker,
+      source: this.source,
+      actorId: call.actor.id,
+      audit,
+      until,
+    });
+    if (result === null) {
+      const state = plan.kind === 'renew' ? 'awaiting_recheck' : 'approved';
+      return { driveCode, version, state, recheckRunning: true };
+    }
+    if (result.ok) return { driveCode, version, state: result.state, recheck: result.recheck };
+    if ('refusal' in result) throw this.refused(call, result.refusal, driveCode, version);
+    throw this.unavailable(result.failure);
+  }
+
+  // The applications that changed after the open list, checked with no transaction. null: the list
+  // has no marks (from before R1-92), or the plan has no open list any more (the store refuses).
+  private async lateOf(
+    call: PublishCall,
+    driveCode: string,
+    version: number,
+    plan: Awaited<ReturnType<typeof planPublish>>,
+  ): Promise<{ open: OpenRecheckMarks; run: LateRun } | null> {
+    if (!plan.ok) throw this.refused(call, plan, driveCode, version);
+    if (plan.kind !== 'renew') return null;
+    const open = await readOpenMarks(this.central, driveCode, version);
+    if (open === null) return null;
+    const { lateLimit, lateMs } = this.runner.settings;
+    const run = await this.fromPort(call, driveCode, version, () =>
+      collectLate(this.source, {
         driveCode,
         oldConfig: plan.oldConfig,
         newConfig: plan.newConfig,
-      });
-    });
-    const expect: RecheckExpectation =
-      plan.kind === 'renew' ? { kind: 'renew', stored: plan.stored } : { kind: 'corrigendum' };
-    const stored = await this.change(
-      call,
-      driveCode,
-      version,
-      {
-        action: 'drive_config.published',
-        oldValue: {
-          state: plan.kind === 'renew' ? 'awaiting_recheck' : 'approved',
-          publishedVersion: plan.fromVersion,
-        },
-        reason,
-      },
-      (trx) =>
-        storeRecheck(trx, {
-          driveCode,
-          version,
-          actorId: call.actor.id,
-          now: this.runtime.now(),
-          run,
-          expect,
-        }),
-      (result) => ({ state: result.state, recheck: result.recheck }),
+        configOf: (older) => this.runner.configOf(driveCode, older),
+        stored: open.marks,
+        limit: lateLimit,
+        until: Date.now() + lateMs,
+      }),
     );
-    return { driveCode, version, state: stored.state, recheck: stored.recheck };
+    if (run === 'too_many') throw new CodedHttpException(409, 'recheck_too_many_late');
+    return { open, run };
   }
 
-  // Runs a read of the application port. The port is not available: 1 log line recheck_unavailable
-  // and 503. The port broke its contract: 1 log line recheck_port_invalid and 500. The log lines
-  // have no text of the error of the port and no value of an application.
+  // The applications that were submitted, edited or cancelled under an older version after the list
+  // (R1-92). null: the drive database gives no answer in time; the list still shows.
+  private async changedSince(
+    driveCode: string,
+    version: number,
+    sum: number,
+  ): Promise<number | null> {
+    const key = `${driveCode}/${String(version)}`;
+    let read = this.changedReads.get(key);
+    if (read === undefined) {
+      // The database ends the query at the limit, so a slow read does not hold a connection.
+      read = readMarker(this.source, driveCode, version, CHANGED_SINCE_MS)
+        .then(
+          (marker) => marker.sum,
+          () => null,
+        )
+        .finally(() => this.changedReads.delete(key));
+      this.changedReads.set(key, read);
+    }
+    let timer: NodeJS.Timeout | undefined;
+    const end = new Promise<null>((resolve) => {
+      timer = setTimeout(resolve, CHANGED_SINCE_MS, null);
+    });
+    try {
+      const now = await Promise.race([read, end]);
+      return now === null ? null : now - sum;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  // Runs a read of the application port. A failure gives 1 log line, with no text of the error and
+  // no value of an application.
   private async fromPort<T>(
     call: PublishCall,
     driveCode: string,
@@ -770,22 +873,26 @@ export class DrivePublishService {
     try {
       return await run();
     } catch (error) {
-      if (error instanceof RecheckSourceUnavailable) {
-        this.logger.warn(
-          { event: 'recheck_unavailable', driveCode, version, requestId: call.requestId },
-          'application port not available',
-        );
-        throw new CodedHttpException(503, 'recheck_unavailable');
-      }
-      if (error instanceof RecheckPortInvalid) {
-        this.logger.error(
-          { event: 'recheck_port_invalid', driveCode, version, requestId: call.requestId },
-          'application port broke its contract',
-        );
-        throw new InternalServerErrorException();
-      }
-      throw error;
+      const { requestId } = call;
+      throw this.unavailable(recheckFailure(this.logger, { driveCode, version, requestId }, error));
     }
+  }
+
+  // The answer of a re-check with no list: 503, and 500 for a fault of the portal.
+  private unavailable(failure: RecheckFailure): HttpException {
+    return failure === 'internal'
+      ? new InternalServerErrorException()
+      : new CodedHttpException(503, 'recheck_unavailable');
+  }
+
+  // The newest run of a version when it works or failed (R1-92), else null.
+  private async recheckRun(
+    db: Transaction<unknown>,
+    driveCode: string,
+    version: number,
+  ): Promise<RecheckRunBody | null> {
+    const run = await readRecheckRun(db, driveCode, version, this.runner.settings.deadMs);
+    return run === null ? null : { ...run, startedAt: run.startedAt.toISOString() };
   }
 
   // The newest re-check list of a version in short, or null when the version has none.
@@ -807,6 +914,10 @@ export class DrivePublishService {
       notEligible: view.notEligibleCount,
       feeChanged: view.feeChangedCount,
       otherVersion: view.otherVersionCount,
+      total: view.total,
+      cancelled: view.cancelled,
+      undecided: view.undecided,
+      late: view.late,
     };
   }
 

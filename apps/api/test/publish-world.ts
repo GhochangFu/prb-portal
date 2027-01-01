@@ -127,7 +127,7 @@ const PUBLISH_SEEDS: Record<PublishName, StaffAccountSeed> = {
   },
 };
 
-// The rows of the 9 tables of "Nothing changed" (each row as a text) and the audit counts.
+// The rows of the 10 tables of "Nothing changed" (each row as a text) and the audit counts.
 export interface PublishSnapshot {
   tables: Record<string, string[]>;
   audit: { event: number; change: number };
@@ -193,8 +193,8 @@ export interface PublishWorld extends StaffWorld {
   // Puts another test candidate file in place of the stored file of a version, with no trigger.
   replaceTestSet(code: string, version: number, candidates: string): Promise<void>;
   snapshot(): Promise<PublishSnapshot>;
-  // "Nothing changed": the 9 tables are byte-equal to the snapshot and the audit counts are the
-  // same. The fake port has only the method page, so it can get no other call.
+  // "Nothing changed": the 10 tables are byte-equal to the snapshot and the audit counts are the
+  // same. The port has no function that writes.
   nothingChanged(before: PublishSnapshot): Promise<void>;
   // The PostgreSQL server log. The first call sets log_statement = 'all' for the server.
   statementLog(): Promise<string>;
@@ -303,6 +303,10 @@ export function usePublishWorld(): () => PublishWorld {
     const removeFrom = (code: string, version: number): Promise<void> =>
       base.pg.guardOff(CENTRAL, async (c) => {
         await c.query(
+          'delete from public.drive_config_recheck_mark where recheck_id in (select id from public.drive_config_recheck where drive_code = $1 and to_version >= $2)',
+          [code, version],
+        );
+        await c.query(
           'delete from public.drive_config_recheck_item where recheck_id in (select id from public.drive_config_recheck where drive_code = $1 and to_version >= $2)',
           [code, version],
         );
@@ -353,6 +357,7 @@ export function usePublishWorld(): () => PublishWorld {
 
     const reset = async (): Promise<void> => {
       await base.pg.guardOff(CENTRAL, async (c) => {
+        await c.query('delete from public.drive_config_recheck_mark');
         await c.query('delete from public.drive_config_recheck_item');
         await c.query('delete from public.drive_config_recheck');
         await c.query('delete from public.drive_config_publish');
@@ -403,6 +408,8 @@ export function usePublishWorld(): () => PublishWorld {
         );
       }
       fake.calls.length = 0;
+      fake.rowCalls.length = 0;
+      fake.markCalls.length = 0;
       fake.failNext(0);
       fake.override(null);
       for (const code of COMMITTED) fake.set(code, code === CODE ? recheckTestApplications() : []);
@@ -635,6 +642,11 @@ export function usePublishWorld(): () => PublishWorld {
             drive_config_recheck_item: texts(
               await c.query<Text>(
                 'select t::text as row from public.drive_config_recheck_item t order by 1',
+              ),
+            ),
+            drive_config_recheck_mark: texts(
+              await c.query<Text>(
+                'select t::text as row from public.drive_config_recheck_mark t order by 1',
               ),
             ),
             drive_config_version: texts(

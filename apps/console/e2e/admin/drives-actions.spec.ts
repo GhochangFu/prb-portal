@@ -4,7 +4,7 @@
 // TC-R1-29-75 and TC-R1-29-77 also run with no JavaScript: each form is a plain form POST.
 import type { Browser, Locator, Page } from '@playwright/test';
 import { formTokenOf } from '../../lib/form-token.server';
-import { TEXT } from '../../lib/messages';
+import { DRIVE_TEXT, TEXT } from '../../lib/messages';
 import { expectNoAxeViolations } from '../helpers';
 import { expect, test } from './fixtures';
 import { tableOf, tableTexts } from './pages';
@@ -506,8 +506,9 @@ test('TC-R1-29-86 (console) a super admin publishes again after recheck_stale', 
   const pa1 = await signedIn(browser, world, 'PA1');
   await pa1.goto(`${PAGE}/recheck`);
   await select(pa1, 'Approve the re-check', 'recheck_stale');
+  // R1-92: the notice is on the re-check page, which has the tick for the late applications.
   await expect(pa1.getByRole('main')).toContainText(TEXT.recheckStale);
-  await expect(detail(pa1, 'State')).toHaveText('Waiting for re-check approval');
+  await expect(pa1.getByRole('main')).toContainText('State: Waiting for re-check approval');
   // A PRB admin has no config.publish: no link to publish again.
   await expect(control(pa1, TEXT.publishAgain)).toHaveCount(0);
   await expectNoAxeViolations(pa1);
@@ -535,6 +536,45 @@ test('TC-R1-29-86 (console) a super admin publishes again after recheck_stale', 
   await expect(sa1.getByRole('main')).toContainText('Applications checked: 7');
   await expectNoAxeViolations(sa1);
   await sa1.context().close();
+});
+
+test('TC-R1-92-64 the PRB admin approves the list with the application that came after it', async ({
+  browser,
+  world,
+  control: ports,
+}) => {
+  await world.drivesWorld();
+  await world.drivePrepare(CODE, 2, 'SA1');
+  await world.driveApprove(CODE, 2, 'SA2');
+  await world.drivePublish(CODE, 2, 'SA1');
+  await ports.addApplication(CODE, 'A-0008');
+
+  const page = await signedIn(browser, world, 'PA1');
+  await page.goto(`${PAGE}/recheck`);
+  const main = page.getByRole('main');
+  await expect(main).toContainText('Submitted applications in the drive: 6');
+  await expect(main).toContainText('Applications checked: 6');
+  await expect(main).toContainText(
+    'Changes under an older version after this list (submitted, edited or cancelled): 1',
+  );
+  const tick = page.getByRole('checkbox', { name: DRIVE_TEXT.includeLate });
+  await expect(tick).not.toBeChecked();
+  await expectNoAxeViolations(page);
+
+  await select(page, 'Approve the re-check', 'recheck_stale');
+  await expect(main).toContainText(TEXT.recheckStale);
+  await expect(tick).not.toBeChecked();
+  await expectNoAxeViolations(page);
+
+  await tick.check();
+  await select(page, 'Approve the re-check', 'recheck_approved');
+  await expect(detail(page, 'State')).toHaveText('Published');
+  await page.goto(`${PAGE}/recheck`);
+  await expect(main).toContainText('Applications checked: 7');
+  await expect(main).toContainText('they changed after the list: 1');
+  await expect(tick).toHaveCount(0);
+  await expectNoAxeViolations(page);
+  await page.context().close();
 });
 
 test.describe('with no JavaScript', () => {

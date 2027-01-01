@@ -70,6 +70,15 @@ export interface DriveConfigRecheckTable {
   decided_by: string | null;
   decided_at: Date | null;
   reason: string | null;
+  /** `null`: a list from before R1-92. */
+  total: number | null;
+  cancelled: number;
+  undecided: number;
+  late: number;
+  /** bigint: pg gives a text. */
+  marker_sum: string;
+  heartbeat_at: Date | null;
+  failure: string | null;
 }
 
 /** The entries of a re-check list (`drive_config_recheck_item`, R1-29). */
@@ -87,6 +96,15 @@ export interface DriveConfigRecheckItemTable {
   new_fee_paise: string | null;
   new_fee_code: string | null;
   difference_paise: string | null;
+  /** R1-92: no longer true after the check of a late application. */
+  dropped: boolean;
+}
+
+/** The marks of the applications of a list (`drive_config_recheck_mark`, R1-92). */
+export interface DriveConfigRecheckMarkTable {
+  recheck_id: string;
+  chunk: number;
+  marks: Buffer;
 }
 
 /** The state of a draft (R1-108). */
@@ -184,6 +202,7 @@ export interface CentralTables {
   drive_config_publish: DriveConfigPublishTable;
   drive_config_recheck: DriveConfigRecheckTable;
   drive_config_recheck_item: DriveConfigRecheckItemTable;
+  drive_config_recheck_mark: DriveConfigRecheckMarkTable;
   drive_config_draft: DriveConfigDraftTable;
   drive_config_draft_test_set: DriveConfigDraftTestSetTable;
   drive_config_draft_writer: DriveConfigDraftWriterTable;

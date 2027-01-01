@@ -16,12 +16,10 @@ import type { PendingAlert } from '../src/alert-entry.js';
 import {
   approveRecheck,
   approveVersion,
-  collectRecheck,
   planPublish,
   prepareVersion,
   publishFirst,
   refuseVersion,
-  storeRecheck,
   withdrawVersion,
 } from '../src/publish-entry.js';
 import type { Trx } from '../src/publish/types.js';
@@ -30,6 +28,7 @@ import {
   corrigendum,
   fakeApplicationSource,
   recheckTestApplications,
+  runRecheck,
   seedPublishStaff,
 } from '../src/test-support/index.js';
 import type { PublishStaff } from '../src/test-support/index.js';
@@ -62,7 +61,7 @@ function superuser<T>(fn: (client: pg.Client) => Promise<T>): Promise<T> {
 }
 
 /** 1 step of the admin group. Each step here must pass. */
-async function step(fn: (trx: Trx) => Promise<{ ok: boolean }>): Promise<void> {
+async function step<T extends { ok: boolean }>(fn: (trx: Trx) => Promise<T>): Promise<T> {
   const result = await withAudit(
     admin,
     { actorId: null, actorRole: 'system', action: 'test.alert_step', ip: null },
@@ -70,6 +69,7 @@ async function step(fn: (trx: Trx) => Promise<{ ok: boolean }>): Promise<void> {
     { isolationLevel: 'read committed' },
   );
   expect(result).toMatchObject({ ok: true });
+  return result;
 }
 
 /** `kind drive/version` and the persons, for the comparison of a list of alerts. */
@@ -251,21 +251,12 @@ describe('the alerts of the records and the publishes', () => {
     await approve(CODE, 2);
     const plan = await planPublish(admin, { driveCode: CODE, version: 2 });
     if (!plan.ok || plan.kind !== 'corrigendum') throw new Error('no corrigendum');
-    const run = await collectRecheck(fakeApplicationSource({ [CODE]: recheckTestApplications() }), {
+    await runRecheck(admin, step, fakeApplicationSource({ [CODE]: recheckTestApplications() }), {
       driveCode: CODE,
-      oldConfig: plan.oldConfig,
-      newConfig: plan.newConfig,
+      version: 2,
+      actorId: staff.preparer,
+      now: NOW,
     });
-    await step((trx) =>
-      storeRecheck(trx, {
-        driveCode: CODE,
-        version: 2,
-        actorId: staff.preparer,
-        now: NOW,
-        run,
-        expect: { kind: 'corrigendum' },
-      }),
-    );
     expect(await pendingAlerts(app, LIMIT)).toEqual([]);
     const open = await planPublish(admin, { driveCode: CODE, version: 2 });
     if (!open.ok || open.kind !== 'renew') throw new Error('no open re-check');

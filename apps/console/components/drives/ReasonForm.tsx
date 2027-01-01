@@ -6,7 +6,7 @@
 // notice of a reason that is not valid back to the page, and this form shows it). With JavaScript
 // the form checks the reason first: the ErrorSummary takes the focus, the field has aria-invalid
 // and aria-describedby, the title starts with "Error: ", and the typed text stays.
-import { ErrorSummary, Icon, t } from '@prb/ui';
+import { ChoiceGroup, ErrorSummary, Icon, t } from '@prb/ui';
 import { useEffect, useRef, type ReactElement, type SyntheticEvent } from 'react';
 import type { DriveAction } from '../../lib/admin-api.server';
 import { REASON_MAX, reasonError, type ReasonNotice } from '../../lib/drive-view';
@@ -39,6 +39,8 @@ export function ReasonForm({
   hint,
   revision,
   seenState,
+  recheckId,
+  tick,
 }: {
   /** The act route of the version or of the draft. */
   url: string;
@@ -63,6 +65,10 @@ export function ReasonForm({
   revision?: number;
   /** The state of the official PDF that the person saw (R1-131). */
   seenState?: 'waiting' | 'public';
+  /** The ID of the re-check list that the person saw (R1-92). */
+  recheckId?: string;
+  /** A tick under the reason (R1-92). It is never set at the start; its value is `yes`. */
+  tick?: { name: string; legend: string; label: string; hint: string };
 }): ReactElement {
   const errors = useFormErrors();
   const once = useSubmitOnce();
@@ -105,6 +111,7 @@ export function ReasonForm({
       {revision === undefined ? null : (
         <input type="hidden" name="revision" value={String(revision)} />
       )}
+      {recheckId === undefined ? null : <input type="hidden" name="recheckId" value={recheckId} />}
       {seenState === undefined ? null : <input type="hidden" name="state" value={seenState} />}
       <div className={error === undefined ? 'rb-field' : 'rb-field rb-field-error'}>
         <label className="rb-label" htmlFor={id}>
@@ -141,6 +148,17 @@ export function ReasonForm({
           </p>
         )}
       </div>
+      {tick === undefined ? null : (
+        <div className="rb-field">
+          <ChoiceGroup
+            type="checkbox"
+            name={tick.name}
+            legend={tick.legend}
+            hint={tick.hint}
+            options={[{ value: 'yes', label: tick.label }]}
+          />
+        </div>
+      )}
       <div className="rb-actions">
         <SubmitOnceButton label={label} variant={variant} submitted={once.submitted} />
       </div>

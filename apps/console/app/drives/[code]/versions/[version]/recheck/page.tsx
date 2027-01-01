@@ -4,12 +4,16 @@
 // admin (corrigendum.approve) gets the forms "Approve the re-check" (an optional reason) and
 // "Refuse the re-check" (a reason) while the list waits for the approval. The admin group decides
 // what is allowed.
-import { DetailCard, DetailGrid, formatNumber, PageStrip } from '@prb/ui';
+import { DetailCard, DetailGrid, PageStrip } from '@prb/ui';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import type { ReactElement } from 'react';
 import { ReasonForm } from '../../../../../../components/drives/ReasonForm';
-import { RecheckTables, recheckStateWord } from '../../../../../../components/drives/RecheckTables';
+import {
+  RecheckCounts,
+  RecheckTables,
+  recheckStateWord,
+} from '../../../../../../components/drives/RecheckTables';
 import { StatusMessage } from '../../../../../../components/drives/StatusMessage';
 import { DRIVE_CODE, VERSION_NUMBER } from '../../../../../../lib/admin-api.server';
 import {
@@ -81,7 +85,7 @@ export default async function RecheckPage({
       )}
       <p>{DRIVE_TEXT.checkedAt(formatIstDateTime(recheck.madeAt))}</p>
       <p>{DRIVE_TEXT.recheckState(recheckStateWord(recheck.state))}</p>
-      <p>{DRIVE_TEXT.applicationsChecked(formatNumber(recheck.checked))}</p>
+      <RecheckCounts recheck={recheck} />
       <RecheckTables recheck={recheck} />
       {canDecide ? (
         <DetailCard headingId="decision-heading" title={TEXT.decisionHeading}>
@@ -92,10 +96,21 @@ export default async function RecheckPage({
               token={formTokenOf(call.token, code, version, 'recheck-approve')}
               id="recheck-approve-reason"
               label={TEXT.approveRecheck}
+              recheckId={recheck.recheckId}
               fieldLabel={TEXT.approvalReason}
               required={false}
               variant="primary"
               serverError={formError?.form === 'approve' ? formError.error : undefined}
+              {...(recheck.total === null
+                ? {}
+                : {
+                    tick: {
+                      name: 'includeLate',
+                      legend: DRIVE_TEXT.includeLateLegend,
+                      label: DRIVE_TEXT.includeLate,
+                      hint: DRIVE_TEXT.includeLateHint,
+                    },
+                  })}
             />
             <DetailCard tone="danger">
               <ReasonForm
