@@ -775,6 +775,8 @@ describe('runAuditChainCheck with the write-once copies', () => {
     const keys = keysOf(DRIVE_A, 'audit_change', D);
     // The other versions get a later LastModified (S3 keeps whole seconds).
     await new Promise((resolve) => setTimeout(resolve, 1100));
+    // Before the end of the lock, but not in the past: for a past date the store gives InvalidRequest.
+    const shorter = new Date(Date.now() + 86_400_000);
 
     for (const key of [keys.data, keys.manifest]) {
       const [first] = await versionsOf(bucket, key);
@@ -791,7 +793,7 @@ describe('runAuditChainCheck with the write-once copies', () => {
               Bucket: bucket,
               Key: key,
               VersionId: firstId,
-              Retention: { Mode: 'COMPLIANCE', RetainUntilDate: new Date('2027-01-01T00:00:00Z') },
+              Retention: { Mode: 'COMPLIANCE', RetainUntilDate: shorter },
             }),
           ),
         ).rejects.toMatchObject({ name: 'AccessDenied' });
