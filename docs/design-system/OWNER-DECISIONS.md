@@ -196,7 +196,8 @@ dashboard (Q5, Q7), then the detail pages and the forms (Q6).
   in the print.
 - On a phone, 3 tables do not change to cards, because a person compares their columns: the 2 accounts of a
   pair, the old and new values of an audit event, and the seats of a post. They scroll in their own box.
-- A link that starts an action looks like a button. A link back to a list stays a plain link.
+- A link that starts an action looks like a button. A link back to a list stays a plain link. So does a
+  link in the text of a notice.
 
 These decisions replace O6 of R1-96 (the console with the same colours, 48 px controls and the utility
 bar), and owner answer Q6 (b) of the same section (field icons as in the portal, R1-99).

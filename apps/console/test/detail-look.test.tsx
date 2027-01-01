@@ -67,4 +67,15 @@ describe('the detail pages and the forms', () => {
     for (const link of links) expect(link).toContain('rb-btn-secondary');
     expect(html).toContain('id="files"');
   });
+
+  // These links show only after a form is sent, so the browser test of the pages does not see them.
+  it.each([
+    ['components/drive-drafts/RequestState.tsx', 'DRAFT_TEXT.requestReload'],
+    ['components/staff/NewStaffForm.tsx', 'TEXTS.open'],
+    ['components/contact/ContactForm.tsx', 'CONTACT_TEXT.showRequests'],
+    ['app/drives/config-drafts/[id]/results/page.tsx', 'DRAFT_TEXT.sendLink'],
+  ])('TC-R1-161-37 (source) a link to an action is a button: %s', (file, text) => {
+    const before = read(file).split(`{${text}}`)[0] ?? '';
+    expect(before.slice(before.lastIndexOf('<'))).toMatch(/^<Button variant="secondary" href=/);
+  });
 });
