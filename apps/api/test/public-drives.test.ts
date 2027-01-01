@@ -388,12 +388,13 @@ describe('the public list of the drives', () => {
       const notices = noticesOf(bodyOf(res).drives, new Date(C3));
       return {
         at: driveOf(res, 'wbp_cons_2024')?.newVersionAt,
-        notices: notices.filter((notice) => notice.type === 'version'),
+        notices: notices.filter((notice) => notice.driveCode === 'wbp_cons_2024'),
       };
     };
-    expect(await newVersion()).toStrictEqual({ at: null, notices: [] });
+    const before = await newVersion();
+    expect(before.at).toBeNull();
     await seedVersion(w, { code: 'wbp_cons_2024', version: 2, publish: false });
-    expect(await newVersion()).toStrictEqual({ at: null, notices: [] });
+    expect(await newVersion()).toStrictEqual(before);
 
     // 10 March 2024, 10:00 India time.
     const live = '2024-03-10T04:30:00.000Z';
@@ -404,8 +405,9 @@ describe('the public list of the drives', () => {
     });
     const { at, notices } = await newVersion();
     expect(at).toBe(live);
+    // R1-168: the notice of the drive does not change with the version.
     expect(notices).toHaveLength(1);
-    expect(notices[0]).toMatchObject({ driveCode: 'wbp_cons_2024', atMs: Date.parse(live) });
+    expect(notices).toStrictEqual(before.notices);
 
     // The first published version of a drive is version 2.
     await seedVersion(w, { code: 't_first', version: 2 });
