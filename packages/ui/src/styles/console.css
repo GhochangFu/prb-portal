@@ -1316,6 +1316,7 @@ html:is([data-theme='dark'], [data-theme='contrast']) .rb-console-filters .rb-in
   margin-bottom: 0;
 }
 .rb-console-detail-body > form + form,
+.rb-console-detail-body > form + .rb-console-detail,
 .rb-console-rows + .rb-console-detail-body {
   margin-top: 16px;
 }

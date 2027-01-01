@@ -21,7 +21,19 @@
 .helpdesk-profile dd dl {
   padding: 0;
 }
+/* The name of a group in a group is above its list: at the third level the values have no room
+   beside it (R1-161). */
+.helpdesk-profile .helpdesk-group-row {
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(0, 1fr);
+}
+.helpdesk-profile .helpdesk-group-row > dt {
+  color: var(--ink);
+  font-weight: 600;
+}
 .helpdesk-profile .helpdesk-group-row > dd {
+  padding-left: var(--space-3);
+  border-left: 2px solid var(--line);
   font-weight: inherit;
 }
 .helpdesk-profile .helpdesk-empty {
