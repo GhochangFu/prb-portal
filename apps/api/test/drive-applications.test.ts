@@ -109,8 +109,9 @@ function upperAge28(config: JsonObject): void {
   for (const band of age.bands) band.maxYears = 28;
 }
 
-/** 3 applications under version 1 (27, 29 and 28 years old), and version 2 with the upper age 28,
- *  approved by 2 super admins. */
+/** 3 applications under version 1 (on the age date: 27 years, 29 years, and 28 years and 5 months
+ *  with the category SC), and version 2 with the upper age 28 for each category, approved by 2
+ *  persons. */
 async function approvedCorrigendum(w: HoldWorld): Promise<Submitted[]> {
   const c = await w.capp();
   await editDrive(w, DE);
@@ -179,12 +180,12 @@ describe('the app with no test port', () => {
 
   it('TC-R1-92-40 a corrigendum checks the applications of the candidate API', async () => {
     const w = world();
-    const [, second] = await approvedCorrigendum(w);
+    const [, second, third] = await approvedCorrigendum(w);
     const res = await send(w, 'SA1', 'post', `${V2}/publish`, {});
     expect(res.status, res.text).toBe(200);
     expect(res.body).toMatchObject({
       state: 'awaiting_recheck',
-      recheck: { checked: 3, notEligible: 1, feeChanged: 0 },
+      recheck: { checked: 3, notEligible: 2, feeChanged: 0 },
     });
     const list = await send(w, 'PA1', 'get', `${V2}/recheck`);
     expect(list.body).toMatchObject({
@@ -195,14 +196,14 @@ describe('the app with no test port', () => {
       late: 0,
       changedSince: 0,
     });
-    expect((list.body as { notEligible: JsonObject[] }).notEligible).toStrictEqual([
-      {
-        applicationId: second?.applicationNo,
+    expect((list.body as { notEligible: JsonObject[] }).notEligible).toStrictEqual(
+      [second, third].map((entry) => ({
+        applicationId: entry?.applicationNo,
         status: 'submitted',
         ageResult: 'over_age',
         failedRules: ['age'],
-      },
-    ]);
+      })),
+    );
   });
 
   it('TC-R1-92-44 a drive database that does not answer stops the publish', async () => {
@@ -217,8 +218,8 @@ describe('the app with no test port', () => {
     expect(await runRows(w)).toStrictEqual([]);
     const { m } = await w.seedStaff('SA1');
     const logs = m.logs.lines.join('\n');
-    expect(logs).toContain('ECONNREFUSED');
-    expect(logs).not.toContain('connect ECONNREFUSED 127.0.0.1');
+    expect(logs).toContain('"errorCode":"drive_unavailable"');
+    expect(logs).not.toContain('ECONNREFUSED');
   });
 
   it('TC-R1-92-44 (row) a snapshot that cannot be read stops the publish', async () => {
@@ -336,7 +337,9 @@ describe('the source', () => {
     url.pathname = `/${driveDb(DE)}`;
     const db = new Kysely<DriveDatabase>({
       dialect: new PostgresDialect({ pool: new pg.Pool({ connectionString: url.href }) }),
-      log: (event) => queries.push(event.query.sql),
+      log: (event) => {
+        queries.push(event.query.sql);
+      },
     });
     closers.push(() => db.destroy());
     const holder = { get: () => Promise.resolve(db) } as unknown as DriveConnectionsHolder;

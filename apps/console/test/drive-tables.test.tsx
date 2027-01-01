@@ -332,6 +332,11 @@ const RECHECK: RecheckView = {
   notEligibleCount: 1001,
   feeChangedCount: 3,
   otherVersionCount: 1234567,
+  total: null,
+  cancelled: 0,
+  undecided: 0,
+  late: 0,
+  changedSince: null,
   notEligible: [
     {
       applicationId: 'A-0001',

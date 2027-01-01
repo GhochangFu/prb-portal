@@ -6,7 +6,7 @@
 // change counts at the next request.
 import { CODE, recheckTestApplications } from '@prb/drive-config/test-support';
 import type request from 'supertest';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   DRIVES,
   compareOf,
@@ -510,12 +510,19 @@ describe('errors', () => {
     });
     await w.nothingChanged(before);
 
-    // The port broke its contract (a wrong order): 500 and the log line recheck_port_invalid.
-    const [a1, a2] = recheckTestApplications();
-    if (a1 === undefined || a2 === undefined) throw new Error('no test applications');
-    w.fake.override(() => Promise.resolve([a2, a1]));
+    // The port broke its contract (a late application is not there): 500 and the log line
+    // recheck_port_invalid.
+    const [a1] = recheckTestApplications();
+    if (a1 === undefined) throw new Error('no test applications');
+    w.fake.set(CODE, [...recheckTestApplications(), { ...a1, applicationId: 'A-0010' }]);
+    const { fake } = w;
+    const rows = vi.spyOn(fake, 'rows').mockResolvedValue([]);
     before = await w.snapshot();
-    const invalid = await post(w, 'PA1', CODE, 2, 'recheck/approve', body);
+    const invalid = await post(w, 'PA1', CODE, 2, 'recheck/approve', {
+      ...body,
+      includeLate: true,
+    });
+    rows.mockRestore();
     expectError(invalid, 500, 'internal_error');
     const error = eventsOf(w.M, 'recheck_port_invalid');
     expect(error).toHaveLength(1);
@@ -525,7 +532,7 @@ describe('errors', () => {
       requestId: invalid.headers['x-request-id'],
     });
     const log = w.M.logs.lines.join('\n');
-    for (const value of ['A-0001', 'A-0002', 'fake application source']) {
+    for (const value of ['A-0001', 'A-0010', 'fake application source']) {
       expect(log, value).not.toContain(value);
       expect(invalid.text, value).not.toContain(value);
     }

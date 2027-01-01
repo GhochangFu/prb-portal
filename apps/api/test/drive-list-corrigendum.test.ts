@@ -112,6 +112,7 @@ describe('the drive list with a corrigendum', () => {
       now,
     });
     if (!made.ok) throw new Error(made.code);
+    const marker = await readMarker(source, driveCode, version);
 
     const c = await w.c();
     const p1 = await cand(w, c, P1_VALUES);
@@ -136,7 +137,7 @@ describe('the drive list with a corrigendum', () => {
         actorId: staff.prbAdmin,
         reason: null,
         now,
-        marker: await readMarker(source, driveCode, version),
+        marker,
       }),
     );
 

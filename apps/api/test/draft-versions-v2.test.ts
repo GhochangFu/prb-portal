@@ -102,6 +102,7 @@ async function publishW2WithApproval(w: SubmitWorld): Promise<void> {
     now,
   });
   if (!made.ok) throw new Error(made.code);
+  const marker = await readMarker(source, DBW, 2);
   await step(db, (trx) =>
     approveRecheck(trx, {
       driveCode: DBW,
@@ -109,7 +110,7 @@ async function publishW2WithApproval(w: SubmitWorld): Promise<void> {
       actorId: staff.prbAdmin,
       reason: null,
       now,
-      marker: await readMarker(source, DBW, 2),
+      marker,
     }),
   );
 }

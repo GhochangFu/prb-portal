@@ -229,6 +229,7 @@ describe('the approval', () => {
     const w = world();
     await w.g3();
     w.fake.set(CODE, [...recheckTestApplications(), lateOf('A-0010')]);
+    await w.cookie('PA1');
     const before = await w.snapshot();
     expectError(await approve(w), 409, 'recheck_stale');
     expectError(await approve(w, { includeLate: false }), 409, 'recheck_stale');
@@ -253,6 +254,7 @@ describe('the approval', () => {
     await w.g3();
     const runner = runnerOf(w);
     w.fake.set(CODE, [...recheckTestApplications(), lateOf('A-0010'), lateOf('A-0011')]);
+    await w.cookie('PA1');
     const before = await w.snapshot();
     runner.settings.lateLimit = 1;
     expectError(await approve(w, { includeLate: true }), 409, 'recheck_too_many_late');
@@ -265,6 +267,7 @@ describe('the approval', () => {
   it('TC-R1-92-54 includeLate is true, false or absent', async () => {
     const w = world();
     await w.g3();
+    await w.cookie('PA1');
     const before = await w.snapshot();
     for (const includeLate of ['true', 1, null, []]) {
       expect((await approve(w, { includeLate })).status, String(includeLate)).toBe(400);
@@ -278,12 +281,12 @@ describe('the approval', () => {
     const w = world();
     await w.g3();
     await w.pg.guardOff('prb_central', (c) =>
-      c.query('update drive_config_publish set prepared_by = $1 where version = 2', [
+      c.query('update drive_config_publish set persons = array_append(persons, $1::uuid) where version = 2', [
         w.account('PA1').account.id,
       ]),
     );
     w.fake.failNext(1);
-    expectCoded(await approve(w, { includeLate: true }), 403, 'approver_is_preparer');
+    expectCoded(await approve(w, { includeLate: true }), 403, 'approver_took_part');
     w.fake.failNext(0);
     expect(w.fake.rowCalls).toStrictEqual([]);
   });

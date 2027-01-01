@@ -249,7 +249,8 @@ describe('publish of a corrigendum', () => {
     expectActor(event, w.account('SA1').account, IPA, res);
     expect(await changesOf(w, event)).toStrictEqual({
       drive_config_publish: 1,
-      drive_config_recheck: 1,
+      // The counts, then the state.
+      drive_config_recheck: 2,
       drive_config_recheck_item: 4,
       drive_config_recheck_mark: 1,
     });
