@@ -134,9 +134,9 @@ describe('createDriveDatabase', () => {
         expect(row.applied_by).toBe('prb_migrator');
       }
       const application = await columnNames(client, 'application');
-      expect(await columnNames(client, 'v_application')).toEqual(
-        application.filter((name) => name !== 'extra_fields'),
-      );
+      // R1-170: each column, also the form answers (extra_fields).
+      expect(application).toContain('extra_fields');
+      expect(await columnNames(client, 'v_application')).toEqual(application);
     });
   });
 

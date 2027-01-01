@@ -142,6 +142,7 @@ describe('migration 0006_audit_anchor', () => {
         '0041_profile_obc_community',
         '0042_account_identity_change',
         '0044_recheck_run',
+        '0045_read_role_summary',
       ],
     });
     expect(await migrateCentral({ url: world.migratorUrl })).toEqual({ applied: [] });
@@ -182,6 +183,7 @@ describe('migration 0006_audit_anchor', () => {
       '0041_profile_obc_community',
       '0042_account_identity_change',
       '0044_recheck_run',
+      '0045_read_role_summary',
     ];
     expect(historyAfter.filter((row) => !newFiles.includes(String(row.name)))).toEqual(
       historyBefore,

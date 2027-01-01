@@ -171,6 +171,7 @@ describe('R1-06 the central table candidate_account', () => {
         '0041_profile_obc_community',
         '0042_account_identity_change',
         '0044_recheck_run',
+        '0045_read_role_summary',
       ],
     });
 

@@ -1,5 +1,5 @@
-// The flat view v_application: the typed columns of application, and one column for each key of
-// extra_fields. The runner makes it after the files (hook `after`), so a file never needs to know
+// The flat view v_application: each column of application (also extra_fields, all form answers:
+// R1-170), and one column for each key of the list. The runner makes it after the files (hook `after`), so a file never needs to know
 // the keys.
 import { sql, type Kysely, type Transaction } from 'kysely';
 import { openDatabase, parseConnectionUrl } from './connection.js';
@@ -35,9 +35,7 @@ async function rebuildFlatView(trx: Transaction<unknown>, keys: readonly string[
   await sql`drop view if exists v_application`.execute(trx);
   const columns = await columnsOf(trx, 'application');
   const parts = [
-    ...columns
-      .filter((row) => row.column_name !== 'extra_fields')
-      .map((row) => sql.id(row.column_name)),
+    ...columns.map((row) => sql.id(row.column_name)),
     ...keys.map((key) => sql`(extra_fields ->> ${sql.lit(key)}) as ${sql.id(key)}`),
   ];
   await sql`create view v_application as select ${sql.join(parts)} from application`.execute(trx);
