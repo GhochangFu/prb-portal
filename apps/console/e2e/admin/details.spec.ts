@@ -1,0 +1,332 @@
+// R1-161, pull request 3: the look of the detail pages, the forms and the version page in the
+// browser: each part is in a card, no sideways scroll, the list of the parts, the fields side by
+// side, and the dangerous actions. With R1_161_LISTS=<directory> the checks also save pictures.
+import type { Page } from '@playwright/test';
+import { V390 } from '../helpers';
+import { auditWorld } from './audit-world';
+import { contactWorld, createRequest, E1, N1 } from './contact-world';
+import { makeDrafts, makeSendDrafts } from './draft-pages';
+import { draftStaffPage, draftWorld, S1 } from './draft-world';
+import { duplicateWorld } from './duplicate-world';
+import { expect, test } from './fixtures';
+import { signedIn } from './helpdesk-pages';
+import { helpdeskWorld } from './helpdesk-world';
+import { HOLD_DRIVE, holdWorld } from './hold-world';
+import { checkWidths, settle } from './list-check';
+import { masterWorld } from './master-world';
+import { E2E_ORIGIN, UA } from './ports';
+import { actionPath, staffPath } from './staff-pages';
+
+const DESKTOP = { width: 1440, height: 900 };
+const CODE = 'kp_cons_2024';
+
+/** Each heading, form and table of the page is in a card. */
+function outsideCards(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const cards = '.rb-console-detail, .rb-panel, .rb-notice, .rb-errsum, .draft-seat-post';
+    const found: string[] = [];
+    for (const part of document.querySelectorAll('main :is(h2, form, .rb-table-wrap)')) {
+      if (part.closest(cards) === null && part.querySelector(cards) === null) {
+        found.push(`${part.tagName.toLowerCase()} ${part.textContent.trim().slice(0, 40)}`);
+      }
+    }
+    for (const box of document.querySelectorAll('main .rb-table-wrap:not(.rb-console-table)')) {
+      found.push(`old table ${box.getAttribute('aria-label') ?? ''}`);
+    }
+    return found;
+  });
+}
+
+async function checkDetails(page: Page, name: string, path: string): Promise<void> {
+  await page.setViewportSize(DESKTOP);
+  const answer = await page.goto(path);
+  expect(answer?.status(), path).toBe(200);
+  await settle(page);
+  expect.soft(await outsideCards(page), `${name}: not in a card`).toEqual([]);
+  await checkWidths(page, name);
+}
+
+test('TC-R1-161-37 the pages of a drive, of a version and of its publish', async ({
+  browser,
+  world,
+}) => {
+  test.setTimeout(300_000);
+  await world.drivesWorld();
+  await world.recordEdited(S1.code, 2, 'SM2');
+  await world.drivePrepare(S1.code, 2, 'SA1');
+  await world.drivePrepare(CODE, 2, 'SA1');
+  await world.driveApprove(CODE, 2, 'SA3');
+  await world.drivePublish(CODE, 2, 'SA1');
+  const page = await signedIn(browser, world, 'SA2');
+  try {
+    for (const [name, path] of [
+      ['drive', `/drives/${CODE}`],
+      ['version', `/drives/${CODE}/versions/2`],
+      ['version-decide', `/drives/${S1.code}/versions/2`],
+      ['compare', `/drives/${CODE}/compare?from=1&to=2`],
+      ['recheck', `/drives/${CODE}/versions/2/recheck`],
+      ['official-pdf', `/drives/${CODE}/official-pdf`],
+    ] as const) {
+      await checkDetails(page, name, path);
+    }
+    await world.driveApprove(S1.code, 2, 'SA3');
+    await checkDetails(page, 'version-approved', `/drives/${S1.code}/versions/2`);
+    await checkDetails(page, 'publish', `/drives/${S1.code}/versions/2/publish`);
+  } finally {
+    await page.context().close();
+  }
+});
+
+test('TC-R1-161-37 the pages of a configuration draft', async ({ browser, world }) => {
+  test.setTimeout(420_000);
+  const drafts = draftWorld(world);
+  await drafts.reset();
+  await drafts.open();
+  const page = await draftStaffPage(browser, world, 'SA1');
+  try {
+    const { good } = await makeDrafts(page, drafts);
+    const { matrix, results, send } = await makeSendDrafts(page, drafts);
+    for (const [name, path] of [
+      ['draft', `${good}?check=1`],
+      ['draft-seats', `${good}/seat-matrix`],
+      ['draft-seats-errors', `${matrix}/seat-matrix?check=1`],
+      ['draft-other-parts', `${good}/other-parts`],
+      ['draft-results', `${results}/results`],
+      ['draft-send', `${send}/send`],
+      ['draft-discard', `${good}/discard`],
+      ['draft-new', `/drives/config-drafts/new?drive=${S1.code}&version=2`],
+    ] as const) {
+      await checkDetails(page, name, path);
+    }
+  } finally {
+    await page.context().close();
+    await drafts.reset();
+  }
+});
+
+test('TC-R1-161-37 the page of 1 pair and of 1 held application', async ({
+  browser,
+  world,
+  playwright,
+}) => {
+  test.setTimeout(180_000);
+  const dup = duplicateWorld(world, playwright);
+  const holds = holdWorld(world, dup);
+  await dup.reset();
+  await holds.reset();
+  try {
+    const { q } = await dup.fq();
+    const hold = await holds.seedHold({ heldName: 'অনন্যা মণ্ডল', validName: 'ANANYA MONDAL' });
+    const page = await signedIn(browser, world, 'SA1');
+    await checkDetails(page, 'pair', `/duplicates/${q.Q1}`);
+    await checkDetails(page, 'hold', `/holds/${HOLD_DRIVE}/${hold}`);
+    // The held and the valid application are side by side.
+    const tops = await page
+      .locator('#held, #valid')
+      .evaluateAll((all) => all.map((card) => Math.round(card.getBoundingClientRect().top)));
+    expect(tops).toHaveLength(2);
+    expect(tops[0]).toBe(tops[1]);
+    await page.context().close();
+  } finally {
+    await holds.reset();
+    await dup.reset();
+  }
+});
+
+test('TC-R1-161-37 the pages of 1 candidate and of 1 contact change', async ({
+  browser,
+  world,
+}) => {
+  test.setTimeout(240_000);
+  const contact = contactWorld(world);
+  const helpdesk = helpdeskWorld(world);
+  await contact.reset();
+  try {
+    const ids = await contact.accounts();
+    const admin = await signedIn(browser, world, 'PA1');
+    const request = await createRequest(admin.context().request, {
+      candidateId: ids.A2,
+      lost: 'both',
+      newMobile: N1,
+      newEmail: E1,
+    });
+    await admin.context().close();
+    const page = await signedIn(browser, world, 'SA1');
+    const candidate = `/contact-changes/candidates/${ids.A2}`;
+    await checkDetails(page, 'contact-candidate', candidate);
+    await checkDetails(page, 'contact-lock', `${candidate}/lock`);
+    await checkDetails(page, 'contact-request', `/contact-changes/requests/${request}`);
+    await contact.reset();
+    const { H1 } = await helpdesk.hw();
+    await checkDetails(page, 'helpdesk-candidate', `/helpdesk/candidates/${H1}`);
+    await page.context().close();
+  } finally {
+    await contact.reset();
+  }
+});
+
+test('TC-R1-161-37 the pages of 1 staff account, 1 audit event and 1 row of the master data', async ({
+  browser,
+  world,
+}) => {
+  test.setTimeout(300_000);
+  const masters = masterWorld();
+  const audit = auditWorld(world);
+  await masters.reset();
+  await audit.reset();
+  try {
+    await masters.p127();
+    await world.seedST();
+    for (const name of ['SA1', 'SA2', 'PU1'] as const) await world.seed(name);
+    const page = await signedIn(browser, world, 'SA1');
+    await audit.seedAE();
+    const { id } = world.seeded('PU1');
+    for (const [name, path] of [
+      ['staff-account', staffPath(id)],
+      ['staff-disable', actionPath(id, 'disable')],
+      ['staff-grant', `${actionPath(id, 'grant')}?code=verification.work`],
+      ['staff-new', '/staff/new'],
+      ['audit-event', '/audit-log/event?db=central&id=103'],
+      ['master-row', '/master-data/states/IN-WB'],
+      ['master-active', '/master-data/states/IN-WB/active'],
+      ['master-new', '/master-data/police-stations/new'],
+      ['password', '/account/password'],
+    ] as const) {
+      await checkDetails(page, name, path);
+    }
+    await page.context().close();
+  } finally {
+    await audit.reset();
+    await masters.reset();
+  }
+});
+
+test('TC-R1-161-38 each link of the list goes to its part, and the header does not cover it', async ({
+  browser,
+  world,
+}) => {
+  test.setTimeout(180_000);
+  await world.drivesWorld();
+  await world.recordEdited(S1.code, 2, 'SM2');
+  const signed = await signedIn(browser, world, 'SA1');
+  const cookies = await signed.context().cookies();
+  await signed.context().close();
+  // Also with no JavaScript: the links are plain links.
+  for (const [width, height, size, javaScriptEnabled] of [
+    [1440, 900, '100', true],
+    [1440, 900, '100', false],
+    [1024, 768, '120', true],
+    [390, 844, '100', true],
+    [320, 640, '120', true],
+  ] as const) {
+    const at = `${String(width)} px, ${size} %, script ${String(javaScriptEnabled)}`;
+    const context = await browser.newContext({
+      baseURL: E2E_ORIGIN,
+      userAgent: UA,
+      viewport: { width, height },
+      reducedMotion: 'reduce',
+      javaScriptEnabled,
+    });
+    try {
+      await context.addCookies([
+        ...cookies,
+        { name: 'prb_text_size', value: size, url: E2E_ORIGIN },
+      ]);
+      const page = await context.newPage();
+      await page.goto(`/drives/${S1.code}/versions/2`);
+      const list = page.getByRole('navigation', { name: 'Parts of this page' });
+      const links = list.getByRole('link');
+      // Each card of the page is in the list.
+      const cards = page.locator('main section.rb-console-detail[id]');
+      expect(await links.count(), at).toBe(await cards.count());
+      expect(await links.count(), at).toBeGreaterThanOrEqual(5);
+      for (const link of await links.all()) {
+        const id = ((await link.getAttribute('href')) ?? '').slice(1);
+        await link.focus();
+        await page.keyboard.press('Enter');
+        await expect(page).toHaveURL(new RegExp(`#${id}$`));
+        const heading = page.locator(`#${id}-heading`);
+        await expect(heading, at).toBeInViewport({ ratio: 1 });
+        const covered = await heading.evaluate((element) => {
+          const { left, top, width: w, height: h } = element.getBoundingClientRect();
+          const hit = document.elementFromPoint(left + Math.min(w, 20) / 2, top + h / 2);
+          return !(hit === element || element.contains(hit));
+        });
+        expect(covered, `${at}: ${id}`).toBe(false);
+      }
+      // On a wide screen the list stays at the right side; the last part does not move it away.
+      if (width >= 1024) {
+        await expect(list, at).toBeInViewport({ ratio: 1 });
+        const box = await list.boundingBox();
+        const card = await cards.last().boundingBox();
+        if (width === 1440) {
+          expect((box?.x ?? 0) + 1).toBeGreaterThan((card?.x ?? 0) + (card?.width ?? 0));
+        }
+      }
+    } finally {
+      await context.close();
+    }
+  }
+});
+
+test('TC-R1-161-39 the short fields are side by side on a desktop and 1 below the other on a phone', async ({
+  browser,
+  world,
+}) => {
+  test.setTimeout(90_000);
+  const page = await signedIn(browser, world, 'SA1');
+  const top = async (id: string): Promise<number> =>
+    Math.round((await page.locator(`[id="${id}"]`).boundingBox())?.y ?? -1);
+  const height = async (id: string): Promise<number> =>
+    (await page.locator(`[id="${id}"]`).boundingBox())?.height ?? 0;
+  try {
+    for (const [path, first, second] of [
+      ['/staff/new', 'staff-name', 'staff-email'],
+      ['/master-data/police-stations/new', 'add-nameEn', 'add-nameBn'],
+    ] as const) {
+      await page.setViewportSize(DESKTOP);
+      await page.goto(path);
+      await settle(page);
+      await expect(page.locator(`[id="${first}"]`)).toBeVisible();
+      expect(await top(first), path).toBe(await top(second));
+      expect(Math.round(await height(first)), path).toBe(36);
+      await page.setViewportSize(V390);
+      expect(await top(first), path).toBeLessThan(await top(second));
+      expect(await height(first), path).toBeGreaterThanOrEqual(44);
+    }
+  } finally {
+    await page.context().close();
+  }
+});
+
+test('TC-R1-161-40 a dangerous action has a red button in a card with a red edge', async ({
+  browser,
+  world,
+}) => {
+  test.setTimeout(120_000);
+  await world.drivesWorld();
+  await world.drivePrepare(CODE, 2, 'SA1');
+  const contact = contactWorld(world);
+  await contact.reset();
+  const ids = await contact.accounts();
+  const page = await signedIn(browser, world, 'SA2');
+  try {
+    for (const path of [
+      `/drives/${CODE}/versions/2`,
+      actionPath(world.seeded('PU1').id, 'disable'),
+      `/contact-changes/candidates/${ids.A1}/lock`,
+    ]) {
+      await page.goto(path);
+      const button = page.locator('main .rb-btn-danger');
+      await expect(button, path).toHaveCount(1);
+      const card = page.locator('.rb-console-danger', { has: button });
+      await expect(card, path).toBeVisible();
+      await expect(card.locator('textarea'), path).toBeVisible();
+      const red = await button.evaluate((e) => getComputedStyle(e).backgroundColor);
+      expect(await card.evaluate((e) => getComputedStyle(e).borderLeftColor), path).toBe(red);
+    }
+  } finally {
+    await page.context().close();
+    await contact.reset();
+  }
+});

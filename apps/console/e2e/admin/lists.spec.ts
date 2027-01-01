@@ -294,8 +294,14 @@ test('TC-R1-161-29 the fields and the buttons of the filters are not cut at 1024
   try {
     await page.setViewportSize({ width: 1024, height: 768 });
     const problems: string[] = [];
-    for (const path of ['/audit-log', '/helpdesk', '/contact-changes', '/duplicates', '/staff']) {
+    const paths = ['/audit-log', '/helpdesk', '/contact-changes', '/duplicates', '/staff'];
+    for (const [path, menu] of paths.flatMap((p) => [
+      [p, 'small'] as const,
+      [p, 'full'] as const,
+    ])) {
+      await page.context().addCookies([{ name: 'prb_console_menu', value: menu, url: E2E_ORIGIN }]);
       await page.goto(path);
+      await expect(page.locator('.rb-root.rb-console')).toHaveAttribute('data-menu', menu);
       for (const size of ['100', '120']) {
         const found = await page.evaluate((textSize) => {
           document.documentElement.setAttribute('data-text-size', textSize);
@@ -313,9 +319,15 @@ test('TC-R1-161-29 the fields and the buttons of the filters are not cut at 1024
             Math.round(button.getBoundingClientRect().top),
           );
           if (Math.max(...tops) - Math.min(...tops) > 12) list.push('the buttons are in 2 rows');
+          // The buttons are beside a field, or just below the last field.
+          const box = (selector: string): DOMRect[] =>
+            Array.from(form.querySelectorAll(selector), (e) => e.getBoundingClientRect());
+          const ends = box('.rb-input, .rb-select').map((rect) => rect.bottom);
+          const space = (Math.min(...tops) - Math.max(...ends)) / rem;
+          if (space > 1) list.push(`${space.toFixed(1)}rem of empty space above the buttons`);
           return list;
         }, size);
-        problems.push(...found.map((text) => `${path} ${size} %: ${text}`));
+        problems.push(...found.map((text) => `${path} ${menu} ${size} %: ${text}`));
       }
     }
     expect(problems).toEqual([]);

@@ -10,6 +10,13 @@ const OUT = process.env.R1_161_LISTS ?? '';
 const SCREEN = { width: 1440, height: 900 };
 export const WIDTHS = [1440, 1024, 768, 390, 320] as const;
 
+/** The page is ready for a check: hydrated, with its fonts and with no movement. */
+export async function settle(page: Page): Promise<void> {
+  await page.locator('.rb-console[data-ready]').waitFor({ state: 'attached' });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+}
+
 async function display(page: Page, theme: string, size: string): Promise<void> {
   await page.evaluate(
     ([t, s]) => {
@@ -31,9 +38,7 @@ function sideways(page: Page): Promise<number> {
 }
 
 export async function checkList(page: Page, name: string): Promise<void> {
-  await page.locator('.rb-console[data-ready]').waitFor({ state: 'attached' });
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  await settle(page);
   await page.setViewportSize(SCREEN);
   await page.evaluate(() => {
     window.scrollTo(0, 0);
@@ -47,6 +52,11 @@ export async function checkList(page: Page, name: string): Promise<void> {
     `${name}: the first screen`,
   ).toBeLessThan(SCREEN.height);
 
+  await checkWidths(page, name);
+}
+
+/** No sideways scroll at each width, also with large text. Then the pictures. */
+export async function checkWidths(page: Page, name: string): Promise<void> {
   const wide: string[] = [];
   for (const size of ['100', '120']) {
     await display(page, 'light', size);
