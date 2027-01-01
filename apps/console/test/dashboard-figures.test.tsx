@@ -100,14 +100,20 @@ describe('dashboard figures', () => {
     const html = render(
       figures({
         ...KPSI26_BODY,
-        byCategory: [{ value: 'G', name: 'Unreserved (UR)', count: 165 }],
+        byCategory: [
+          { value: 'G', name: 'Unreserved (UR)', count: 160 },
+          { value: 'EWS', count: 5 },
+        ],
         byGender: [{ value: 'M', name: 'Male', count: 165 }],
         byDistrict: [{ value: '8', name: 'Darjeeling', count: 165 }],
         byPost: [{ value: 'SI', name: 'Sub-Inspector', count: 165 }],
       }),
     );
     expect(bodyRows(html).slice(2)).toEqual([
-      [['Unreserved (UR)', '165']],
+      [
+        ['Unreserved (UR)', '160'],
+        ['EWS', '5'],
+      ],
       [['Male', '165']],
       [['Darjeeling', '165']],
       [['Sub-Inspector', '165']],

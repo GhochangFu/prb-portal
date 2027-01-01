@@ -1024,11 +1024,11 @@ skips it.
 The worker runs 3 summary queues, each 1 job at a time, each with its own worker. A long rebuild
 does not stop the copy or the statistics.
 
-| Job                | Queue              | When                                              | What it does                                                                                                                                                       |
-| ------------------ | ------------------ | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `summary-copy`     | `summary-copy`     | Every `SUMMARY_COPY_INTERVAL_SECONDS` (default 5) | Copies the unprocessed outbox rows of each ready drive to `candidate_summary`, in batches of `SUMMARY_BATCH_SIZE` rows, then marks them processed.                 |
-| `drive-statistics` | `drive-statistics` | Every minute                                      | Counts the applications of each ready drive by stage, state, category (`caste`), gender, district and post. It writes `drive_statistic` and `drive_statistic_run`. |
-| `summary-rebuild`  | `summary-rebuild`  | On demand only. It has no schedule.               | Makes the summary rows again from the drive databases, then calculates the statistics again. Use it as a repair (see "The rebuild").                               |
+| Job                | Queue              | When                                              | What it does                                                                                                                                                                                                      |
+| ------------------ | ------------------ | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `summary-copy`     | `summary-copy`     | Every `SUMMARY_COPY_INTERVAL_SECONDS` (default 5) | Copies the unprocessed outbox rows of each ready drive to `candidate_summary`, in batches of `SUMMARY_BATCH_SIZE` rows, then marks them processed.                                                                |
+| `drive-statistics` | `drive-statistics` | Every minute                                      | Counts the applications of each ready drive by stage, state, category (`caste`; UR with the answer "EWS: yes" counts as `EWS`), gender, district and post. It writes `drive_statistic` and `drive_statistic_run`. |
+| `summary-rebuild`  | `summary-rebuild`  | On demand only. It has no schedule.               | Makes the summary rows again from the drive databases, then calculates the statistics again. Use it as a repair (see "The rebuild").                                                                              |
 
 The copy and the statistics have 1 attempt for each job. The next run of the scheduler is the
 retry. The scheduler IDs are the job names, so 2 workers do not run a job twice. When the worker
