@@ -128,8 +128,8 @@ describe('applicationColumnsOf', () => {
   it('TC-R1-164-02 the flags of a drive with 1 list of horizontal categories', () => {
     const drive = CONS_HORIZONTAL;
     const flags = (horizontal: string) => {
-      const { service_group: _, ...others } = CONS_VALUES;
-      const values = { ...others, horizontal };
+      const values: Record<string, unknown> = { ...CONS_VALUES, horizontal };
+      delete values.service_group;
       const { effective, fee } = effectiveOf(drive, values);
       const columns = applicationColumnsOf(drive.rules, effective, fee);
       expect(columns.extraFields.horizontal).toBe(horizontal);
