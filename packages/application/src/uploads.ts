@@ -30,6 +30,17 @@ function requiredDocumentsOf(
   return new Set(evaluateCandidate(rules, RUN_ID, values).requiredDocuments);
 }
 
+/** The IDs of the documents whose note shows for the values (R1-169): the engine reads `note.when`. */
+function notedDocumentsOf(
+  rules: RuleConfig,
+  values: Readonly<Record<string, unknown>>,
+): Set<string> {
+  const documents = rules.documents.flatMap(({ id, label, note }) =>
+    note === undefined ? [] : [{ id, label, requiredIf: note.when }],
+  );
+  return documents.length === 0 ? new Set() : requiredDocumentsOf({ ...rules, documents }, values);
+}
+
 /** photo, signature, then the required documents in configuration order. */
 export function uploadSlotsOf(
   facts: DriveFacts,
@@ -70,12 +81,16 @@ export function documentRowsOf(
   values: Readonly<Record<string, unknown>>,
 ): DraftDocument[] {
   const required = requiredDocumentsOf(rules, values);
+  const noted = notedDocumentsOf(rules, values);
   return rules.documents.map((document) => ({
     slot: `${DOCUMENT_PREFIX}${document.id}`,
     label: { en: document.label.en, bn: document.label.bn },
     ...(document.caption === undefined
       ? {}
       : { caption: { en: document.caption.en, bn: document.caption.bn } }),
+    ...(document.note === undefined || !noted.has(document.id)
+      ? {}
+      : { note: { en: document.note.text.en, bn: document.note.text.bn } }),
     ...(document.details === undefined ? {} : { details: [...document.details] }),
     needed: required.has(document.id),
     requiredIf:

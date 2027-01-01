@@ -18,6 +18,11 @@ export interface DetailInputs {
   epoch: number;
 }
 
+/** The id of the note (R1-169): the chooser of the row names it. */
+export function noteIdOf(slot: string): string {
+  return `rb-doc-note-${slot}`;
+}
+
 /** The id of the caption: the chooser of the row names it. */
 export function captionIdOf(slot: string): string {
   return `rb-doc-caption-${slot}`;
@@ -37,16 +42,22 @@ export function DetailsRow({
   inputs: DetailInputs | undefined;
 }): ReactElement | null {
   const fields = shownDetailsOf(view, document, inputs?.visible);
-  // The caption tells how to upload: not in a read-only view, and not for a document that is not
+  // The caption and the note tell how to upload: not in a read-only view, and not for a document that is not
   // needed.
   const caption = editable && document.needed ? document.caption : undefined;
-  if (fields.length === 0 && caption === undefined) return null;
+  const note = editable && document.needed ? document.note : undefined;
+  if (fields.length === 0 && caption === undefined && note === undefined) return null;
   return (
     <tr className="rb-doc-more" data-details={document.slot}>
       <td colSpan={5}>
         {caption === undefined ? null : (
           <p className="rb-hint" id={captionIdOf(document.slot)}>
             {caption[lang]}
+          </p>
+        )}
+        {note === undefined ? null : (
+          <p className="rb-hint" id={noteIdOf(document.slot)}>
+            <strong>{note[lang]}</strong>
           </p>
         )}
         {fields.length === 0 ? null : inputs === undefined ? (

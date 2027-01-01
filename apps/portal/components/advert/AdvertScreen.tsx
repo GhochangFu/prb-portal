@@ -375,10 +375,10 @@ function Files({ lang, advertisement: { uploads, documents } }: PartProps): Reac
   const rows: Row[] = [
     { name: t(lang, 'home.ready.photo'), value: <Rule lang={lang} rule={uploads.photo} /> },
     { name: t(lang, 'home.ready.signature'), value: <Rule lang={lang} rule={uploads.signature} /> },
-    ...documents.map(({ label, when, caption, file }) => ({
+    ...documents.map(({ label, when, caption, note, file }) => ({
       name: label[lang],
       value: <Rule lang={lang} rule={file} />,
-      more: [when, caption].flatMap((text) => (text == null ? [] : [text[lang]])),
+      more: [when, caption, note].flatMap((text) => (text == null ? [] : [text[lang]])),
     })),
   ];
   return (

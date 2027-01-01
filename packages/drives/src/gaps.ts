@@ -12,7 +12,7 @@ function conditionsOf(rules: RuleConfig): Condition[] {
     ...rules.eligibility.rules.flatMap((rule) => [rule.when, rule.check]),
     ...(rules.age?.bands ?? []).map((band) => band.when),
     ...rules.fee.rows.map((row) => row.when),
-    ...rules.documents.map((document) => document.requiredIf),
+    ...rules.documents.flatMap((document) => [document.requiredIf, document.note?.when]),
   ];
   return found.filter((condition) => condition !== undefined);
 }

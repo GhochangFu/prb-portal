@@ -6,6 +6,7 @@ import {
   buildDraftView,
   checkSection,
   detailsSectionOf,
+  documentRowsOf,
   editFormRulesOf,
   editedProfileValues,
   parseDraftView,
@@ -150,6 +151,37 @@ describe('TC-R1-153-14 the view of the details', () => {
     const fields = view('UR').editWindow?.fields ?? [];
     expect(fields).toContain('category');
     expect(fields).toContain('obc_date');
+  });
+});
+
+describe('TC-R1-169-03 the note of a document', () => {
+  const NOTE = { en: 'The certificate must show this.', bn: 'শংসাপত্রে এটি থাকতে হবে।' };
+  const noted = (driving: boolean) => {
+    const documents = DRIVE.rules.documents.map((document) =>
+      document.id === 'sc_certificate'
+        ? {
+            ...document,
+            note: { when: { op: 'is_true' as const, field: 'driving_licence' }, text: NOTE },
+          }
+        : document,
+    );
+    const rules = { ...DRIVE.rules, documents };
+    const { stored } = draftOf('SC', { driving_licence: driving });
+    return documentRowsOf(DRIVE.facts, rules, stored);
+  };
+  const sc = (driving: boolean) =>
+    noted(driving).find((document) => document.slot === 'document.sc_certificate');
+
+  it('only the answers that meet the condition give the note', () => {
+    expect(sc(true)).toMatchObject({ needed: true, note: NOTE });
+    expect(sc(false)?.needed).toBe(true);
+    expect(sc(false)).not.toHaveProperty('note');
+    expect(noted(true).filter((document) => 'note' in document)).toHaveLength(1);
+  });
+
+  it('the view with a note is accepted', () => {
+    const shown = { ...view('SC'), documents: noted(true) };
+    expect(parseDraftView(JSON.parse(JSON.stringify(shown)))).toEqual(shown);
   });
 });
 

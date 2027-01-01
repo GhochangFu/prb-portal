@@ -105,6 +105,8 @@ export interface PublicDocument {
   when: LocalText | null;
   /** R1-153: the text below the name. A document without it has no key. */
   caption?: LocalText | undefined;
+  /** R1-169: the text for some candidates, after its condition. A document without it has no key. */
+  note?: LocalText | undefined;
   file: DocumentUploadRule;
 }
 

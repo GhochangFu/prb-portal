@@ -109,15 +109,21 @@ export function OtherParts({ parts }: { parts: DraftOtherParts }): ReactElement 
           { key: 'caption', label: DRAFT_TEXT.captionColumn },
           { key: 'details', label: DRAFT_TEXT.detailsColumn },
         ]}
-        rows={parts.documents.map(({ id, label, caption, details }) => ({
+        rows={parts.documents.map(({ id, label, caption, note, details }) => ({
           id,
           ...labels(label),
           caption:
-            caption === undefined ? (
+            caption === undefined && note === undefined ? (
               DRAFT_TEXT.none
             ) : (
               <>
-                {caption.en} <LangText text={caption.bn} />
+                {[caption, note].map((text, index) =>
+                  text === undefined ? null : (
+                    <div key={index}>
+                      {text.en} <LangText text={text.bn} />
+                    </div>
+                  ),
+                )}
               </>
             ),
           details: details === undefined ? DRAFT_TEXT.none : details.join(', '),

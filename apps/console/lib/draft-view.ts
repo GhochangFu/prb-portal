@@ -114,7 +114,7 @@ export interface DraftOtherParts {
     label: Names;
     notFuture?: true;
   }[];
-  documents: { id: string; label: Names; caption?: Names; details?: string[] }[];
+  documents: { id: string; label: Names; caption?: Names; note?: Names; details?: string[] }[];
   declarations: { id: string; en: string; bn: string }[];
   /** null: no matrix, or the configuration does not load. */
   seatMatrix: SeatMatrixView | null;
