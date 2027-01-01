@@ -5,7 +5,7 @@
 // a 400 or a 404 (not a ready drive) of the admin group shows the same. proxy.ts checked the
 // session and hold.decide; the admin group checks each call again (hold.decide for the drive) and
 // writes the audit event of the read.
-import { EmptyState, ErrorSummary, Notice, PageStrip } from '@prb/ui';
+import { Button, EmptyState, ErrorSummary, Notice, PageStrip } from '@prb/ui';
 import type { Metadata } from 'next';
 import { forbidden, redirect } from 'next/navigation';
 import { cache, type ReactElement } from 'react';
@@ -103,18 +103,26 @@ function Results({
   const { items, nextCursor } = answer;
   return (
     <section aria-labelledby="results">
-      <FocusHeading id="results">{HOLD_TEXT.resultsHeading}</FocusHeading>
-      <p role="status">{holdCountText(answer.total)}</p>
+      <div className="rb-console-results-head">
+        <FocusHeading id="results">{HOLD_TEXT.resultsHeading}</FocusHeading>
+        <p role="status">{holdCountText(answer.total)}</p>
+      </div>
       {items.length === 0 ? (
         <EmptyState title={HOLD_TEXT.emptyTitle} body={HOLD_TEXT.empty} />
       ) : (
         <HoldTable drive={drive} items={items} />
       )}
       {nextCursor === null && cursor === null ? null : (
-        <nav aria-label={HOLD_TEXT.paging} className="rb-actions">
-          {cursor === null ? null : <a href={holdListHref(drive, null)}>{HOLD_TEXT.firstPage}</a>}
+        <nav aria-label={HOLD_TEXT.paging} className="rb-actions rb-console-pages">
+          {cursor === null ? null : (
+            <Button variant="secondary" size="sm" href={holdListHref(drive, null)}>
+              {HOLD_TEXT.firstPage}
+            </Button>
+          )}
           {nextCursor === null ? null : (
-            <a href={holdListHref(drive, nextCursor)}>{HOLD_TEXT.nextPage}</a>
+            <Button variant="secondary" size="sm" href={holdListHref(drive, nextCursor)}>
+              {HOLD_TEXT.nextPage}
+            </Button>
           )}
         </nav>
       )}

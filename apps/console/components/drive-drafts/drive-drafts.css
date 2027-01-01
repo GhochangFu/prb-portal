@@ -4,14 +4,6 @@
   overflow-wrap: anywhere;
 }
 
-/* The list of the drafts on a phone: DataTable shows each row as a list there. The width is the
-   width of the stacked table of @prb/ui. */
-@media (max-width: 35rem) {
-  .draft-list-text {
-    overflow-wrap: anywhere;
-  }
-}
-
 /* The forms and the check have the width of the other forms. The answer of a save goes to the
    heading of its part: it is not at the edge of the window. */
 .draft-forms,

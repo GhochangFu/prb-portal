@@ -2,7 +2,7 @@
 // allows for the staff member, with its published version and its version in progress. proxy.ts
 // checked the session and the function; the admin group checks the call again and gives only the
 // drives of the scope.
-import { DataTable, PageStrip } from '@prb/ui';
+import { ConsoleTable, PageStrip, StateBadge } from '@prb/ui';
 import type { Metadata } from 'next';
 import type { ReactElement, ReactNode } from 'react';
 import { LangText } from '../../components/drives/VersionTable';
@@ -31,11 +31,14 @@ function nameCell(drive: DriveItem): ReactNode {
   );
 }
 
-function inProgressText(drive: DriveItem): string {
+function inProgressCell(drive: DriveItem): ReactNode {
   const open = drive.inProgress;
-  return open === null
-    ? DRIVE_TEXT.none
-    : DRIVE_TEXT.inProgress(open.version, stateWord(open.state));
+  if (open === null) return DRIVE_TEXT.none;
+  return (
+    <StateBadge tone="info">
+      {DRIVE_TEXT.inProgress(open.version, stateWord(open.state))}
+    </StateBadge>
+  );
 }
 
 export default async function DrivesPage(): Promise<ReactElement> {
@@ -43,14 +46,17 @@ export default async function DrivesPage(): Promise<ReactElement> {
   const list = loadedValue(await getDrives(call.token, call.forward), PATH);
   return (
     <>
-      <PageStrip title={DRIVE_TEXT.listHeading} />
-      <p>
-        <a href="/drives/config-drafts">{DRAFT_TEXT.listHeading}</a>
-      </p>
+      <PageStrip
+        title={DRIVE_TEXT.listHeading}
+        actions={[
+          { label: DRAFT_TEXT.listHeading, href: '/drives/config-drafts', variant: 'secondary' },
+        ]}
+      />
       {list.drives.length === 0 ? (
         <p>{DRIVE_TEXT.noDriveInScope}</p>
       ) : (
-        <DataTable
+        <ConsoleTable
+          captionHidden
           caption={DRIVE_TEXT.drivesCaption}
           columns={[
             { key: 'drive', label: DRIVE_TEXT.driveColumn },
@@ -65,7 +71,7 @@ export default async function DrivesPage(): Promise<ReactElement> {
               drive.publishedVersion === null
                 ? DRIVE_TEXT.notPublished
                 : String(drive.publishedVersion),
-            progress: inProgressText(drive),
+            progress: inProgressCell(drive),
           }))}
         />
       )}

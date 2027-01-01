@@ -14,7 +14,7 @@
   display: block;
   overflow-wrap: break-word;
 }
-@media (max-width: 35rem) {
+@media (width < 48rem) {
   .message-text {
     min-width: 0;
   }

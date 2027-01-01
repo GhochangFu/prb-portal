@@ -26,24 +26,26 @@ export function DriveForm({
     document.getElementById(SELECT_ID)?.focus();
   }, [current]);
   return (
-    <form method="get" action="/dashboard" className="rb-form">
-      <SelectField
-        id={SELECT_ID}
-        name="drive"
-        label="Drive"
-        required
-        options={drives.map((code) => ({ value: code, label: code }))}
-        defaultValue={current}
-        onValueChange={(code) => {
-          focusAfterChange = true;
-          router.push(`/dashboard?drive=${encodeURIComponent(code)}`, { scroll: false });
-        }}
-      />
-      <div className="rb-actions">
-        <Button type="submit" variant="secondary">
-          Show
-        </Button>
-      </div>
-    </form>
+    <div className="rb-console-filter">
+      <form method="get" action="/dashboard" className="rb-console-filters rb-console-cols-3">
+        <SelectField
+          id={SELECT_ID}
+          name="drive"
+          label="Drive"
+          required
+          options={drives.map((code) => ({ value: code, label: code }))}
+          defaultValue={current}
+          onValueChange={(code) => {
+            focusAfterChange = true;
+            router.push(`/dashboard?drive=${encodeURIComponent(code)}`, { scroll: false });
+          }}
+        />
+        <div className="rb-actions">
+          <Button type="submit" variant="secondary">
+            Show
+          </Button>
+        </div>
+      </form>
+    </div>
   );
 }

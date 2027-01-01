@@ -4,7 +4,7 @@
 // parameter names of the admin group (redirect, fragment #results). A bad URL or a bad filter
 // shows the form with the ErrorSummary (status 200, D15) and makes no call to the admin group.
 // proxy.ts checked the session and audit.read; the admin group checks each call again.
-import { EmptyState, ErrorSummary, Notice, PageStrip } from '@prb/ui';
+import { Button, EmptyState, ErrorSummary, Notice, PageStrip } from '@prb/ui';
 import type { Metadata } from 'next';
 import { forbidden, notFound, redirect } from 'next/navigation';
 import { cache, type ReactElement } from 'react';
@@ -117,6 +117,11 @@ export async function generateMetadata({
   return { title: `${isError(state) ? AUDIT_TEXT.errorPrefix : ''}${AUDIT_TEXT.listTitle}` };
 }
 
+// The query has a time: a filter in use.
+function hasTime(values: AuditFormValues): boolean {
+  return values.fromIst !== '' || values.toIst !== '';
+}
+
 // The databases of the select when the admin group gave no list.
 function knownDatabases(values: AuditFormValues): string[] {
   return values.db === 'central' ? ['central'] : ['central', values.db];
@@ -134,17 +139,27 @@ function Results({
     withQuery(PATH, queryText(auditLinkQuery(page, answer.range, { limit: page.limit, cursor })));
   return (
     <section aria-labelledby="results">
-      <FocusHeading id="results">{AUDIT_TEXT.resultsHeading}</FocusHeading>
-      <p role="status">{AUDIT_TEXT.shown(items.length, page.values.source)}</p>
+      <div className="rb-console-results-head">
+        <FocusHeading id="results">{AUDIT_TEXT.resultsHeading}</FocusHeading>
+        <p role="status">{AUDIT_TEXT.shown(items.length, page.values.source)}</p>
+      </div>
       {items.length === 0 ? (
         <EmptyState title={AUDIT_TEXT.emptyTitle} body={AUDIT_TEXT.emptyBody} />
       ) : (
         <AuditEventTable items={items} source={page.values.source} db={page.values.db} />
       )}
       {nextCursor === null && page.cursor === null ? null : (
-        <nav aria-label={AUDIT_TEXT.paging} className="rb-actions">
-          {page.cursor === null ? null : <a href={linkTo(null)}>{AUDIT_TEXT.firstPage}</a>}
-          {nextCursor === null ? null : <a href={linkTo(nextCursor)}>{AUDIT_TEXT.nextPage}</a>}
+        <nav aria-label={AUDIT_TEXT.paging} className="rb-actions rb-console-pages">
+          {page.cursor === null ? null : (
+            <Button variant="secondary" size="sm" href={linkTo(null)}>
+              {AUDIT_TEXT.firstPage}
+            </Button>
+          )}
+          {nextCursor === null ? null : (
+            <Button variant="secondary" size="sm" href={linkTo(nextCursor)}>
+              {AUDIT_TEXT.nextPage}
+            </Button>
+          )}
         </nav>
       )}
     </section>
@@ -190,6 +205,8 @@ export default async function AuditLogPage({
           values={state.values}
           databases={knownDatabases(state.values)}
           errors={bad.form}
+          hasError
+          timeInUse={hasTime(state.values)}
         />
       </>
     );
@@ -225,6 +242,8 @@ export default async function AuditLogPage({
           values={values}
           databases={knownDatabases(values)}
           errors={bad?.form ?? []}
+          hasError={bad !== undefined}
+          timeInUse={hasTime(page.values)}
         />
       </>
     );
@@ -246,6 +265,7 @@ export default async function AuditLogPage({
         databases={answer.databases}
         errors={[]}
         exportHref={exportHref}
+        timeInUse={hasTime(page.values)}
       />
       <Results page={page} answer={answer} />
     </>

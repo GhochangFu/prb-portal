@@ -119,7 +119,7 @@ describe('the components of the audit log list', () => {
     expect(html).toContain('None');
     expect(html).toContain('<span lang="bn">ভুল তথ্য সংশোধন</span>');
     expect(html).toContain('href="/audit-log/event?db=central&amp;id=102"');
-    expect(html).toContain('View event 102');
+    expect(html).toContain('View<span class="rb-sr"> event 102</span>');
     for (const head of [
       'Time',
       'Actor',
@@ -130,7 +130,7 @@ describe('the components of the audit log list', () => {
       'Reason',
       'Details',
     ]) {
-      expect(html).toContain(`<th scope="col">${head}</th>`);
+      expect(html).toMatch(new RegExp(`<th scope="col"[^>]*>${head}</th>`));
     }
 
     const change = renderToStaticMarkup(
@@ -160,7 +160,7 @@ describe('the components of the audit log list', () => {
       'Row key',
       'Details',
     ]) {
-      expect(change).toContain(`<th scope="col">${head}</th>`);
+      expect(change).toMatch(new RegExp(`<th scope="col"[^>]*>${head}</th>`));
     }
     expect(change).toContain('{&quot;application_id&quot;:&quot;A-0001&quot;}');
     expect(change).toContain('href="/audit-log/event?db=kpsi26&amp;id=7&amp;source=change"');
@@ -174,7 +174,7 @@ describe('the components of the audit log list', () => {
         db="kpsi26"
       />,
     );
-    expect(change).toContain('>View change 7</a>');
+    expect(change).toContain('>View<span class="rb-sr"> change 7</span></a>');
     expect(change).not.toContain('View event');
   });
 
@@ -205,7 +205,7 @@ describe('the components of the audit log list', () => {
       />,
     );
     for (const head of ['Field', 'Old value', 'New value', 'Changed']) {
-      expect(html).toContain(`<th scope="col">${head}</th>`);
+      expect(html).toMatch(new RegExp(`<th scope="col"[^>]*>${head}</th>`));
     }
     expect(html).toMatch(/<th scope="row">name<\/th>/);
     expect(html).toMatch(/<th scope="row">role<\/th>/);
@@ -267,7 +267,7 @@ describe('the components of the audit log list', () => {
     );
     expect(html).toContain('<caption>Audit chains</caption>');
     for (const head of ['Database', 'Table', 'Last anchor', 'Last check', 'Result', 'Reason']) {
-      expect(html).toContain(`<th scope="col">${head}</th>`);
+      expect(html).toMatch(new RegExp(`<th scope="col"[^>]*>${head}</th>`));
     }
     expect(html.match(/Not recorded/g)).toHaveLength(5);
     expect(html).toContain('Central');

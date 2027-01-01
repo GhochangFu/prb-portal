@@ -1,11 +1,12 @@
 // The results of the search of the sent messages (R1-114). Each value shows as text, never as HTML.
 // A message with no text says why: the admin group hides the text while a code can still work.
-import { DataTable, EmptyState, Notice } from '@prb/ui';
+import { ConsoleTable, EmptyState, Notice, StateBadge } from '@prb/ui';
 import type { ReactElement } from 'react';
 import { formatIst } from '../../lib/audit-view';
 import { MESSAGES_TEXT } from '../../lib/message-text';
 import type { MessageAnswerView, MessageItemView } from '../../lib/message-view';
 import { wordOf } from '../../lib/messages';
+import { messageTone } from '../../lib/state-tone';
 import './messages.css';
 
 const COLUMNS = (['queuedAt', 'recipient', 'message', 'delivery', 'template'] as const).map(
@@ -44,7 +45,9 @@ function DeliveryCell({ item }: { item: MessageItemView }): ReactElement {
   return (
     <>
       <span className="message-line">
-        {wordOf(MESSAGES_TEXT.status, item.status, MESSAGES_TEXT.other)}
+        <StateBadge tone={messageTone(item.status)}>
+          {wordOf(MESSAGES_TEXT.status, item.status, MESSAGES_TEXT.other)}
+        </StateBadge>
       </span>
       <Line label={MESSAGES_TEXT.errorCode} value={item.errorCode} />
       <Line label={MESSAGES_TEXT.provider} value={item.provider} />
@@ -68,9 +71,9 @@ export function MessageResults({ answer }: { answer: MessageAnswerView }): React
           {MESSAGES_TEXT.more}
         </Notice>
       ) : null}
-      <DataTable
+      <ConsoleTable
         caption={MESSAGES_TEXT.caption}
-        stackOnPhone
+        captionHidden
         columns={COLUMNS}
         rows={answer.items.map((item) => ({
           queuedAt: formatIst(item.queuedAt),

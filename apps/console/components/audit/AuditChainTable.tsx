@@ -4,11 +4,12 @@
 // the newest anchored run row of the chain, with the words of the late warning when it is more
 // than 2 hours old; "Not recorded" only when the chain has no anchored run row. R1-43: a check
 // that started above seq 1 (a windowed check) shows the words of the rows it did not check.
-import { DataTable, t } from '@prb/ui';
+import { ConsoleTable, StateBadge, t } from '@prb/ui';
 import type { ReactElement } from 'react';
 import type { AuditChainAnswer } from '../../lib/admin-api.server';
 import { chainStatusLabel, formatIst } from '../../lib/audit-view';
 import { AUDIT_TEXT } from '../../lib/messages';
+import { chainTone } from '../../lib/state-tone';
 import { AuditText } from './AuditEventTable';
 
 type Chain = AuditChainAnswer['chains'][number];
@@ -64,7 +65,8 @@ export function AuditChainTable({ chains }: { chains: readonly Chain[] }): React
   const first = chains[0];
   const central = first?.driveCode === null ? first.database : undefined;
   return (
-    <DataTable
+    <ConsoleTable
+      captionHidden
       caption={AUDIT_TEXT.chainsCaption}
       columns={[
         { key: 'database', label: AUDIT_TEXT.database },
@@ -79,7 +81,11 @@ export function AuditChainTable({ chains }: { chains: readonly Chain[] }): React
         table: chain.table,
         anchor: anchorCell(chain),
         check: checkCell(chain),
-        result: chainStatusLabel(chain.lastCheck?.status ?? null),
+        result: (
+          <StateBadge tone={chainTone(chain.lastCheck?.status ?? '')}>
+            {chainStatusLabel(chain.lastCheck?.status ?? null)}
+          </StateBadge>
+        ),
         reason: <AuditText text={reasonText(chain)} />,
       }))}
     />

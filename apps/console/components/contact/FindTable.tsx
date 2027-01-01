@@ -1,7 +1,7 @@
 // The result table of the finder (R1-105, ruling R1): only the identity and the masked contact
 // values. The link is a plain `a` element, never next/link: a prefetch would read the candidate and
 // write an audit event with no action of a person.
-import { DataTable } from '@prb/ui';
+import { ConsoleTable, RowLink } from '@prb/ui';
 import type { ReactElement, ReactNode } from 'react';
 import { CANDIDATE_ID, candidateHref, type FindItemView } from '../../lib/contact-view';
 import { countCaption, formatDate, formatMaskedMobile } from '../../lib/helpdesk-view';
@@ -11,12 +11,12 @@ import { langOf } from '../../lib/navigation';
 function ChangeLink({ item }: { item: FindItemView }): ReactNode {
   const text = CONTACT_TEXT.changeLink(item.registrationNo);
   if (!CANDIDATE_ID.test(item.candidateId)) return text;
-  return <a href={candidateHref(item.candidateId)}>{text}</a>;
+  return <RowLink href={candidateHref(item.candidateId)} text={text} show={CONTACT_TEXT.change} />;
 }
 
 export function FindTable({ items }: { items: readonly FindItemView[] }): ReactElement {
   return (
-    <DataTable
+    <ConsoleTable
       caption={countCaption(items.length)}
       columns={[
         { key: 'registrationNo', label: CONTACT_TEXT.registrationNo },
@@ -24,7 +24,7 @@ export function FindTable({ items }: { items: readonly FindItemView[] }): ReactE
         { key: 'dateOfBirth', label: CONTACT_TEXT.dateOfBirth },
         { key: 'mobile', label: CONTACT_TEXT.presentMobile },
         { key: 'email', label: CONTACT_TEXT.presentEmail },
-        { key: 'action', label: CONTACT_TEXT.action },
+        { key: 'action', label: CONTACT_TEXT.action, action: true },
       ]}
       rows={items.map((item) => ({
         registrationNo: item.registrationNo,

@@ -73,12 +73,13 @@ export function MessageSearch({ token }: { token: string }): ReactElement {
 
   return (
     <>
-      <section aria-labelledby={FORM_ID}>
+      <section aria-labelledby={FORM_ID} className="rb-console-filter">
         <h2 id={FORM_ID}>{MESSAGES_TEXT.searchHeading}</h2>
         <p>{MESSAGES_TEXT.limits}</p>
         <ErrorSummary key={errors.attempt} errors={errors.summary} />
         <form
           role="search"
+          className="rb-console-filters rb-console-cols-3"
           aria-labelledby={FORM_ID}
           method="post"
           action={ROUTE}
@@ -105,15 +106,17 @@ export function MessageSearch({ token }: { token: string }): ReactElement {
             spellCheck={false}
             error={errors.errorOf(FIELD_VALUE)}
           />
-          <Button
-            variant="primary"
-            type="submit"
-            disabled={!hydrated}
-            busy={errors.busy}
-            inactive={errors.busy}
-          >
-            {MESSAGES_TEXT.searchButton}
-          </Button>
+          <div className="rb-actions">
+            <Button
+              variant="primary"
+              type="submit"
+              disabled={!hydrated}
+              busy={errors.busy}
+              inactive={errors.busy}
+            >
+              {MESSAGES_TEXT.searchButton}
+            </Button>
+          </div>
         </form>
       </section>
       {shown === null ? null : (

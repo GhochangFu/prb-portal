@@ -1,7 +1,7 @@
 // The open configuration drafts (R1-108), the newest change first. The admin group checks the role
 // again and writes the audit event of the read. The notice (a discarded draft) comes from the query
 // (a closed list).
-import { DataTable, EmptyState, PageStrip } from '@prb/ui';
+import { ConsoleTable, EmptyState, PageStrip } from '@prb/ui';
 import type { Metadata } from 'next';
 import type { ReactElement, ReactNode } from 'react';
 import '../../../components/drive-drafts/drive-drafts.css';
@@ -49,31 +49,29 @@ export default async function DraftsPage({
   const help = canWriteDrafts(call.me) ? DRAFT_TEXT.startHelp : DRAFT_TEXT.readHelp;
   return (
     <>
-      <PageStrip title={DRAFT_TEXT.listHeading} />
+      <PageStrip
+        title={DRAFT_TEXT.listHeading}
+        actions={[{ label: DRIVE_TEXT.driveLink, href: '/drives', variant: 'secondary' }]}
+      />
       {notice === undefined ? null : <DraftNotice notice={notice} />}
-      <p>
-        <a href="/drives">{DRIVE_TEXT.driveLink}</a>
-      </p>
       {drafts.length === 0 ? (
         <EmptyState title={DRAFT_TEXT.emptyTitle} body={help} headingLevel={2} />
       ) : (
         <>
           <p>{help}</p>
-          <div className="draft-list-text">
-            <DataTable
-              caption={DRAFT_TEXT.listCaption}
-              columns={[
-                { key: 'drive', label: DRAFT_TEXT.driveColumn },
-                { key: 'name', label: DRAFT_TEXT.nameColumn },
-                { key: 'version', label: DRAFT_TEXT.versionLabel },
-                { key: 'source', label: DRAFT_TEXT.sourceLabel },
-                { key: 'writer', label: DRAFT_TEXT.lastWriter },
-                { key: 'changed', label: DRAFT_TEXT.lastChange },
-              ]}
-              rows={drafts.map(rowOf)}
-              stackOnPhone
-            />
-          </div>
+          <ConsoleTable
+            caption={DRAFT_TEXT.listCaption}
+            columns={[
+              { key: 'drive', label: DRAFT_TEXT.driveColumn },
+              { key: 'name', label: DRAFT_TEXT.nameColumn },
+              { key: 'version', label: DRAFT_TEXT.versionLabel },
+              { key: 'source', label: DRAFT_TEXT.sourceLabel },
+              { key: 'writer', label: DRAFT_TEXT.lastWriter },
+              { key: 'changed', label: DRAFT_TEXT.lastChange },
+            ]}
+            rows={drafts.map(rowOf)}
+            captionHidden
+          />
         </>
       )}
     </>

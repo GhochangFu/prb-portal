@@ -90,11 +90,12 @@ export function FindForm({ token }: { token: string }): ReactElement {
   const dobError = errors.errorOf(FIELD.findDob);
   return (
     <>
-      <section aria-labelledby="contact-find-heading">
+      <section aria-labelledby="contact-find-heading" className="rb-console-filter">
         <h2 id="contact-find-heading">{CONTACT_TEXT.searchHeading}</h2>
         <ErrorSummary key={errors.attempt} errors={errors.summary} />
         <form
           role="search"
+          className="rb-console-filters rb-console-cols-search"
           aria-labelledby="contact-find-heading"
           method="post"
           action={ROUTE}
@@ -127,7 +128,7 @@ export function FindForm({ token }: { token: string }): ReactElement {
               {HELPDESK_TEXT.dobLabel}
             </label>
             <input
-              className="rb-input rb-w-sm helpdesk-date"
+              className="rb-input helpdesk-date"
               id={FIELD.findDob}
               name="dateOfBirth"
               type="date"
@@ -142,15 +143,17 @@ export function FindForm({ token }: { token: string }): ReactElement {
               </p>
             )}
           </div>
-          <Button
-            variant="primary"
-            type="submit"
-            disabled={!hydrated}
-            busy={errors.busy}
-            inactive={errors.busy}
-          >
-            {HELPDESK_TEXT.searchButton}
-          </Button>
+          <div className="rb-actions">
+            <Button
+              variant="primary"
+              type="submit"
+              disabled={!hydrated}
+              busy={errors.busy}
+              inactive={errors.busy}
+            >
+              {HELPDESK_TEXT.searchButton}
+            </Button>
+          </div>
         </form>
       </section>
       {shown === null ? null : (

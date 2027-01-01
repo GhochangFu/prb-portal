@@ -1,7 +1,7 @@
 // The rows of a master list (R1-107): the code, the 2 names, the parents and the commissionerate as
 // "name (code)", the status as a word, and the link of the row. Each value is a React text child
 // (never HTML); a Bengali name has lang="bn".
-import { DataTable } from '@prb/ui';
+import { ConsoleTable, RowLink, StateBadge } from '@prb/ui';
 import type { ReactElement } from 'react';
 import {
   MASTER_LIST_META,
@@ -30,9 +30,9 @@ export function MasterTable({
   const { label, parent, hasUnit } = MASTER_LIST_META[list];
   const district = list === 'police-stations';
   return (
-    <DataTable
+    <ConsoleTable
       caption={label}
-      stackOnPhone
+      captionHidden
       columns={[
         { key: 'code', label: MASTER_TEXT.code },
         { key: 'nameEn', label: MASTER_TEXT.nameEn },
@@ -41,7 +41,7 @@ export function MasterTable({
         ...(district ? [{ key: 'district', label: masterWordOf('districts') }] : []),
         ...(hasUnit ? [{ key: 'unit', label: MASTER_TEXT.commissionerate }] : []),
         { key: 'status', label: MASTER_TEXT.status },
-        { key: 'open', label: MASTER_TEXT.row },
+        { key: 'open', label: MASTER_TEXT.row, action: true },
       ]}
       rows={items.map((row) => ({
         code: row.code,
@@ -50,8 +50,18 @@ export function MasterTable({
         parent: refText(row.parent),
         district: refText(row.district),
         unit: refText(row.commissionerate),
-        status: masterStatusText(row.active),
-        open: <a href={masterRowHref(list, row.code)}>{MASTER_TEXT.open(row.code)}</a>,
+        status: (
+          <StateBadge tone={row.active ? 'success' : 'neutral'}>
+            {masterStatusText(row.active)}
+          </StateBadge>
+        ),
+        open: (
+          <RowLink
+            href={masterRowHref(list, row.code)}
+            text={MASTER_TEXT.open(row.code)}
+            show={MASTER_TEXT.openWord}
+          />
+        ),
       }))}
     />
   );

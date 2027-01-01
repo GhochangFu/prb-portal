@@ -178,6 +178,14 @@ dashboard (Q5, Q7), then the detail pages and the forms (Q6).
   with their licences. Bengali keeps Noto Sans Bengali.
 - Some colours are darker or lighter than the reference, because the contrast was too weak.
 - The High contrast theme keeps its colours.
+- The lists use `ConsoleTable`, not `DataTable`: `DataTable` belongs to the candidate portal and does not
+  change. The link of a row has a short text ("View"). A screen reader reads its full name.
+- On a phone, the filters of a list are behind the button "Filters", which shows how many are in use. A
+  filter with an error stays open. With no JavaScript, the filters are always open.
+- The dashboard shows the name of the drive beside its code only to a person who can open the drive
+  configuration. Other persons see the code, as before.
+  To get the name, the dashboard reads the list of drives, so each load by such a person adds 1 row
+  (`drive_config.drives_read`) to the audit log. The owner accepted this on 2027-01-01.
 - On a phone, the coloured bar slides sideways. Each of its groups is also in the menu.
 
 These decisions replace O6 of R1-96 (the console with the same colours, 48 px controls and the utility

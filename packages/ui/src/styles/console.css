@@ -60,6 +60,7 @@
   --console-head-h: 3.5rem;
   --console-bar-h: 2.5rem;
   --console-strip-shadow: none;
+  --console-card: var(--surface);
 }
 @media (width < 48rem) {
   .rb-console {
@@ -72,6 +73,7 @@
   }
 }
 html:not([data-theme='contrast']) .rb-console {
+  --console-card: var(--canvas);
   --canvas: #f2f4f7;
   --surface: #ffffff;
   --surface-sunken: #f3f4f6;
@@ -285,15 +287,7 @@ html:not([data-theme='contrast']) .rb-console .rb-btn-secondary:hover {
 }
 html:not([data-theme='contrast'])
   .rb-console
-  :is(
-    .rb-section,
-    .rb-review,
-    .rb-declare,
-    .rb-card,
-    .rb-panel,
-    .rb-table-wrap,
-    .rb-console-stats
-  ) {
+  :is(.rb-section, .rb-review, .rb-declare, .rb-card, .rb-panel, .rb-table-wrap) {
   background: var(--canvas);
 }
 .rb-console .rb-notice {
@@ -957,21 +951,34 @@ html[data-theme='contrast'] .rb-console .rb-footer {
 }
 
 /* ---------- Blocks of the pages ---------- */
+/* The number cards of the dashboard. */
 .rb-console-stats {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: var(--console-gap);
   margin: 0 0 var(--console-gap);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
-  background: var(--surface);
-  box-shadow: var(--shadow-sm);
+}
+/* A warning is just above the cards. */
+.rb-console-stats:not(:first-child) {
+  margin-top: var(--console-gap);
 }
 .rb-console-stats > div {
-  padding: 14px 20px;
-  border-right: 1px solid var(--line);
+  position: relative;
+  padding: 16px 18px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--console-card);
+  box-shadow: var(--shadow-sm);
 }
-.rb-console-stats > div:last-child {
-  border-right: 0;
+.rb-console-stats > div::before {
+  content: '';
+  position: absolute;
+  top: -1px;
+  left: 18px;
+  right: 18px;
+  height: 3px;
+  border-radius: 0 0 3px 3px;
+  background: var(--primary);
 }
 .rb-console-stats dt {
   font-weight: 600;
@@ -991,26 +998,271 @@ html[data-theme='contrast'] .rb-console .rb-footer {
   font-weight: 400;
   color: var(--ink-muted);
 }
-.rb-console-filters {
+/* The heading of 1 drive and its name. */
+.rb-console-drive-head {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px 16px;
-  align-items: flex-end;
-  margin: 0 0 16px;
+  gap: 0 12px;
+  align-items: baseline;
+  margin-bottom: 8px;
 }
-.rb-console-filters .rb-field.rb-field {
+.rb-console-drive-head > :is(h2, p) {
   margin: 0;
 }
-.rb-console-two {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
-  gap: var(--console-gap);
-  align-items: start;
+.rb-console-drive-name {
+  color: var(--ink-muted);
+  overflow-wrap: anywhere;
 }
 .rb-console-live {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2);
+  gap: 8px 12px;
+  margin-bottom: 12px;
+}
+.rb-console-live > p {
+  margin: 0;
+}
+.rb-console-note {
+  margin: 0 0 12px;
+  color: var(--ink-muted);
+}
+/* The 6 tables of the dashboard: 4 short ones in 1 row, 2 long ones below. */
+.rb-console-board {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: var(--console-gap);
+  align-items: start;
+}
+.rb-console-board > * {
+  grid-column: span 3;
+}
+.rb-console-board > :nth-child(n + 5) {
+  grid-column: span 6;
+}
+.rb-console .rb-console-board > .rb-console-table {
+  margin: 0;
+  max-height: 24rem;
+}
+@media (width < 75rem) {
+  .rb-console-board > *,
+  .rb-console-board > :nth-child(n + 5) {
+    grid-column: span 6;
+  }
+}
+.rb-console-share {
+  display: block;
+  width: 100%;
+  min-width: 3rem;
+  height: 4px;
+  margin-top: 3px;
+  border-radius: 2px;
+  background: var(--line-soft);
+  fill: var(--primary);
+}
+
+/* The card of the filters, and of a search form. */
+.rb-console-filter {
+  container: rb-console-filter / inline-size;
+  margin: 0 0 var(--console-gap);
+  padding: 14px 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--console-card);
+  box-shadow: var(--shadow-sm);
+}
+.rb-console-filter > h2 {
+  margin: 0 0 8px;
+}
+.rb-console-filter summary {
+  display: none;
+}
+.rb-console-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px 16px;
+  align-items: start;
+}
+.rb-console .rb-console-filters .rb-field {
+  min-width: 0;
+  margin: 0;
+}
+.rb-console .rb-console-filters :is(.rb-input, .rb-select) {
+  max-width: none;
+}
+/* The calendar button of the browser is black: on a dark field it must be light. */
+html:is([data-theme='dark'], [data-theme='contrast']) .rb-console-filters .rb-input {
+  color-scheme: dark;
+}
+.rb-console-filters > .rb-hint {
+  grid-column: 1 / -1;
+  max-width: none;
+  margin: 0;
+}
+.rb-console-filters > .rb-actions {
+  gap: 8px;
+}
+@container rb-console-filter (width >= 30rem) {
+  .rb-console-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  /* The buttons are in line with the fields, below the height of a label. */
+  .rb-console-filters > .rb-actions {
+    padding-top: calc(1.25rem + 4px);
+  }
+}
+@container rb-console-filter (width >= 36rem) {
+  .rb-console-filters.rb-console-cols-5 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@container rb-console-filter (width >= 44rem) {
+  .rb-console-filters.rb-console-cols-3 {
+    grid-template-columns: repeat(2, minmax(0, 22rem)) auto;
+  }
+  .rb-console-filters.rb-console-cols-4 {
+    grid-template-columns: repeat(3, minmax(0, 22rem)) auto;
+  }
+  .rb-console-filters:not(.rb-console-cols-5) > .rb-actions {
+    flex-wrap: nowrap;
+    white-space: nowrap;
+  }
+}
+@container rb-console-filter (width >= 52rem) {
+  .rb-console-filters.rb-console-cols-5 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .rb-console-cols-5 > .rb-actions {
+    grid-column: span 2;
+  }
+  /* The third field of a search has a long label. */
+  .rb-console-filters.rb-console-cols-search {
+    grid-template-columns: repeat(2, minmax(0, 20rem)) minmax(19rem, 22rem) auto;
+  }
+}
+@container rb-console-filter (width >= 60rem) {
+  .rb-console-filters.rb-console-cols-5 {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .rb-console-cols-5 > .rb-actions {
+    flex-wrap: nowrap;
+    grid-column: auto;
+  }
+  .rb-console .rb-console-cols-5 > .rb-actions > .rb-btn {
+    flex: 1;
+    padding-inline: 6px;
+    white-space: nowrap;
+  }
+}
+
+/* The row above a table: the heading, the count, a search box. */
+.rb-console-results-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.rb-console-results-head > :is(h2, p) {
+  margin: 0;
+}
+.rb-console-results-head > p {
+  color: var(--ink-muted);
+}
+.rb-console-results-head > .rb-field.rb-field {
+  flex: 0 1 var(--field-w-md);
+  margin: 0;
+}
+.rb-console-results-head:has(.rb-field) {
+  align-items: end;
+}
+.rb-console-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+  justify-content: flex-end;
+  margin-bottom: var(--console-gap);
+}
+.rb-console-pages {
+  justify-content: flex-end;
+  margin-top: 12px;
+}
+.rb-console-links {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  gap: 12px;
+  margin: 0 0 var(--console-gap);
+  padding: 0;
+  list-style: none;
+}
+.rb-console-links a {
+  display: flex;
+  align-items: center;
+  min-height: 3rem;
+  padding: 8px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--console-card);
+  box-shadow: var(--shadow-sm);
+  font-weight: 600;
+}
+
+/* A table of a list (owner answer Q7): it scrolls in its own box under a fixed heading. */
+.rb-console .rb-console-table {
+  position: relative;
+  max-height: max(20rem, calc(100vh - 14rem));
+  overflow: auto;
+  scroll-padding-top: 2.5rem;
+}
+.rb-console-table .rb-table {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.rb-console-table .rb-table th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+.rb-console-table .rb-table td {
+  overflow-wrap: break-word;
+}
+.rb-console-table .rb-num {
+  font-variant-numeric: tabular-nums;
+}
+.rb-console-table tbody tr:hover > td {
+  background: var(--surface-sunken);
+}
+.rb-console-nocaption caption {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+@media (width >= 48rem) {
+  .rb-console-table .rb-table .rb-console-act {
+    position: sticky;
+    right: 0;
+    z-index: 1;
+    width: 1%;
+    border-left: 1px solid var(--line);
+    background: var(--console-card);
+    text-align: right;
+    white-space: nowrap;
+  }
+  .rb-console-table .rb-table th.rb-console-act {
+    z-index: 3;
+    background: var(--surface-sunken);
+  }
+}
+/* A low screen has no room for a second scroll box. */
+@media (height < 30rem) {
+  .rb-console .rb-console-table {
+    max-height: none;
+  }
 }
 
 /* ---------- Phone ---------- */
@@ -1146,12 +1398,118 @@ html[data-theme='contrast'] .rb-console .rb-footer {
   .rb-console-card {
     padding: 22px 18px;
   }
-  .rb-console-stats > div {
-    border-right: 0;
-    border-bottom: 1px solid var(--line);
+  .rb-console-stats {
+    grid-template-columns: minmax(0, 1fr);
   }
-  .rb-console-stats > div:last-child {
+  .rb-console-stats > div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 12px;
+    align-items: baseline;
+    justify-content: space-between;
+    padding: 10px 14px;
+  }
+  .rb-console-board > *,
+  .rb-console-board > :nth-child(n + 5) {
+    grid-column: 1 / -1;
+  }
+  .rb-console .rb-console-table,
+  .rb-console .rb-console-board > .rb-console-table {
+    max-height: none;
+  }
+  .rb-console-filter {
+    padding: 10px 14px;
+  }
+  .rb-console-filter summary {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 8px;
+    align-items: center;
+    min-height: var(--console-touch);
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .rb-console-filter summary::before {
+    content: '';
+    width: 8px;
+    height: 8px;
+    margin: 0 6px 0 2px;
+    border: solid currentColor;
+    border-width: 0 2px 2px 0;
+    transform: rotate(-45deg);
+  }
+  .rb-console-filter details[open] > summary {
+    margin-bottom: 8px;
+  }
+  .rb-console-filter details[open] > summary::before {
+    transform: rotate(45deg);
+  }
+  .rb-console-pages > .rb-btn {
+    flex: 1;
+  }
+  /* The rows are cards. The table keeps its roles (role attributes). */
+  .rb-console .rb-console-cards {
+    margin: -4px;
+    padding: 4px; /* The shadow of the cards is in the box. */
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  .rb-console-cards :is(table, tbody, tr, td) {
+    display: block;
+  }
+  .rb-console-cards caption {
+    display: block;
+    padding-inline: 0;
+    background: transparent;
+  }
+  .rb-console-cards thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .rb-console-cards tbody tr {
+    margin-bottom: 10px;
+    padding: 6px 14px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    background: var(--console-card);
+    box-shadow: var(--shadow-sm);
+  }
+  .rb-console .rb-console-cards .rb-table td {
+    display: flow-root;
+    padding: 6px 0 6px 8.25rem;
+    border-bottom: 1px solid var(--line-soft);
+    overflow-wrap: anywhere;
+    text-align: left;
+  }
+  .rb-console .rb-console-cards .rb-table td:last-child {
     border-bottom: 0;
+  }
+  .rb-console-cards td::before {
+    content: attr(data-label);
+    float: left;
+    width: 7.25rem;
+    margin-left: -8.25rem;
+    color: var(--ink-muted);
+    font-size: var(--console-text-xs);
+    line-height: 1.25rem;
+    font-weight: 600;
+  }
+  .rb-console .rb-console-cards .rb-table td.rb-console-act {
+    padding-left: 0;
+  }
+  .rb-console-cards td.rb-console-act::before {
+    content: none;
+  }
+  .rb-console-cards .rb-console-act > .rb-btn {
+    width: 100%;
+  }
+  .rb-console-cards tbody tr:hover > td {
+    background: transparent;
   }
 }
 /* A very narrow screen (also a zoom of 400 %): the high header moves with the page. */
@@ -1162,6 +1520,15 @@ html[data-theme='contrast'] .rb-console .rb-footer {
   .rb-console-head {
     position: relative;
   }
+  .rb-console .rb-console-cards .rb-table td {
+    padding-left: 0;
+  }
+  .rb-console-cards td::before {
+    float: none;
+    display: block;
+    width: auto;
+    margin-left: 0;
+  }
 }
 
 @media print {
@@ -1171,6 +1538,10 @@ html[data-theme='contrast'] .rb-console .rb-footer {
   .rb-console-side,
   .rb-console-groups {
     display: none;
+  }
+  .rb-console .rb-console-table {
+    max-height: none;
+    overflow: visible;
   }
 }
 /* The colours of the user: the fill of a selected item does not show, so it gets an edge. */

@@ -22,7 +22,9 @@ export function eventLinkItems(page: Page): Locator {
 
 /** The names of the "View event <id>" links of the list, in their order. */
 export async function eventLinks(page: Page): Promise<string[]> {
-  return (await eventLinkItems(page).allInnerTexts()).map((text) => text.trim());
+  return (await eventLinkItems(page).allInnerTexts()).map((text) =>
+    text.replace(/\s+/g, ' ').trim(),
+  );
 }
 
 /** The table of the old and new values of the detail page (the region that the h2 names). */
