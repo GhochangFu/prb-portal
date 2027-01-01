@@ -45,9 +45,9 @@ const TABLES: readonly TableSpec[] = [
 const NO_APPLICATIONS = 'No applications';
 
 // A value of the statistics: a Bengali value has lang="bn" (owner answer 9).
-function valueCell(dimension: TableSpec['dimension'], value: string | null): ReactNode {
-  const label = valueLabel(dimension, value);
-  return value !== null && langOf(value) === 'bn' ? <span lang="bn">{label}</span> : label;
+function valueCell(dimension: TableSpec['dimension'], { value, name }: StatisticCount): ReactNode {
+  const label = valueLabel(dimension, value, name);
+  return langOf(label) === 'bn' ? <span lang="bn">{label}</span> : label;
 }
 
 // The part of all applications as a bar. The number is the value: the bar is only for the eye. The
@@ -71,7 +71,7 @@ function rowsOf(spec: TableSpec, stats: StatisticsBody): Record<string, ReactNod
   const list = spec.list(stats);
   if (list.length === 0) return [{ value: NO_APPLICATIONS, count: formatNumber(0) }];
   return list.map((item) => ({
-    value: valueCell(spec.dimension, item.value),
+    value: valueCell(spec.dimension, item),
     count: (
       <>
         {formatNumber(item.count)}

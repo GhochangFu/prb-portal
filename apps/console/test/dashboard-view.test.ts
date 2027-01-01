@@ -88,6 +88,13 @@ describe('dashboard view functions', () => {
     ]);
   });
 
+  it('TC-R1-162-03 shows the name of a value, and the code when there is no name', () => {
+    expect(valueLabel('other', 'G', 'Unreserved (UR)')).toBe('Unreserved (UR)');
+    expect(valueLabel('other', '8', 'Darjeeling')).toBe('Darjeeling');
+    expect(valueLabel('other', '999', undefined)).toBe('999');
+    expect(valueLabel('other', null, undefined)).toBe('Not given');
+  });
+
   it('TC-R1-24-67 (function) the figures are only counts of the statistics', () => {
     const figures = figuresOf(KPSI26_BODY);
     expect(figures).toEqual([

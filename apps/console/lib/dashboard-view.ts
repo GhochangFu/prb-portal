@@ -58,9 +58,17 @@ const STATE_LABELS: Readonly<Record<string, string>> = {
 
 const NOT_GIVEN = 'Not given';
 
-/** A word for a state; each other value (and a state with no word) as it is; null: "Not given". */
-export function valueLabel(dimension: 'state' | 'other', value: string | null): string {
+/**
+ * The name of the value (R1-162), else a word for a state, else the value as it is; null: "Not
+ * given".
+ */
+export function valueLabel(
+  dimension: 'state' | 'other',
+  value: string | null,
+  name?: string,
+): string {
   if (value === null) return NOT_GIVEN;
+  if (name !== undefined) return name;
   if (dimension === 'state' && Object.hasOwn(STATE_LABELS, value)) {
     return STATE_LABELS[value] as string;
   }

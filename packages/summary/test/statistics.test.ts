@@ -543,6 +543,44 @@ describe('runDriveStatistics', () => {
     });
   });
 
+  it('TC-R1-162-07 an unreserved application with the answer EWS yes counts as EWS', async () => {
+    await sw.stateB();
+    const rows = [
+      ['A-0201', 'G', '{"ews": true}'],
+      ['A-0202', 'G', '{"ews": true}'],
+      ['A-0203', 'G', '{"ews": false}'],
+      ['A-0204', 'G', '{}'],
+      ['A-0205', 'G', '{"ews": "true"}'],
+      ['A-0206', 'C', '{"ews": true}'],
+      ['A-0207', null, '{"ews": true}'],
+    ] as const;
+    for (const [no, caste, extra] of rows) {
+      await sw.change(DRIVE_A, no, async (trx) => {
+        await sql`insert into application (application_no, name, state, stage, caste, extra_fields)
+          values (${no}, ${`Test ${no}`}, 'submitted', 'application', ${caste}, ${extra}::jsonb)`.execute(
+          trx,
+        );
+      });
+    }
+
+    const { result } = await run();
+
+    // Only the category UR (code G) with the answer true moves. The sum stays the same.
+    expect(entryOf(result, 'drive_a')).toEqual(calculated('drive_a', 7, 4, 4, 0, 0));
+    const found = await withAdmin(world, CENTRAL, async (client) => {
+      const read = await client.query<{ category: string | null; application_count: number }>(
+        'select category, application_count from drive_statistic where drive_code = \'drive_a\' order by category collate "C" nulls last',
+      );
+      return read.rows.map((r) => [r.category, r.application_count]);
+    });
+    expect(found).toEqual([
+      ['C', 1],
+      ['EWS', 2],
+      ['G', 3],
+      [null, 1],
+    ]);
+  });
+
   describe('TC-R1-04-43 a drive with no application; the last application of a group goes', () => {
     it('TC-R1-04-43 a drive with no application has no statistic row', async () => {
       await sw.stateB();

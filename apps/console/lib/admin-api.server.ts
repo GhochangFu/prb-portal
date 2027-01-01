@@ -69,6 +69,8 @@ export interface MeView {
 
 export interface StatisticCount {
   value: string | null;
+  /** R1-162: the English name of the code. Not there when the code has no name. */
+  name?: string;
   count: number;
 }
 

@@ -368,13 +368,21 @@ export async function lockDriveStatistics(
   );
 }
 
+// The category of the statistics (R1-162, owner answer of 2027-01-01). The form of a drive stores an
+// EWS candidate as the category UR (code G) with the answer "EWS: yes" in extra_fields. EWS has its
+// own seats, so the statistics count it as the category EWS.
+const STATISTIC_CATEGORY = sql<string | null>`case
+      when a.caste = 'G' and a.extra_fields @> '{"ews": true}'::jsonb then 'EWS'
+      else a.caste end`;
+
 // The groups of the applications of the drive. Run it in 1 repeatable read transaction: all
 // counts come from 1 snapshot.
 export async function readDriveGroups(trx: Transaction<unknown>): Promise<StatisticGroup[]> {
-  const result = await sql<StatisticGroup>`select a.stage, a.state, a.caste as category, a.gender,
-      a.district, a.post, count(*)::int as application_count
+  const result = await sql<StatisticGroup>`select a.stage, a.state,
+      ${STATISTIC_CATEGORY} as category, a.gender, a.district, a.post,
+      count(*)::int as application_count
     from public.application a
-    group by a.stage, a.state, a.caste, a.gender, a.district, a.post`.execute(trx);
+    group by 1, 2, 3, 4, 5, 6`.execute(trx);
   return result.rows;
 }
 
