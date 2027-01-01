@@ -203,7 +203,7 @@ browser test and, for the session warning tests of the console, the calls and pa
    | `UPLOAD_LINK_TTL_SECONDS`    | `300`                                       | 1 to 900. Seconds that an upload link works.                                                    |
    | `READ_LINK_TTL_SECONDS`      | `60`                                        | 1 to 300. Seconds that a read link (the preview of a file) works.                               |
    | `UPLOAD_CONFIRM_TTL_SECONDS` | `1800`                                      | 60 to 86400. Seconds after the link in which the browser can confirm the upload.                |
-   | `UPLOAD_LINKS_PER_HOUR`      | `20`                                        | 1 to 1000. Upload links for 1 candidate and 1 drive in 1 hour.                                  |
+   | `UPLOAD_LINKS_PER_HOUR`      | `60`                                        | 1 to 1000. Upload links for 1 candidate and 1 drive in 1 hour.                                  |
 
    The candidate group reads the settings at the first file request. The admin group reads the same
    settings at the first file link of the helpdesk search (R1-25); its storage login needs only

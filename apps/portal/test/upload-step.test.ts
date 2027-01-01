@@ -376,7 +376,7 @@ describe('the upload step', () => {
       [
         () =>
           requestUploadLink.mockResolvedValueOnce({ status: 'refused', code: 'too_many_uploads' }),
-        'Too many uploads. Wait a minute and try again.',
+        'Too many uploads in 1 hour. Wait some time, at most 1 hour, and try again. The files that you already uploaded are saved.',
         true,
       ],
       [

@@ -193,6 +193,8 @@ export function objectStore(): StartedObjectStore {
 function filesEnv(s: StartedObjectStore): Record<string, string> {
   return {
     FILES_S3_BUCKET: s.filesBucket,
+    // The default is 60 (R1-167); the tests of the limit use fewer links.
+    UPLOAD_LINKS_PER_HOUR: '20',
     FILES_S3_ENDPOINT: s.endpoint,
     FILES_S3_PUBLIC_ENDPOINT: s.endpoint,
     FILES_S3_REGION: s.region,

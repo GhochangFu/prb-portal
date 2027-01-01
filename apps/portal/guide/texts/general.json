@@ -16,7 +16,7 @@
   "steps": {
     "sign-up": {
       "title": "Sign up: your details",
-      "lead": "You need 1 account for all recruitments of the Board. Open the page \"Sign up\" and give your details. Keep your mobile phone near you.",
+      "lead": "You need only 1 account for all recruitments of the Board. If you already have an account, do not sign up again: select \"Log in\", check your profile, and go to the step \"Open the recruitment\". If you are new, open the page \"Sign up\" and give your details. Keep your mobile phone near you.",
       "fields": {
         "name": {
           "action": "Type your full name.",

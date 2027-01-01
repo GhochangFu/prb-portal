@@ -57,7 +57,7 @@ describe('the file settings of the worker', () => {
       uploadLinkTtlSeconds: 300,
       readLinkTtlSeconds: 60,
       uploadConfirmTtlSeconds: 1800,
-      uploadLinksPerHour: 20,
+      uploadLinksPerHour: 60,
     });
     expect(loadWorkerConfig(env()).files).toBeNull();
     let error: unknown;

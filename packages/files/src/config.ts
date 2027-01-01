@@ -15,7 +15,7 @@ export interface FilesConfig {
   uploadLinkTtlSeconds: number; // UPLOAD_LINK_TTL_SECONDS, 300, 1 to 900
   readLinkTtlSeconds: number; // READ_LINK_TTL_SECONDS, 60, 1 to 300
   uploadConfirmTtlSeconds: number; // UPLOAD_CONFIRM_TTL_SECONDS, 1800, 60 to 86400
-  uploadLinksPerHour: number; // UPLOAD_LINKS_PER_HOUR, 20, 1 to 1000
+  uploadLinksPerHour: number; // UPLOAD_LINKS_PER_HOUR, 60, 1 to 1000
 }
 
 // An empty value is the same as no value.
@@ -90,6 +90,6 @@ export function loadFilesConfig(env: NodeJS.ProcessEnv): FilesConfig {
     uploadLinkTtlSeconds: s.UPLOAD_LINK_TTL_SECONDS ?? 300,
     readLinkTtlSeconds: s.READ_LINK_TTL_SECONDS ?? 60,
     uploadConfirmTtlSeconds: s.UPLOAD_CONFIRM_TTL_SECONDS ?? 1800,
-    uploadLinksPerHour: s.UPLOAD_LINKS_PER_HOUR ?? 20,
+    uploadLinksPerHour: s.UPLOAD_LINKS_PER_HOUR ?? 60,
   };
 }
