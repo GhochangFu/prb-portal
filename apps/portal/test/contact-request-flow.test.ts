@@ -134,6 +134,17 @@ describe('the page of a contact change request', () => {
     );
   });
 
+  it('TC-R1-163-04 (codes) the line about the Updates tab shows 1 time, after the email code', async () => {
+    const line =
+      'Did the code not come? Look in the "Updates" tab and the spam folder of your e-mail.';
+    const container = open();
+    expect(container.textContent).not.toContain(line);
+    await toCodes(container);
+    const text = container.textContent;
+    expect(text.split(line)).toHaveLength(2);
+    expect(text.indexOf(line)).toBeGreaterThan(text.indexOf(t('en', 'contactRequest.codes.email')));
+  });
+
   it('TC-R1-105-83 (codes) each answer 202 gives the same text, and 1 submit sends the 2 codes', async () => {
     const container = open();
     await toCodes(container);

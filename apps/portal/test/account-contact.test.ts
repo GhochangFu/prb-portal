@@ -148,6 +148,25 @@ describe('the contact change flow', () => {
     expect(box.required).toBe(true);
   });
 
+  it('TC-R1-163-03 (contact) the codes of an email change have the line about the Updates tab, those of a mobile change do not', async () => {
+    const line =
+      'Did the code not come? Look in the "Updates" tab and the spam folder of your e-mail.';
+    const email = flow('email', 'ananya@example.test');
+    await continueWith(email, 'ananya.new@example.test');
+    await click(email, 'Send OTP');
+    expect(email.container.textContent.split(line)).toHaveLength(2);
+    await typeCode(email, '111111');
+    await click(email, 'Send OTP');
+    expect(email.container.textContent.split(line)).toHaveLength(2);
+    cleanup();
+
+    const mobile = flow('sms', '9876500001');
+    await continueWith(mobile, '9876500021');
+    await click(mobile, 'Send OTP');
+    expect(mobile.container.querySelectorAll('input[name="otp"]')).toHaveLength(6);
+    expect(mobile.container.textContent).not.toContain(line);
+  });
+
   it('TC-R1-44-67 (flow) the browser refuses a bad value and the current value', async () => {
     const mobile = flow('sms', '9876500001');
     expect(mobile.container.textContent).toContain('+91 98765 00001');
