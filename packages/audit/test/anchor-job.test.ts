@@ -567,6 +567,8 @@ describe('runAuditAnchor', () => {
     const versionId = object?.versionId ?? '';
     // The other versions get a later LastModified (S3 keeps whole seconds).
     await sleep(1100);
+    // Before the end of the lock, but not in the past: for a past date the store gives InvalidRequest.
+    const shorter = new Date(Date.now() + 86_400_000);
 
     for (const client of [worker, root]) {
       await expect(
@@ -578,7 +580,7 @@ describe('runAuditAnchor', () => {
             Bucket: bucket,
             Key: key,
             VersionId: versionId,
-            Retention: { Mode: 'COMPLIANCE', RetainUntilDate: new Date('2027-01-01T00:00:00Z') },
+            Retention: { Mode: 'COMPLIANCE', RetainUntilDate: shorter },
           }),
         ),
       ).rejects.toMatchObject({ name: 'AccessDenied' });
