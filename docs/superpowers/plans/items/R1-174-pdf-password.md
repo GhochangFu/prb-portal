@@ -120,7 +120,7 @@ bytes before `%%EOF` give a file the size that a test needs. The damaged and hos
 - [x] **Task 3: the portal.** `test(red)` TC-30 to 33 and 40, then the texts, the hint and the answer of "Use the
       earlier one".
 - [x] **Task 4: the documents.** The `ROADMAP.md` row and this plan. A short README part. No setting, no migration and no new command.
-- [ ] **Task 5: the gate.** All checks, code review, security review, pull request.
+- [x] **Task 5: the gate.** All checks, code review, security review, pull request.
 
 ## Deployment
 
