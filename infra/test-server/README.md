@@ -230,7 +230,15 @@ data moves as a dump. The portal is off during these steps.
 ## Other operations
 
 - **New version of the software:** change `IMAGE_TAG` in `settings/compose.env`, then `prb pull`, the
-  `migrate` command of step 2, and `prb up -d`.
+  `migrate` command of step 2, and `prb up -d`. On a server from before R1-173, do the next point first.
+- **The virus scan (R1-173):** this server has no virus scan, so `api-admin.env` must have `FILES_SCAN=off`. A
+  server that was made before R1-173 has no such line. Add it **before** `prb up -d`, or the admin group does
+  not start:
+
+  ```sh
+  grep -q '^FILES_SCAN=' settings/api-admin.env || echo 'FILES_SCAN=off' >> settings/api-admin.env
+  ```
+
 - **Stop:** `prb down`. The data stays in the Docker volumes.
 - **After the tests:** empty the files bucket and stop the server. The objects of the audit bucket can be
   deleted after 1 day.

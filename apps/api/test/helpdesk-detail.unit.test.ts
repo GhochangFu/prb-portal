@@ -120,7 +120,7 @@ function serviceWith(
   const drives = { get: vi.fn(get) } as unknown as DriveConnectionsHolder;
   // The detail reads no file store (the link of Task 8 does).
   const files = {} as unknown as FileStoreHolder;
-  return { service: new HelpdeskService(runtime, logger, profiles, drives, files), warn };
+  return { service: new HelpdeskService(runtime, logger, profiles, drives, files, 'off'), warn };
 }
 
 function callOfSA1(): HelpdeskCall {

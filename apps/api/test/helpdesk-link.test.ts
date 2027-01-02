@@ -2,7 +2,8 @@
 // /admin/v1/helpdesk/candidates/:candidateId/files/:driveCode/:slot/link gives a signed GET link
 // that expires after 60 s, only for a checked file of the candidate in a ready drive of the scope.
 // A document is a download. Each link writes 1 audit event; a refused or failed request writes
-// none. The store has no public address.
+// none. The store has no public address. These tests have no virus scan (helpdesk-scan.test.ts
+// has it, R1-173).
 import type request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { fileRows, objectStore, setSigningClock } from './files-world.js';

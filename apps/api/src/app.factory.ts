@@ -86,7 +86,7 @@ function groupCoreModules(config: ApiConfig, options: CreateAppOptions): Dynamic
     const staff = { ...options.staff, ...telemetryOption(options) };
     return [
       StaffCoreModule.forConfig(config.staff, config.staffOtp, staff, connections),
-      HelpdeskModule.forConfig(config.helpdesk.aadhaarKeys),
+      HelpdeskModule.forConfig(config.helpdesk),
     ];
   }
   // loadApiConfig gives the settings of the candidate group for this group.
@@ -106,6 +106,10 @@ export async function createApp(
   // R1-139: a fixed code is only for a test server. The line does not show the code.
   if (config.candidate?.otp.testServerCode !== undefined) {
     logger.warn({ event: 'test_server_code_enabled' }, 'test_server_code_enabled');
+  }
+  // R1-173: staff open the files of the candidates with no virus scan. Only for a server with no scan.
+  if (config.nodeEnv === 'production' && config.helpdesk?.filesScan === 'off') {
+    logger.warn({ event: 'files_scan_off' }, 'files_scan_off');
   }
   const root = AppModule.forGroup(config, [
     loggerModule(logger),

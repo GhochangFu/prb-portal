@@ -147,6 +147,32 @@ describe('the sources of the uploads', () => {
     for (const { file, call } of calls) expect(call, file).not.toMatch(words);
   });
 
+  it('TC-R1-173-19 (source) only the helpdesk waits for the scan; each caller of presignGet is known', () => {
+    const callers = (call: RegExp) => productSources().filter((file) => call.test(text(file)));
+    // No step of a candidate and no job waits for the virus scan.
+    expect(callers(/\.\s*scanOf\(/)).toEqual(['apps/api/src/helpdesk/helpdesk.service.ts']);
+    // A new caller fails here until a person decides who opens the file. Staff open a file of a
+    // candidate only after a clean scan.
+    const api = 'apps/api/src';
+    expect(callers(/\.\s*presignGet\(/)).toEqual([
+      `${api}/application/application-draft-pdf.service.ts`, // the candidate: a PDF of our worker
+      `${api}/application/application-files.service.ts`, // the candidate: their own file
+      `${api}/application/application-pdf.service.ts`, // the candidate: a PDF of our worker
+      `${api}/application/earlier-documents.service.ts`, // the candidate: their own file
+      `${api}/drives/public-drives.service.ts`, // the public: the official PDF
+      `${api}/helpdesk/helpdesk.service.ts`, // staff, a file of a candidate: with the scan
+      `${api}/official-pdf/official-pdf.service.ts`, // staff: the official PDF
+    ]);
+    // The same for the bytes of an object: 2 steps of a candidate and the 3 jobs of the worker.
+    expect(callers(/\bstore\.read\(/)).toEqual([
+      `${api}/application/earlier-documents.service.ts`,
+      `${api}/application/file-upload.ts`,
+      'packages/documents/src/jobs/draft-job.ts',
+      'packages/documents/src/jobs/pdf-job.ts',
+      'packages/files/src/jobs/print-job.ts',
+    ]);
+  });
+
   it('TC-R1-15-43 (source) the S3 keys come only from the settings', () => {
     const tracked = execFileSync(
       'git',

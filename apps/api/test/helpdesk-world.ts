@@ -286,7 +286,8 @@ export interface HelpdeskWorld extends ProfileWorld {
   // kpc26 in drive_database (ready, 127.0.0.1 port 1) and its summary row of H2 (KC26000001).
   closedDrive(ids: HIds): Promise<void>;
   staff(name: HelpdeskStaff): Promise<Seeded>;
-  admin(): Promise<StaffApiApp>; // M with the settings of the world and the clock T0
+  // M with the settings of the world, these changes and the clock T0.
+  admin(env?: Record<string, string>): Promise<StaffApiApp>;
   // The account, signed in on m (default: a new M).
   signedIn(
     name: HelpdeskStaff,
@@ -636,7 +637,7 @@ export function useHelpdeskWorld(): () => HelpdeskWorld {
         }
         return seeded;
       },
-      async admin() {
+      async admin(env = {}) {
         const config = loadApiConfig({
           ...base.env,
           NODE_ENV: 'test',
@@ -647,6 +648,7 @@ export function useHelpdeskWorld(): () => HelpdeskWorld {
           LOG_LEVEL: 'info',
           TRUST_PROXY_HOPS: '1',
           ...staffEnv,
+          ...env,
         });
         const logs = new LogCapture();
         const made = await createApp(config, { logStream: logs, staff: { now: () => base.now() } });

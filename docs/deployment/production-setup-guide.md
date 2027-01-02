@@ -268,19 +268,19 @@ A payment gateway is not needed while drives have no fee.
 
 ## 7. Software work still needed
 
-| ID  | Work                                                              | Needed before      |
-| --- | ----------------------------------------------------------------- | ------------------ |
-| G1  | Trial of the setup script on real RDS                             | Installation       |
-| G2  | Add the RDS certificates to the application images                | Installation       |
-| G3  | Build and test the images for the chosen (Arm64) servers          | Installation       |
-| G4  | Automated server setup and release process                        | Installation       |
-| G5  | Virus scan of uploaded files                                      | Go-live            |
-| G6  | Security scan of the system packages in the images                | Go-live            |
-| G7  | Health check and queue alarm for the worker, which sends the OTPs | Go-live            |
-| G8  | Monitoring inside the portal and console                          | Soon after go-live |
-| G9  | Decide what to do if a staff sign-in or Aadhaar key leaks         | Go-live (decision) |
-| G10 | Decide how to repair a drive whose creation stopped halfway       | Go-live (decision) |
-| G11 | Audit of message changes and of direct database access            | Go-live            |
+| ID  | Work                                                                                          | Needed before      |
+| --- | --------------------------------------------------------------------------------------------- | ------------------ |
+| G1  | Trial of the setup script on real RDS                                                         | Installation       |
+| G2  | Add the RDS certificates to the application images                                            | Installation       |
+| G3  | Build and test the images for the chosen (Arm64) servers                                      | Installation       |
+| G4  | Automated server setup and release process                                                    | Installation       |
+| G5  | Virus scan of uploaded files: the code is ready (R1-173); turn the scan on in AWS and test it | Go-live            |
+| G6  | Security scan of the system packages in the images                                            | Go-live            |
+| G7  | Health check and queue alarm for the worker, which sends the OTPs                             | Go-live            |
+| G8  | Monitoring inside the portal and console                                                      | Soon after go-live |
+| G9  | Decide what to do if a staff sign-in or Aadhaar key leaks                                     | Go-live (decision) |
+| G10 | Decide how to repair a drive whose creation stopped halfway                                   | Go-live (decision) |
+| G11 | Audit of message changes and of direct database access                                        | Go-live            |
 
 The roadmap also requires the Bengali texts (R1-130) before the EFR go-live.
 

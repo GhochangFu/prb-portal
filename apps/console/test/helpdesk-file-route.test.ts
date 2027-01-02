@@ -189,6 +189,59 @@ describe('GET /helpdesk/candidates/<id>/files/<drive>/<slot>', () => {
     expect(logText(stdout)).not.toContain('javascript');
   });
 
+  it('TC-R1-173-20, 22 each scan result has its page with simple words, no-store and no link', async () => {
+    const technical = 'Tell the technical team.';
+    const cases: [string, string, string][] = [
+      [
+        'file_scan_pending',
+        'The virus scan is not finished',
+        'Wait some minutes, then open the file again. If you still see this page after 1 hour, tell the technical team.',
+      ],
+      [
+        'file_scan_threat',
+        'This file is dangerous and is blocked',
+        `The virus scan found a threat in this file. You cannot open it. ${technical}`,
+      ],
+      [
+        'file_not_scanned',
+        'The virus scan could not check this file',
+        `You cannot open it. The file can have a password, or the scan did not work. ${technical}`,
+      ],
+    ];
+    for (const [code, title, body] of cases) {
+      answer(409, { error: code, requestId: 'x' });
+      const res = await get(PHOTO);
+      expect(res.status, code).toBe(409);
+      expect(res.headers.get('location'), code).toBeNull();
+      expect(res.headers.get('content-type'), code).toBe('text/html; charset=utf-8');
+      expect(res.headers.get('cache-control'), code).toBe('no-store');
+      expect(res.headers.get('referrer-policy'), code).toBe('no-referrer');
+      const page = await res.text();
+      expect(page, code).toContain(`<h1>${title}</h1>`);
+      expect(page, code).toContain(`<p>${body}</p>`);
+      expect(page, code).toContain(`Request ID: ${REQUEST_ID}`);
+      for (const word of [code, 'GuardDuty', 'S3', 'AWS', 'tag', 'X-Amz-']) {
+        expect(page, `${code}: ${word}`).not.toMatch(new RegExp(`\\b${word}`));
+      }
+    }
+    // A known state of the admin group: no log line.
+    expect(logText(stdout)).toBe('');
+  });
+
+  it('TC-R1-173-20 another 409 gives the 503 page and 1 log line', async () => {
+    for (const body of [{ error: 'content_changed' }, { error: 42 }, null]) {
+      answer(409, body);
+      const res = await get(PHOTO);
+      expect(res.status).toBe(503);
+      expect(await res.text()).toContain(`<h1>${UNAVAILABLE}</h1>`);
+    }
+    expect(logLines(stdout).map((line) => [line.event, line.path, line.status])).toEqual([
+      ['admin_api_unavailable', PATTERN, 409],
+      ['admin_api_unavailable', PATTERN, 409],
+      ['admin_api_unavailable', PATTERN, 409],
+    ]);
+  });
+
   it('TC-R1-25-62 (unit) a network error gives 503 and 1 log line with no link and no ID', async () => {
     fetchMock.mockRejectedValueOnce(new TypeError(`fetch failed ${LINK}`));
     const res = await get(PHOTO);

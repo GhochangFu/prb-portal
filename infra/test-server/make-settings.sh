@@ -108,6 +108,8 @@ bot_check() {
   echo "CONSOLE_ORIGIN=https://$CONSOLE_HOST"
   echo "STAFF_SESSION_HMAC_KEY=$staff_session_key"
   echo "STAFF_TOTP_KEY=$staff_totp_key"
+  # This server has no virus scan of AWS (R1-173). Production has FILES_SCAN=required.
+  echo "FILES_SCAN=off"
 } >"$work/api-admin.env"
 {
   common

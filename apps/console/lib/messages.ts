@@ -849,6 +849,21 @@ export const HELPDESK_TEXT = {
     ability: 'Ability',
     completeSections: 'Complete sections',
   },
+  // The pages of a file that has no clean virus scan (R1-173), by the code of the admin group.
+  fileScan: {
+    file_scan_pending: {
+      title: 'The virus scan is not finished',
+      text: 'Wait some minutes, then open the file again. If you still see this page after 1 hour, tell the technical team.',
+    },
+    file_scan_threat: {
+      title: 'This file is dangerous and is blocked',
+      text: 'The virus scan found a threat in this file. You cannot open it. Tell the technical team.',
+    },
+    file_not_scanned: {
+      title: 'The virus scan could not check this file',
+      text: 'You cannot open it. The file can have a password, or the scan did not work. Tell the technical team.',
+    },
+  },
 } as const;
 
 /**

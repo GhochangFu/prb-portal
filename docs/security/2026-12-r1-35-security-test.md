@@ -226,7 +226,9 @@ These points need the hosting (R1-32, R1-33). Test them on the staging system be
 - WAF, DDoS protection, IP allow list or VPN of the console, and that the origin is not open to the Internet.
 - TLS, the redirect to `https:`, TLS to PostgreSQL and Redis, and private network addresses.
 - The cache rules of the CDN: no personal answer in a cache.
-- The file bucket: public access blocked, encryption, CORS, malware scan.
+- The file bucket: public access blocked, encryption, CORS, malware scan. Since R1-173 staff open a file of a
+  candidate only after a clean scan; test it with the steps of `docs/deployment/aws-production-deployment.md`,
+  section 5.5.
 - The secret manager and the rotation of the keys. `STAFF_TOTP_KEY` has no key ID now, and no command encrypts old Aadhaar rows
   again with a new key.
 - Backups and a restore test.

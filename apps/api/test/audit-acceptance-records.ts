@@ -120,6 +120,7 @@ export const RECORDS: Record<string, EventRecord> = {
   'duplicate.unlink': record('duplicate_entry', ['id', 'old', 'new', 'reason']),
   'helpdesk.candidate_read': record('candidate', ['id', 'new']),
   'helpdesk.file_link_issued': record('candidate', ['id', 'new']),
+  'helpdesk.file_link_refused': record('candidate', ['id', 'new']),
   'helpdesk.search': record('candidate', ['new']),
   'hold.check': record('candidate_account', ['id', 'new'], ['hold-check']),
   'master.add': record('master', ['id', 'new', 'reason']),

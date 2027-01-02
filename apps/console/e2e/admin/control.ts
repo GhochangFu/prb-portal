@@ -45,6 +45,8 @@ export interface Control {
   clock(fixedMs: number | null): Promise<void>; // null: the real clock
   mStop(): Promise<void>;
   mStart(env?: Record<string, string>): Promise<void>; // the default settings with these changes
+  // R1-173: writes the result of the virus scan of a file (THREATS_FOUND, NO_THREATS_FOUND).
+  fileScan(key: string, value: string): Promise<void>;
   redisStop(): Promise<void>;
   redisStart(): Promise<void>;
   fault(fault: Fault): Promise<void>; // the next matching request to the forwarder
@@ -89,6 +91,9 @@ export const control: Control = {
   },
   mStart: async (env) => {
     await send(env === undefined ? { op: 'm-start' } : { op: 'm-start', env });
+  },
+  fileScan: async (key, value) => {
+    await send({ op: 'file-scan', key, value });
   },
   redisStop: async () => {
     await send({ op: 'redis-stop' });
