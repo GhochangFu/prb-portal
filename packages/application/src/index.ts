@@ -29,3 +29,5 @@ export type { DraftPdfBody, DraftPdfConfirmBody, DraftPdfKind } from './draft-pd
 export { draftPdfDigestOf } from './draft-pdf.js';
 export type { DraftPdfSource } from './draft-pdf.js';
 export { PHOTO_LABEL, SIGNATURE_LABEL, documentRowsOf, uploadSlotsOf } from './uploads.js';
+export { reasonFieldsOf, reuseDetails } from './reuse.js';
+export type { ReuseInput, ReusedDetails } from './reuse.js';
