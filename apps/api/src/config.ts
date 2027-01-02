@@ -17,12 +17,14 @@ import {
   portalOriginSchema,
   requireTrustProxyHops,
 } from '@prb/config';
+import { loadFilesScan } from '@prb/files';
 import { loadOtpConfig, type OtpConfig } from '@prb/notify';
 import { type AadhaarKeyRing, loadAadhaarKeyRing } from '@prb/profile';
 import { loadStaffConfig, type StaffConfig } from '@prb/staff';
 import { loadTelemetryConfig, type TelemetryConfig } from '@prb/telemetry';
 import { z } from 'zod';
 import { loadReuseConfig, type ReuseConfig } from './application/reuse-config.js';
+import type { HelpdeskConfig } from './helpdesk/helpdesk.module.js';
 
 export interface CandidateConfig {
   otp: OtpConfig;
@@ -93,8 +95,9 @@ function requireOwnLogin({ apiGroup, centralDatabaseUrl }: AppConfig): void {
 export type ApiConfig = AppConfig & {
   candidate: CandidateConfig | null;
   staff?: StaffConfig;
-  // Only in the admin group (R1-25): the key ring to decrypt the Aadhaar number for the helpdesk.
-  helpdesk?: { aadhaarKeys: AadhaarKeyRing };
+  // Only in the admin group: the key ring to decrypt the Aadhaar number for the helpdesk (R1-25),
+  // and FILES_SCAN (R1-173), which has no default in production.
+  helpdesk?: HelpdeskConfig;
   // Only in the admin group (R1-45): the OTP settings of the staff password reset (OTP_HMAC_KEY,
   // NOTIFY_JOB_KEY and the OTP_* values). NOTIFY_JOB_KEY must have the value of the worker.
   staffOtp?: OtpConfig;
@@ -156,6 +159,7 @@ export function loadApiConfig(env: NodeJS.ProcessEnv): ApiConfig {
     if (admin) {
       names.push(...namesOf(() => loadStaffConfig(env)));
       names.push(...keyRingNames(env));
+      names.push(...namesOf(() => loadFilesScan(env)));
       names.push(...namesOf(() => loadOtpConfig(env)));
     }
     names.push(...namesOf(() => loadTelemetryConfig(env)));
@@ -165,7 +169,10 @@ export function loadApiConfig(env: NodeJS.ProcessEnv): ApiConfig {
       candidate: null,
       staff: loadStaffConfig(env),
       ...(admin
-        ? { helpdesk: { aadhaarKeys: loadAadhaarKeyRing(env) }, staffOtp: loadOtpConfig(env) }
+        ? {
+            helpdesk: { aadhaarKeys: loadAadhaarKeyRing(env), filesScan: loadFilesScan(env) },
+            staffOtp: loadOtpConfig(env),
+          }
         : {}),
       telemetry: loadTelemetryConfig(env),
     };

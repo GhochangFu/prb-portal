@@ -2,7 +2,8 @@
 // candidate, the detail of 1 candidate and the staff read link of 1 file. The read functions of
 // @prb/accounts and @prb/summary read the tables (no SQL here).
 // Each read is 1 withAudit with no data change (design §14 point 1): 1 audit event and 0 change
-// rows. A refused read writes no event. A database error gives 1 log line and 500 with no detail.
+// rows. A refused read writes no event; only the refusal of a file with no clean virus scan does
+// (R1-173). A database error gives 1 log line and 500 with no detail.
 // No log line has a search text or a value of a candidate. The files of the detail come from the
 // drive databases (readCheckedFiles of the file store of the API, planner decision P7).
 import {
@@ -21,8 +22,8 @@ import { errorFields, withAudit, type AuditContext } from '@prb/audit';
 import { ConfigError } from '@prb/config';
 import { requestsOf } from '@prb/contact-requests';
 import { FIELD_THRESHOLD, nameLevel } from '@prb/duplicates';
-import { FileStorageError, type FileStore } from '@prb/files';
-import { CodedHttpException, LOGGER } from '@prb/http';
+import { FileStorageError, type FilesScan, type FileStore, type ScanResult } from '@prb/files';
+import { CodedHttpException, LOGGER, type HttpErrorCode } from '@prb/http';
 import type { ProfileView } from '@prb/profile';
 import { findStaffNames, type StaffAccount, type StaffGrant } from '@prb/staff';
 import {
@@ -64,6 +65,7 @@ import { maskEmail, maskMobile } from './mask.js';
 import { HelpdeskProfileReader } from './profile-read.js';
 import { helpdeskScope, type HelpdeskScope } from './scope.js';
 import { HELPDESK_MAX_RESULTS, type SearchInput, type SearchKind } from './search-input.js';
+import { HELPDESK_SCAN } from './tokens.js';
 
 const OBJECT_TYPE = 'candidate';
 
@@ -71,6 +73,20 @@ const OBJECT_TYPE = 'candidate';
 // readApplicationsOfCandidates). The accounts go in batches of this size, in the order of the
 // registration number, until the answer has more than HELPDESK_MAX_RESULTS items.
 export const HELPDESK_APPLICATION_BATCH = 100;
+
+// The time limit of the read of the scan result (R1-173). The console waits 10 s for a link: 5 s are
+// for the drive database (HELPDESK_DRIVE_TIMEOUT_MS).
+export const HELPDESK_SCAN_TIMEOUT_MS = 3000;
+
+// The code of the 409 for each scan result that gives no link (R1-173).
+const SCAN_CODES: Record<Exclude<ScanResult, 'clean'>, HttpErrorCode> = {
+  pending: 'file_scan_pending',
+  threat: 'file_scan_threat',
+  unsupported: 'file_not_scanned',
+  access_denied: 'file_not_scanned',
+  failed: 'file_not_scanned',
+  unknown: 'file_not_scanned',
+};
 
 // The Retry-After of a 503 of the link (a drive or the store does not answer).
 const RETRY_SECONDS = 30;
@@ -149,12 +165,21 @@ class DriveTimeoutError extends Error {
   override readonly name = 'DriveTimeoutError';
 }
 
-// The work, or DriveTimeoutError after ms. The timer stops when the work ends.
-async function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
+// The time limit of the read of the scan result passed (R1-173).
+class ScanTimeoutError extends Error {
+  override readonly name = 'ScanTimeoutError';
+}
+
+// The work, or the error of onTimeout after ms. The timer stops when the work ends.
+async function withTimeout<T>(
+  work: Promise<T>,
+  ms: number,
+  onTimeout: () => Error = () => new DriveTimeoutError(),
+): Promise<T> {
   let timer: NodeJS.Timeout | undefined;
   const timeout = new Promise<never>((_resolve, reject) => {
     timer = setTimeout(() => {
-      reject(new DriveTimeoutError());
+      reject(onTimeout());
     }, ms);
   });
   try {
@@ -205,6 +230,7 @@ export class HelpdeskService {
     @Inject(HelpdeskProfileReader) private readonly profiles: HelpdeskProfileReader,
     @Inject(DRIVE_CONNECTIONS) private readonly drives: DriveConnectionsHolder,
     @Inject(FILE_STORE) private readonly files: FileStoreHolder,
+    @Inject(HELPDESK_SCAN) private readonly scan: FilesScan,
   ) {}
 
   // The candidates of the input in the drive scope of the caller: at most HELPDESK_MAX_RESULTS
@@ -328,7 +354,9 @@ export class HelpdeskService {
   // slot: 404 file_not_found. Then 1 withAudit: the store (a bad setting or a store error: 503
   // storage_unavailable) signs the link, and the event helpdesk.file_link_issued has the drive,
   // the slot and the file ID (never the key or the link). The link goes out only after the
-  // commit. A refused or failed request writes no event. A document is a download; each link has
+  // commit. With FILES_SCAN=required, the result of the virus scan comes before the link (R1-173,
+  // cleanVersionOf): only a clean file gives a link. That refusal writes the event
+  // helpdesk.file_link_refused; each other refused or failed request writes no event. A document is a download; each link has
   // the content type of its row.
   async fileLink(call: HelpdeskCall, target: FileTarget): Promise<FileLink> {
     const { candidateId, driveCode, slot } = target;
@@ -350,6 +378,12 @@ export class HelpdeskService {
       if (found === undefined) throw new CodedHttpException(404, 'file_not_found');
       return found;
     });
+    // With off there is no tag request, and the link and the event are as before R1-173.
+    const clean =
+      this.scan === 'off'
+        ? undefined
+        : await this.guarded(call, () => this.cleanVersionOf(call, target, file));
+    const version = clean?.versionId === undefined ? {} : { versionId: clean.versionId };
     const context = call.auditOf({
       action: 'helpdesk.file_link_issued',
       objectType: OBJECT_TYPE,
@@ -365,8 +399,8 @@ export class HelpdeskService {
             .presignGet(
               file.objectKey,
               isDocument(file.slot)
-                ? { attachment: true, contentType: file.contentType }
-                : { contentType: file.contentType },
+                ? { attachment: true, contentType: file.contentType, ...version }
+                : { contentType: file.contentType, ...version },
             )
             .catch((error: unknown) => {
               throw this.storageUnavailable(error, call.requestId);
@@ -376,10 +410,72 @@ export class HelpdeskService {
             link: { slot: file.slot, url: signed.url, expiresAt: signed.expiresAt.toISOString() },
           };
         },
-        { newValue: (result) => ({ driveCode, slot: file.slot, fileId: result.fileId }) },
+        {
+          newValue: (result) => ({
+            driveCode,
+            slot: file.slot,
+            fileId: result.fileId,
+            ...(clean === undefined ? {} : { scan: 'clean' }),
+          }),
+        },
       ),
     );
     return issued.link;
+  }
+
+  // The version of the object that the virus scan found clean (R1-173; no version ID in a bucket with
+  // no versioning). Each other result, no answer in HELPDESK_SCAN_TIMEOUT_MS and each error of the
+  // store give no link: 1 warn line, then 1 event helpdesk.file_link_refused with 1 word for the
+  // result, then the error. The tag request has no open transaction. The value of an unknown tag is
+  // in no line and no event.
+  private async cleanVersionOf(
+    call: HelpdeskCall,
+    { candidateId, driveCode }: FileTarget,
+    file: FileRow,
+  ): Promise<{ versionId?: string }> {
+    const store = this.storeOf(call.requestId);
+    let scan: ScanResult | 'unreadable';
+    try {
+      const { result, ...version } = await this.scanOf(store, file.objectKey);
+      if (result === 'clean') return version;
+      scan = result;
+      this.logger.warn(
+        { event: 'helpdesk_scan_refused', scan, requestId: call.requestId },
+        'helpdesk scan refused',
+      );
+    } catch (error) {
+      if (!(error instanceof FileStorageError) && !(error instanceof ScanTimeoutError)) throw error;
+      scan = 'unreadable';
+      this.logger.warn(
+        { event: 'helpdesk_scan_unreadable', ...errorFields(error), requestId: call.requestId },
+        'helpdesk scan unreadable',
+      );
+    }
+    await withAudit(
+      this.runtime.db,
+      call.auditOf({
+        action: 'helpdesk.file_link_refused',
+        objectType: OBJECT_TYPE,
+        objectId: candidateId,
+      }),
+      () => Promise.resolve(),
+      { newValue: () => ({ driveCode, slot: file.slot, fileId: file.id, scan }) },
+    );
+    if (scan === 'unreadable') {
+      throw new CodedHttpException(503, 'storage_unavailable', {
+        retryAfterSeconds: RETRY_SECONDS,
+      });
+    }
+    throw new CodedHttpException(409, SCAN_CODES[scan]);
+  }
+
+  // The scan result of the object, or ScanTimeoutError; the limit also stops the request.
+  private scanOf(store: FileStore, key: string): ReturnType<FileStore['scanOf']> {
+    const stop = new AbortController();
+    return withTimeout(store.scanOf(key, { signal: stop.signal }), HELPDESK_SCAN_TIMEOUT_MS, () => {
+      stop.abort();
+      return new ScanTimeoutError();
+    });
   }
 
   // The store of the settings, or 503 storage_unavailable (a bad setting).

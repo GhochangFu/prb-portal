@@ -1173,6 +1173,9 @@ importers:
       '@prb/drives':
         specifier: workspace:*
         version: link:../drives
+      '@prb/files':
+        specifier: workspace:*
+        version: link:../files
       '@prb/notify':
         specifier: workspace:*
         version: link:../notify

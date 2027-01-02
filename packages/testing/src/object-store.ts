@@ -8,7 +8,6 @@ import { randomBytes } from 'node:crypto';
 import { promisify } from 'node:util';
 import {
   CreateBucketCommand,
-  DeleteObjectTaggingCommand,
   PutBucketCorsCommand,
   PutObjectTaggingCommand,
   S3Client,
@@ -37,7 +36,7 @@ export interface StartedObjectStore {
   allowOrigin(origin: string): Promise<void>;
   /**
    * The tags of an object of the files bucket (R1-173), with the root login: in AWS, the virus scan
-   * writes its result there. The tags replace all tags of the object; no tag removes them.
+   * writes its result there. The tags replace all tags of the object.
    */
   tagObject(key: string, tags: Record<string, string>): Promise<void>;
   stopServer(): Promise<void>; // docker stop: the data stays
@@ -165,10 +164,9 @@ export async function startObjectStore(
     },
     async tagObject(key, tags) {
       const TagSet = Object.entries(tags).map(([Key, Value]) => ({ Key, Value }));
-      const object = { Bucket: FILES_BUCKET, Key: key };
-      await (TagSet.length === 0
-        ? root.send(new DeleteObjectTaggingCommand(object))
-        : root.send(new PutObjectTaggingCommand({ ...object, Tagging: { TagSet } })));
+      await root.send(
+        new PutObjectTaggingCommand({ Bucket: FILES_BUCKET, Key: key, Tagging: { TagSet } }),
+      );
     },
     async stopServer() {
       await run('docker', ['stop', '-t', '0', id]);

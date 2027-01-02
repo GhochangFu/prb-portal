@@ -19,6 +19,7 @@
     "@prb/db": "workspace:*",
     "@prb/drive-config": "workspace:*",
     "@prb/drives": "workspace:*",
+    "@prb/files": "workspace:*",
     "@prb/notify": "workspace:*",
     "@prb/profile": "workspace:*",
     "@prb/staff": "workspace:*",
