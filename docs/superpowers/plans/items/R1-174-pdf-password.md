@@ -65,9 +65,11 @@ The official PDF also uses `checkObject`. Its limit `noPassword: true` keeps its
 1. Read the last `startxref` and the trailer there: a `trailer` dictionary or the dictionary of a
    cross-reference stream. It must have `/Root`.
 2. If this fails, search the newest trailer with `/Root` from the end of the file (a PDF viewer does the same). If
-   no trailer can be read, the PDF is refused only when `isEncryptedPdf` is true.
-3. No `/Encrypt`, or `null`: the PDF opens.
-4. Read the encryption dictionary: a direct dictionary, or the last object with that number.
+   no trailer can be read, the PDF is refused only when `isEncryptedPdf` is true for the text from the last
+   `trailer` (the whole file when it has none).
+3. No `/Encrypt`, `null`, or a reference to a `null` object: the PDF opens.
+4. Read the encryption dictionary: a direct dictionary, or an object with that number. When a later text looks
+   like the object, each of the last 16 places is tested; the PDF opens when 1 of them opens.
 5. `/Filter` must be `/Standard`, `/V` 1, 2, 4 or 5, `/R` 2 to 6.
 6. Test the empty user password:
    - R 2 to 4: MD5 and RC4 (ISO 32000-1, 7.6.3, algorithms 2, 4, 5 and 6). RC4 is not in OpenSSL 3, so it has its
@@ -76,7 +78,10 @@ The official PDF also uses `checkObject`. Its limit `noPassword: true` keeps its
 
 **Limits for a hostile PDF.** The size of a document is at most 2 MB (the database limits it). 1 dictionary: at
 most 64 KB and 16 levels. The search: at most 64 places for each of the 2 forms of a trailer. The object search is 1
-pass with a regular expression whose repeats all have a maximum; at most 16 places are read. The R 6 hash has at
+pass for all the references, with a regular expression whose repeats all have a maximum; at most 16 places of a
+number are read. All the parses together read at most 256 K characters, so the limits cannot multiply (security
+review: before this limit, a PDF of 300 KB needed 2.3 s; now it needs less than 0.2 s). "Use the earlier one" tests
+the limit of the uploads of 1 hour before it reads and checks the file. The R 6 hash has at
 most 288 rounds, because its end condition is always true then. No stream is decompressed.
 
 **Not a security border.** A person can make a PDF that passes this check and does not open in a viewer. Then the
@@ -89,9 +94,9 @@ New keys at the end of `en.json` and `bn.json`:
 | Key                               | English                                                               | Bengali                                                             |
 | --------------------------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------- |
 | `upload.error.password_protected` | This PDF has a password. Upload a copy that opens without a password. | এই পিডিএফে পাসওয়ার্ড আছে। পাসওয়ার্ড ছাড়া খোলে এমন একটি কপি আপলোড করুন। |
-| `upload.rules.noPassword`         | The PDF must open without a password.                                 | পিডিএফটি যেন পাসওয়ার্ড ছাড়া খোলে।                                    |
+| `upload.rules.noPassword`         | without a password                                                    | পাসওয়ার্ড ছাড়া                                                       |
 
-The hint is in the "File rules" cell of the document table, below "PDF, 100 KB to 300 KB". This is the present
+The hint is in the "File rules" cell of the document table, after the limits: "PDF, 100 KB to 300 KB, without a password". This is the present
 place of the file rules, and the chooser is already described by this cell (`aria-describedby`). It shows only in a
 row that can upload and allows PDF. The edit window uses the same row.
 

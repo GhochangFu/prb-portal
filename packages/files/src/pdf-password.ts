@@ -4,7 +4,7 @@
 // A dictionary that is missing, damaged or of another handler counts as "needs a password".
 //
 // The bytes come from a candidate and can be hostile: each search and each parse has a fixed limit,
-// each repeat of a regular expression that can start at many places has a maximum, and no stream is
+// all the parses together too, each repeat of a regular expression that can start at many places has a maximum, and no stream is
 // decompressed. The hashes and RC4 are parts of the PDF format. They protect nothing in the portal.
 // Not in the entry ./pure: it uses node:crypto.
 import { createCipheriv, createHash } from 'node:crypto';
@@ -12,6 +12,8 @@ import { isEncryptedPdf } from './pdf.js';
 
 /** The longest dictionary (the real ones are below 2 KB). */
 const MAX_VALUE_LENGTH = 65_536;
+/** All that 1 check reads value by value. The other limits cannot multiply above it. */
+const MAX_TOTAL_LENGTH = 262_144;
 const MAX_DEPTH = 16;
 /** The places that the search of a lost trailer reads, for each form of a trailer. */
 const MAX_TRAILERS = 64;
@@ -39,13 +41,18 @@ const SPACE = /[\0\t\n\f\r ]/;
 const DELIMITER = /[\0\t\n\f\r ()<>[\]{}/%]/;
 const ESCAPES: Readonly<Record<string, string>> = { n: '\n', r: '\r', t: '\t', b: '\b', f: '\f' };
 
-/** Reads 1 value from a position. It throws DamagedPdf at the end of the limit. */
+/** Reads 1 value from a position. It throws DamagedPdf at the end of the text that it gets. */
 class ValueReader {
   readonly #text: string;
   #at = 0;
 
-  constructor(text: string, at: number) {
-    this.#text = text.slice(at, at + MAX_VALUE_LENGTH);
+  constructor(text: string) {
+    this.#text = text;
+  }
+
+  /** The characters that are read until now. */
+  get used(): number {
+    return this.#at;
   }
 
   read(depth = 0): PdfValue {
@@ -172,13 +179,59 @@ class ValueReader {
   }
 }
 
-/** The value at a position, or undefined when it is damaged. */
-function valueAt(text: string, at: number): PdfValue | undefined {
-  try {
-    return new ValueReader(text, at).read();
-  } catch (error) {
-    if (error instanceof DamagedPdf) return undefined;
-    throw error;
+/** The text of the file, with 1 limit for all that is read from it. */
+class PdfText {
+  readonly text: string;
+  #left = MAX_TOTAL_LENGTH;
+  #places: Map<string, number[]> | undefined;
+
+  constructor(text: string) {
+    this.text = text;
+  }
+
+  /** The value at a position, or undefined when it is damaged or the limit is used. */
+  valueAt(at: number): PdfValue | undefined {
+    const reader = new ValueReader(
+      this.text.slice(at, at + Math.min(MAX_VALUE_LENGTH, this.#left)),
+    );
+    try {
+      return reader.read();
+    } catch (error) {
+      if (error instanceof DamagedPdf) return undefined;
+      throw error;
+    } finally {
+      this.#left -= reader.used;
+    }
+  }
+
+  /** The objects of the number that can be read, from the last one in the file. */
+  *objectsOf(ref: PdfRef): Generator<PdfValue> {
+    this.#places ??= this.#allPlaces();
+    const places = this.#places.get(`${String(ref.number)} ${String(ref.generation)}`) ?? [];
+    for (const at of places.toReversed()) {
+      const value = this.valueAt(at);
+      if (value !== undefined) yield value;
+    }
+  }
+
+  /** The value, or the object that it refers to (1 step: a reference to a reference is damaged). */
+  resolved(value: PdfValue | undefined): PdfValue | undefined {
+    if (!(value instanceof PdfRef)) return value;
+    for (const object of this.objectsOf(value)) return object;
+    return undefined;
+  }
+
+  /** The last places of each object number: 1 pass over the file for all the references. */
+  #allPlaces(): Map<string, number[]> {
+    const all = new Map<string, number[]>();
+    for (const found of this.text.matchAll(/(?<!\d)(\d{1,10})\s{1,8}(\d{1,5})\s{1,8}obj/g)) {
+      const key = `${String(Number(found[1]))} ${String(Number(found[2]))}`;
+      const places = all.get(key) ?? [];
+      places.push(found.index + found[0].length);
+      if (places.length > MAX_OBJECTS) places.shift();
+      all.set(key, places);
+    }
+    return all;
   }
 }
 
@@ -190,34 +243,15 @@ function isName(value: PdfValue | undefined, name: string): boolean {
   return value instanceof PdfName && value.name === name;
 }
 
-/** The last object of the number that can be read. */
-function objectOf(text: string, ref: PdfRef): PdfValue | undefined {
-  const places: number[] = [];
-  for (const found of text.matchAll(/(?<!\d)(\d{1,10})\s{1,8}(\d{1,5})\s{1,8}obj/g)) {
-    if (Number(found[1]) !== ref.number || Number(found[2]) !== ref.generation) continue;
-    places.push(found.index + found[0].length);
-    if (places.length > MAX_OBJECTS) places.shift();
-  }
-  for (const at of places.reverse()) {
-    const value = valueAt(text, at);
-    if (value !== undefined) return value;
-  }
-  return undefined;
-}
-
-/** The value, or the object that it refers to (1 step: a reference to a reference is damaged). */
-function resolved(text: string, value: PdfValue | undefined): PdfValue | undefined {
-  return value instanceof PdfRef ? objectOf(text, value) : value;
-}
-
-function trailerFrom(text: string, at: number, isStream: boolean): PdfDictionary | undefined {
-  const value = valueAt(text, at);
+function trailerFrom(pdf: PdfText, at: number, isStream: boolean): PdfDictionary | undefined {
+  const value = pdf.valueAt(at);
   if (!isDictionary(value) || !value.has('Root')) return undefined;
   return isStream && !isName(value.get('Type'), 'XRef') ? undefined : value;
 }
 
 /** The trailer at the last startxref: a table with a trailer, or a cross-reference stream. */
-function trailerOfStartxref(text: string): PdfDictionary | undefined {
+function trailerOfStartxref(pdf: PdfText): PdfDictionary | undefined {
+  const { text } = pdf;
   const start = text.lastIndexOf('startxref');
   if (start < 0) return undefined;
   const offset = /^startxref\s{1,8}(\d{1,10})/.exec(text.slice(start, start + 32))?.[1];
@@ -226,14 +260,15 @@ function trailerOfStartxref(text: string): PdfDictionary | undefined {
   const head = text.slice(at, at + 64);
   if (/^\s{0,16}xref/.test(head)) {
     const trailer = text.indexOf('trailer', at);
-    return trailer < 0 ? undefined : trailerFrom(text, trailer + 'trailer'.length, false);
+    return trailer < 0 ? undefined : trailerFrom(pdf, trailer + 'trailer'.length, false);
   }
   const object = /^\s{0,16}\d{1,10}\s{1,8}\d{1,5}\s{1,8}obj/.exec(head)?.[0];
-  return object === undefined ? undefined : trailerFrom(text, at + object.length, true);
+  return object === undefined ? undefined : trailerFrom(pdf, at + object.length, true);
 }
 
 /** The newest trailer of the file when startxref is wrong. A PDF viewer makes this search too. */
-function searchedTrailer(text: string): PdfDictionary | undefined {
+function searchedTrailer(pdf: PdfText): PdfDictionary | undefined {
+  const { text } = pdf;
   const newest = (word: string, read: (at: number) => PdfDictionary | undefined) => {
     let at = text.length;
     for (let count = 0; count < MAX_TRAILERS && at > 0; count += 1) {
@@ -244,11 +279,11 @@ function searchedTrailer(text: string): PdfDictionary | undefined {
     }
     return undefined;
   };
-  const table = newest('trailer', (at) => trailerFrom(text, at + 'trailer'.length, false));
+  const table = newest('trailer', (at) => trailerFrom(pdf, at + 'trailer'.length, false));
   const stream = newest('/XRef', (at) => {
     const from = Math.max(0, at - XREF_HEAD_LENGTH);
     const object = text.slice(from, at).lastIndexOf('obj');
-    return object < 0 ? undefined : trailerFrom(text, from + object + 'obj'.length, true);
+    return object < 0 ? undefined : trailerFrom(pdf, from + object + 'obj'.length, true);
   });
   return ((stream?.at ?? -1) > (table?.at ?? -1) ? stream : table)?.trailer;
 }
@@ -351,10 +386,13 @@ function keyBytes(value: PdfValue | undefined): number | undefined {
 }
 
 /** The parts of the encryption dictionary, or undefined when it is damaged or unknown. */
-function encryptionOf(text: string, trailer: PdfDictionary): Encryption | undefined {
-  const dictionary = resolved(text, trailer.get('Encrypt'));
+function encryptionOf(
+  pdf: PdfText,
+  dictionary: PdfValue,
+  trailer: PdfDictionary,
+): Encryption | undefined {
   if (!isDictionary(dictionary)) return undefined;
-  const value = (key: string): PdfValue | undefined => resolved(text, dictionary.get(key));
+  const value = (key: string): PdfValue | undefined => pdf.resolved(dictionary.get(key));
   const [version, revision, permissions] = [value('V'), value('R'), value('P')];
   const [owner, user] = [value('O'), value('U')];
   if (!isName(value('Filter'), 'Standard')) return undefined;
@@ -367,7 +405,7 @@ function encryptionOf(text: string, trailer: PdfDictionary): Encryption | undefi
   if (owner.length < length || user.length < length) return undefined;
 
   const filters = value('CF');
-  const filter = isDictionary(filters) ? resolved(text, filters.get('StdCF')) : undefined;
+  const filter = isDictionary(filters) ? pdf.resolved(filters.get('StdCF')) : undefined;
   // The declared lengths are not always correct. A wrong length cannot open the PDF by chance, so the 2
   // usual lengths are also tested.
   const keyLengths = [
@@ -377,8 +415,8 @@ function encryptionOf(text: string, trailer: PdfDictionary): Encryption | undefi
     5,
   ].filter((bytes) => bytes !== undefined);
 
-  const ids = resolved(text, trailer.get('ID'));
-  const id = Array.isArray(ids) ? ids[0] : undefined;
+  const ids = pdf.resolved(trailer.get('ID'));
+  const id = Array.isArray(ids) ? pdf.resolved(ids[0]) : undefined;
   return {
     revision,
     owner: Buffer.from(owner, 'latin1'),
@@ -391,16 +429,32 @@ function encryptionOf(text: string, trailer: PdfDictionary): Encryption | undefi
   };
 }
 
+function opens(encryption: Encryption): boolean {
+  return encryption.revision >= 5 ? opensWithSha(encryption) : opensWithMd5(encryption);
+}
+
 /**
  * true: the PDF does not open without a password, or nobody can say that it opens (a damaged or
  * unknown encryption dictionary). false: it opens, also when it limits print or copy.
  */
 export function needsPassword(bytes: Uint8Array): boolean {
-  const text = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString('latin1');
-  const trailer = trailerOfStartxref(text) ?? searchedTrailer(text);
-  if (trailer === undefined) return isEncryptedPdf(bytes);
-  if ((trailer.get('Encrypt') ?? null) === null) return false;
-  const encryption = encryptionOf(text, trailer);
-  if (encryption === undefined) return true;
-  return !(encryption.revision >= 5 ? opensWithSha(encryption) : opensWithMd5(encryption));
+  const pdf = new PdfText(
+    Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString('latin1'),
+  );
+  const trailer = trailerOfStartxref(pdf) ?? searchedTrailer(pdf);
+  // No trailer can be read: the entry as text decides, in the last trailer when the file has one.
+  if (trailer === undefined) {
+    return isEncryptedPdf(bytes.subarray(Math.max(0, pdf.text.lastIndexOf('trailer'))));
+  }
+  const entry = trailer.get('Encrypt') ?? null;
+  // A later text can look like the object of the dictionary: each object of the number counts.
+  let isFirst = true;
+  for (const dictionary of entry instanceof PdfRef ? pdf.objectsOf(entry) : [entry]) {
+    // A null object is the same as no entry.
+    if (isFirst && dictionary === null) return false;
+    isFirst = false;
+    const encryption = encryptionOf(pdf, dictionary, trailer);
+    if (encryption !== undefined && opens(encryption)) return false;
+  }
+  return true;
 }
