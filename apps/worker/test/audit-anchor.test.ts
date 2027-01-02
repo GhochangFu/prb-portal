@@ -673,7 +673,7 @@ describe('the queue audit-anchor of the worker', () => {
         datname: string | null;
         wait_event_type: string | null;
       }>(
-        "select usename, datname, wait_event_type from pg_stat_activity where backend_type = 'client backend' and pid <> pg_backend_pid() and pid <> $2 and datname is distinct from $1",
+        "select usename, datname, wait_event_type from pg_stat_activity where backend_type = 'client backend' and pid <> pg_backend_pid() and pid <> $2 and datname is distinct from $1 and usename is not null",
         [world.containerDatabase, lockerPid],
       );
       return result.rows;

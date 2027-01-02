@@ -42,7 +42,7 @@ describe('.github/workflows/ci.yml', () => {
       expect(st.if).toContain('refs/heads/main');
     }
     const services = Object.values(wf.jobs.test?.services ?? {}).map((s) => s.image.split('@')[0]);
-    expect(services).toEqual(expect.arrayContaining(['postgres:16-alpine', 'redis:7-alpine']));
+    expect(services).toEqual(expect.arrayContaining(['postgres:18-alpine', 'redis:7-alpine']));
   });
 
   it('TC-R1-05-78 the build job makes the otp image, and the dev-stack job builds otp', () => {

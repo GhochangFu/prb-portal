@@ -18,7 +18,7 @@ export async function startConfiguredServer(
 ): Promise<ConfiguredServer> {
   const command = ['postgres'];
   for (const [name, value] of Object.entries(settings)) command.push('-c', `${name}=${value}`);
-  const container = await new PostgreSqlContainer('postgres:16-alpine')
+  const container = await new PostgreSqlContainer('postgres:18-alpine')
     .withCommand(command)
     .start();
   const id = container.getId();

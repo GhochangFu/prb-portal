@@ -79,7 +79,7 @@ The 3 `@prb/db` commands and the 3 `@prb/drive-config cli` commands need `pnpm b
 the output names no drive. Run `cli bootstrap` on each server that holds a drive
 database, before `create-drive --host` on that server (runbook 4).
 
-The integration tests use real PostgreSQL 16 and Redis 7. Without settings, they start containers
+The integration tests use real PostgreSQL 18 and Redis 7. Without settings, they start containers
 with Testcontainers (Docker must run). To use servers that already run, set `TEST_POSTGRES_URL`
 and `TEST_REDIS_URL` (the CI does this).
 
@@ -121,7 +121,7 @@ browser test and, for the session warning tests of the console, the calls and pa
 
 ## Run locally
 
-1. Start the development stack: PostgreSQL 16 (port 5432), Redis 7 (6379), S3 storage (SeaweedFS, 9000, buckets `prb-dev` and `prb-audit-dev`) and Mailpit
+1. Start the development stack: PostgreSQL 18 (port 5432), Redis 7 (6379), S3 storage (SeaweedFS, 9000, buckets `prb-dev` and `prb-audit-dev`) and Mailpit
    (SMTP 1025, web 8025). Each port is on `127.0.0.1` only.
 
    ```sh
@@ -6274,7 +6274,13 @@ distinct from 0) <> (payment_state is not distinct from 'not_required')`. A PRB 
     group again. To go back, remove the code and start the group again; the copied files stay with their
     applications.
 
-36. **The deployment of R1-173 (the virus scan of a file).** No migration. Do these steps in this order:
+36. **PostgreSQL 18.** The CI, the development stack and the test server use PostgreSQL 18, as production will.
+    No migration and no change of the software. The development stack starts with an empty database in the
+    new volume `postgres18-data`: run `cli bootstrap`, `migrate` and `cli create-drive dev` again. The old
+    volume `postgres-data` stays until you delete it. For a server with data, see
+    [its runbook](infra/test-server/README.md#move-the-data-from-postgresql-16-to-18).
+
+37. **The deployment of R1-173 (the virus scan of a file).** No migration. Do these steps in this order:
 
     1. AWS: turn on the scan with tagging, and give the admin group the 2 rights of
        [section 5.6](docs/deployment/aws-production-deployment.md#56-iam-task-roles). A file from before the

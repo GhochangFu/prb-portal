@@ -185,7 +185,7 @@ describe('R1-06 the central table candidate_account', () => {
       for (const row of columns.rows) expect(row.column_name).not.toMatch(/^aadhaar/);
 
       const constraints = await client.query<{ name: string; definition: string }>(
-        'select conname as name, pg_get_constraintdef(oid) as definition from pg_constraint where conrelid = \'public.candidate_account\'::regclass order by conname collate "C"',
+        "select conname as name, pg_get_constraintdef(oid) as definition from pg_constraint where conrelid = 'public.candidate_account'::regclass and contype <> 'n' order by conname collate \"C\"",
       );
       expect(constraints.rows.map((r) => [r.name, r.definition])).toEqual(CONSTRAINTS);
 

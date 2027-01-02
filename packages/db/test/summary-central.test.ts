@@ -115,7 +115,7 @@ describe('the central summary tables', () => {
       expect(identity.rows).toEqual([{ is_identity: 'YES', identity_generation: 'ALWAYS' }]);
 
       const constraints = await client.query<{ name: string; definition: string }>(
-        'select conname as name, pg_get_constraintdef(oid) as definition from pg_constraint where connamespace = \'public\'::regnamespace and conrelid::regclass::text = any($1) order by conname collate "C"',
+        "select conname as name, pg_get_constraintdef(oid) as definition from pg_constraint where connamespace = 'public'::regnamespace and conrelid::regclass::text = any($1) and contype <> 'n' order by conname collate \"C\"",
         [[...TABLES]],
       );
       expect(Object.fromEntries(constraints.rows.map((r) => [r.name, r.definition]))).toEqual({

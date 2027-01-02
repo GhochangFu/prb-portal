@@ -29,11 +29,13 @@ services:
 
   postgres:
     <<: *hardening
-    image: postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
+    image: postgres:18-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
     env_file:
       - settings/postgres.env
     volumes:
-      - postgres-data:/var/lib/postgresql/data
+      # PostgreSQL 18 keeps its data in 18/docker below this folder. The volume postgres-data of
+      # version 16 is not used and not deleted.
+      - postgres18-data:/var/lib/postgresql
     read_only: true
     tmpfs:
       - /var/run/postgresql
@@ -144,5 +146,5 @@ services:
 volumes:
   web-data:
   web-config:
-  postgres-data:
+  postgres18-data:
   redis-data:

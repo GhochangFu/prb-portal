@@ -32,7 +32,7 @@
 
 The portal runs in AWS Mumbai (`ap-south-1`) across two Availability Zones. Six container images run
 on Amazon ECS with Graviton EC2 servers, behind CloudFront, AWS WAF and a private load balancer. The
-data is in RDS for PostgreSQL 16, two ElastiCache Redis instances and two S3 buckets.
+data is in RDS for PostgreSQL 18, two ElastiCache Redis instances and two S3 buckets.
 
 **The system cannot go live yet.** These points decide the date:
 
@@ -61,7 +61,7 @@ confirms or changes all of them.
 | Worker servers          | 2 `c7g.large`*                                                                | Also run the single `recorder` container                          |
 | Containers              | ECS cluster on EC2, 7 services                                                | The images already exist; Kubernetes is not needed                |
 | Image registry          | ECR, 6 repositories                                                           | CI pushes to GitHub Container Registry today                      |
-| PostgreSQL              | RDS PostgreSQL 16, `db.m7g.xlarge`, Multi-AZ, 200 GiB gp3*                    | Storage autoscaling on, deletion protection on                    |
+| PostgreSQL              | RDS PostgreSQL 18, `db.m7g.xlarge`, Multi-AZ, 200 GiB gp3*                    | Storage autoscaling on, deletion protection on                    |
 | Read replica            | 1, for the SQL team and reports                                               | In the design (R1-33, R1-37), not in the budget                   |
 | Redis, sessions         | ElastiCache, 1 primary and 1 replica                                          | Sessions, OTP state, login limits                                 |
 | Redis, queues           | ElastiCache, 1 primary and 1 replica                                          | BullMQ jobs                                                       |
@@ -330,7 +330,7 @@ for the whole server needs a load test first.
 
 Sources: [AWS set-up](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Appendix.PostgreSQL.CommonDBATasks.pgaudit.basic-setup.html),
 [AWS settings](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Appendix.PostgreSQL.CommonDBATasks.pgaudit.reference.html),
-[pgaudit for PostgreSQL 16](https://github.com/pgaudit/pgaudit/blob/REL_16_STABLE/README.md).
+[pgaudit for PostgreSQL 18](https://github.com/pgaudit/pgaudit/blob/REL_18_STABLE/README.md).
 
 ### 5.4 Redis
 
@@ -514,7 +514,7 @@ rights of the RDS master user ([gap G1](#23-code-and-pipeline-work)). Use the SQ
 roles, grants and `prb_central` database. Run it once on each RDS instance that will hold `prb_central` or a
 drive database, before any other step on that instance.
 
-You need `psql` 16 on a machine or task inside the private network, the RDS certificate bundle, and the
+You need `psql` 18 on a machine or task inside the private network, the RDS certificate bundle, and the
 master user. The API image does not contain `psql`.
 
 #### 3a. Make the roles and the database

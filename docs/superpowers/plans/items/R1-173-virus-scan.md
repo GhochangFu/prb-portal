@@ -211,7 +211,7 @@ test is red between the tasks. A test counts the tag requests with `wrapStore`.
 ## Task 4: the settings files and the documents
 
 - [ ] TC-R1-173-24, `.env.example` (a comment line: an active line breaks TC-R1-05-78), the 2 README files (root: the
-      settings, the helpdesk section, deployment entry 36), the AWS documents:
+      settings, the helpdesk section, deployment entry 37), the AWS documents:
   - the rights of `api-admin`: `s3:GetObjectTagging` and `s3:GetObjectVersion`, both always. Without the second one, a clean file in a bucket with
     versioning opens an error page of S3, and the portal does not see it. No role of
     the portal gets `s3:PutObjectTagging`;
@@ -252,7 +252,7 @@ corrections".
 
 | Finding                                                                            | Reader | Level     | Real? | Change                                                                         |
 | ---------------------------------------------------------------------------------- | ------ | --------- | ----- | ------------------------------------------------------------------------------ |
-| 1. A rollback removes the check, with no sign                                      | C      | Important | Yes   | Documents: section 10, entry 36                                                |
+| 1. A rollback removes the check, with no sign                                      | C      | Important | Yes   | Documents: section 10, entry 37                                                |
 | 2. `off` in production is easy to miss                                             | C      | Important | Yes   | Alarm, checklist, `scan: clean` in the event                                   |
 | 3. Without `s3:GetObjectVersion` a clean file fails outside the portal             | C      | Important | Yes   | The right is always in the list; a staging test                                |
 | 4. "The old release continues" is false with Docker Compose                        | C      | Important | Yes   | D5, the update steps, question 5                                               |

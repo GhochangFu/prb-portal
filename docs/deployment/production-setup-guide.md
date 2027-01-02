@@ -53,7 +53,7 @@ Use these values when you create the production database. A dagger (†) marks a
 | Setting                 | Value                                                   | Why                                                                      |
 | ----------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------ |
 | Region                  | Mumbai, `ap-south-1`                                    | Data stays in India                                                      |
-| Engine                  | PostgreSQL 16                                           | The version that the project uses                                        |
+| Engine                  | PostgreSQL 18                                           | The version that the project uses                                        |
 | Deployment              | Multi-AZ, with one standby                              | A second copy takes over if the first fails                              |
 | Server size             | `db.m7g.xlarge`                                         | From the budget. Confirm in the load test                                |
 | Storage                 | 200 GiB, type gp3                                       | From the budget                                                          |
@@ -77,7 +77,7 @@ Use these values when you create the production database. A dagger (†) marks a
 
 ### 3.3 Parameter group
 
-Make a new parameter group for PostgreSQL 16. The default group cannot be edited.
+Make a new parameter group for PostgreSQL 18. The default group cannot be edited.
 
 | Parameter                             | Value                  | Why                                                                        |
 | ------------------------------------- | ---------------------- | -------------------------------------------------------------------------- |
@@ -118,7 +118,7 @@ Do the whole section on a small trial database first, then on staging, then on p
 
 ### Step 3. Create the database server
 
-- In the RDS console choose Create database, then PostgreSQL 16, and enter the values from section 3.
+- In the RDS console choose Create database, then PostgreSQL 18, and enter the values from section 3.
 - Let AWS Secrets Manager hold the administrator password. †
 - Wait until the status is Available. Check that Multi-AZ shows Yes and Public access shows No.
 - Check that the parameter group shows In sync. If it shows Pending reboot, restart the database.
