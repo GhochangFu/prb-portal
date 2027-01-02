@@ -2,7 +2,7 @@
 
 This file is written in ASD-STE100 Simplified Technical English.
 
-Status: draft for the approval of the project owner. Nothing is built.
+Status: approved by the project owner on 2027-01-02. Nothing is built.
 
 ## 1. Goal
 
@@ -120,7 +120,7 @@ store.
 - Browser test, English and Bengali, desktop and phone: use 1 document, change a detail, submit, read the PDF.
 - On the test server: EFR to constable, and constable to constable, with invented candidates.
 
-## 9. My decisions, for your check
+## 9. Decisions of the lead session, approved with this design
 
 1. Rule 5 of section 5 (the same reason) is new. It was not in our discussion.
 2. The newest application is found for each document, not for all documents together.
