@@ -112,6 +112,9 @@ describe('the upload body of R1-59', () => {
       await writeFile(BASELINE, text);
       return;
     }
-    expect(text).toBe(await readFile(BASELINE, 'utf8'));
+    // R1-174: the rule of the password is after the limits, 1 time before and 1 time after.
+    const parts = text.split('<span>, without a password</span>');
+    expect(parts).toHaveLength(3);
+    expect(parts.join('')).toBe(await readFile(BASELINE, 'utf8'));
   });
 });

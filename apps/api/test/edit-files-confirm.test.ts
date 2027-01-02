@@ -1,6 +1,6 @@
 // R1-85: the confirm of an upload in the edit window, the save of the edit with the new document,
 // the audit events, the log lines, and a confirm and a save at the same time.
-import { HTML, sha } from '@prb/files/test-support';
+import { ENCRYPTED_PDF, HTML, sha } from '@prb/files/test-support';
 import { driveDb, withAdmin } from '@prb/test-world';
 import type request from 'supertest';
 import { describe, expect, it } from 'vitest';
@@ -195,6 +195,23 @@ describe('the confirm of an upload in the edit window', () => {
       expect([row?.state, row?.refusal_code]).toEqual(['refused', code]);
     }
     expect(await driveEvents(w, DDOC, 'application.file_refused')).toHaveLength(3);
+  });
+
+  it('TC-R1-174-22 a PDF that needs a password is refused; a copy that opens is accepted', async () => {
+    const { w, c, a } = await setup();
+    const locked = ENCRYPTED_PDF(4, 'user', 153_600);
+    const res = await editUpload(c, a.cookie, DDOC, locked, { sha256: sha(locked) });
+    expect(res.status, res.text).toBe(422);
+    expect(res.body).toMatchObject({ error: 'file_invalid', code: 'password_protected' });
+    expect(await rowsOfSlot(DDOC, a.id)).toMatchObject([
+      { state: 'refused', refusal_code: 'password_protected' },
+    ]);
+    const events = await driveEvents(w, DDOC, 'application.file_refused');
+    expect(events.map((event) => event.new_value)).toMatchObject([{ code: 'password_protected' }]);
+
+    const opens = ENCRYPTED_PDF(4, 'owner', 153_600);
+    answerOf(await editUpload(c, a.cookie, DDOC, opens, { sha256: sha(opens) }));
+    expect(await statesOf(DDOC, a.id)).toEqual(['refused', 'checked']);
   });
 
   it('TC-R1-85-10 2 confirms of a bad file at the same time: the same refusal, 1 event', async () => {

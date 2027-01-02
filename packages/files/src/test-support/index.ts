@@ -20,4 +20,5 @@ export {
   nosof,
   trunc,
 } from './jpeg.js';
+export { ENCRYPTED_PDF, type EncryptedKind, type EncryptedRevision } from './encrypted-pdf.js';
 export { HTML, LOCKED_PDF, PDF, SVG, ZIP, sha } from './other.js';

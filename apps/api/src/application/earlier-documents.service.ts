@@ -34,7 +34,7 @@ import {
 } from '@prb/application';
 import { errorFields, withAudit } from '@prb/audit';
 import { latestDayOf } from '@prb/drives';
-import { checkDeclared, checkStoredBytes, newObjectKey, newUploadId } from '@prb/files';
+import { checkDeclared, checkStoredFile, newObjectKey, newUploadId } from '@prb/files';
 import type { SlotLimits } from '@prb/files';
 import { CodedHttpException, LOGGER, requestIdOf } from '@prb/http';
 import { readCandidateApplications } from '@prb/summary';
@@ -198,12 +198,14 @@ export class EarlierDocumentsService {
         throw new CodedHttpException(409, 'earlier_document_changed');
       }
       const { store, config } = this.files.get();
+      // Before the read and the check of the file, which cost the most. The transaction tests it again.
+      await requireUploadLeft(db, account.id, config.uploadLinksPerHour, now);
 
       const { contentType, sizeBytes, sha256 } = found.file;
       const bytes = await store.read(found.file.objectKey, sizeBytes);
       if (bytes === undefined) throw fileInvalid('file_missing');
       const digest = createHash('sha256').update(bytes).digest('base64');
-      const check = checkStoredBytes(limits, { contentType, sha256 }, bytes, digest);
+      const check = checkStoredFile(limits, { contentType, sha256 }, bytes, digest);
       if (!check.ok) throw fileInvalid(check.code, check.params);
       const uploadId = newUploadId();
       const objectKey = newObjectKey(drive.code);

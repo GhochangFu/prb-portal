@@ -1,6 +1,6 @@
 // The checks of a chosen file (R1-15): the browser refuses a wrong source at once and sends no
 // request; the check of the server after the upload shows in the field.
-import { GIF } from '@prb/files/test-support';
+import { ENCRYPTED_PDF, GIF, type EncryptedKind } from '@prb/files/test-support';
 import type { Locator, Page, Request } from '@playwright/test';
 import { DOCS, FILES_ORIGIN, P7, T_DOCS, expect, notPdfFile, pdfFile, test } from './upload-world';
 
@@ -91,6 +91,43 @@ test.describe('the checks of a chosen file', () => {
     const rows = await upload.fileRows(DOCS);
     expect(rows.map((row) => [row.slot, row.state, row.refusal_code])).toEqual([
       ['document.madhyamik_admit', 'refused', 'wrong_type'],
+    ]);
+  });
+
+  test('TC-R1-174-40 a PDF that needs a password: the rule, the refusal and another copy', async ({
+    page,
+    drives,
+    apply,
+    upload,
+  }) => {
+    test.setTimeout(90_000);
+    const encrypted = (kind: EncryptedKind) => ({
+      name: `${kind}.pdf`,
+      mimeType: 'application/pdf',
+      buffer: Buffer.from(ENCRYPTED_PDF(6, kind, 204_800)),
+    });
+    await drives.cand(page, P7);
+    expect((await apply.draft(page, DOCS)).status()).toBe(201);
+    await upload.uploadStep(page, DOCS);
+    const admit = row(page, 'Madhyamik admit card');
+    const chooser = admit.locator('input[type="file"]');
+    // The rule shows before the upload.
+    await expect(admit.getByText(', without a password', { exact: true })).toBeVisible();
+    await chooser.focus();
+    await chooser.setInputFiles(encrypted('user'));
+    const refusal = 'This PDF has a password. Upload a copy that opens without a password.';
+    await expect(admit.getByText(refusal, { exact: true })).toBeVisible({ timeout: 30_000 });
+    await expect(chooser).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.locator('#rb-apply-live')).toHaveText(refusal);
+
+    // Another copy at once: a PDF that only limits print and copy.
+    await chooser.setInputFiles(encrypted('owner'));
+    await expect(admit.getByText('Uploaded', { exact: true })).toBeVisible({ timeout: 30_000 });
+    await expect(admit.getByText(refusal, { exact: true })).toHaveCount(0);
+    const rows = await upload.fileRows(DOCS);
+    expect(rows.map((found) => [found.slot, found.state, found.refusal_code])).toEqual([
+      ['document.madhyamik_admit', 'refused', 'password_protected'],
+      ['document.madhyamik_admit', 'checked', null],
     ]);
   });
 });

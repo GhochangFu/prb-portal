@@ -22,6 +22,7 @@ export type FileCheckCode =
   | 'checksum_mismatch'
   | 'wrong_type'
   | 'unreadable'
+  | 'password_protected'
   | 'wrong_dimensions'
   | 'file_missing';
 

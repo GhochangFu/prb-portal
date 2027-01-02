@@ -471,6 +471,7 @@ export type EarlierUseResult =
   | { status: 'ok'; view: DraftView }
   | { status: 'refused'; code: (typeof EARLIER_REFUSALS)[number] }
   | { status: 'gone' } // the document cannot be used: 404 or 422
+  | { status: 'password_protected' } // 422 file_invalid: the PDF needs a password (R1-174)
   | { status: 'unauthorized' }
   | { status: 'unavailable' }
   | { status: 'network' }
@@ -549,6 +550,14 @@ export async function applyEarlierDocument(
     if (res.status === 200) {
       const view = parseDraftView(answer);
       return view === null ? { status: 'failed' } : { status: 'ok', view };
+    }
+    if (
+      res.status === 422 &&
+      isObject(answer) &&
+      answer.error === 'file_invalid' &&
+      answer.code === 'password_protected'
+    ) {
+      return { status: 'password_protected' };
     }
     if (res.status === 404 || res.status === 422) return { status: 'gone' };
     if (res.status === 409 || res.status === 429) {

@@ -1,6 +1,6 @@
 // The confirm of an upload (R1-15): the API checks the stored object, records the file, adds 1 to
 // the draft version in the same transaction, and adds the print job of a photo or a signature.
-import { F1, F2, PDF, sha } from '@prb/files/test-support';
+import { ENCRYPTED_PDF, F1, F2, PDF, sha } from '@prb/files/test-support';
 import type request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
 import type { PrintQueueHolder } from '../src/application/print-queue.provider.js';
@@ -343,6 +343,38 @@ describe('the confirm of an upload', () => {
       expectFileInvalid(await confirm(c, p1.cookie, DBW, L2.uploadId, 1), 'checksum_mismatch');
     });
     expect((await fileRows(DBW, p1.id)).map((row) => row.state)).toEqual(['pending', 'refused']);
+  });
+
+  it('TC-R1-174-20, 21 a PDF that needs a password is refused; a copy that opens is accepted', async () => {
+    const w = world();
+    setClock(w, T1);
+    await fileDrive(w, DOCS);
+    const c = await w.c();
+    const p7 = await withDraft(w, c, P7, DOCS);
+    const slot = 'document.madhyamik_admit';
+    const locked = ENCRYPTED_PDF(6, 'user', 150_000);
+    const L = await linkAndPut(c, p7.cookie, DOCS, slot, locked);
+    expectFileInvalid(await confirm(c, p7.cookie, DOCS, L.uploadId, 1), 'password_protected');
+    // The same confirm again: the stored code, no write.
+    await expectNothingWritten(w, async () => {
+      expectFileInvalid(await confirm(c, p7.cookie, DOCS, L.uploadId, 1), 'password_protected');
+    });
+    expect(await fileRows(DOCS, p7.id)).toMatchObject([
+      { slot, state: 'refused', refusal_code: 'password_protected' },
+    ]);
+    const events = await driveEvents(w, DOCS, 'application.file_refused');
+    expect(events.map((event) => event.new_value)).toEqual([
+      { slot, uploadId: L.uploadId, code: 'password_protected' },
+    ]);
+    expect(
+      eventsOf(c, 'file_refused').map((line) => [line.slot, line.uploadId, line.code]),
+    ).toContainEqual([slot, L.uploadId, 'password_protected']);
+
+    // The refusal did not change the draft. A PDF that only limits print and copy is accepted.
+    const next = await linkAndPut(c, p7.cookie, DOCS, slot, ENCRYPTED_PDF(6, 'owner', 150_000));
+    const res = await confirm(c, p7.cookie, DOCS, next.uploadId, 1);
+    expect(res.status, res.text).toBe(200);
+    expect((await fileRows(DOCS, p7.id)).map((row) => row.state)).toEqual(['refused', 'checked']);
   });
 
   it('TC-R1-15-28 a confirm after 1800 s is refused', async () => {

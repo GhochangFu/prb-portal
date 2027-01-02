@@ -3101,6 +3101,14 @@ the application decide it. There is no new setting and no new table.
   no OTP: a file alone does not change the application. The save still needs the 2 OTPs.
 - The 2 routes write the audit events of R1-15 with the number of the edit.
 
+### A PDF with a password (R1-174)
+
+A candidate PDF that needs a password to open is refused at the confirm step: `422` `file_invalid` with the code
+`password_protected`. A PDF that opens without a password and only limits print or copy is accepted. The check is
+`needsPassword` in `packages/files`. It applies to the draft, the edit window and the copy of an earlier document; the official
+PDF of an advertisement keeps its own rule. There is no migration and no setting. Update the portal first, then the
+API: an old portal page shows "The upload failed. Try again." for the new code.
+
 ### The documents of an earlier application (R1-172)
 
 A candidate can use a document of an earlier submitted application, with its details, in the draft of
@@ -3131,7 +3139,7 @@ empty, the 2 other routes give `404`, and the API reads no other drive.
 | ---------------------------- | ------ | ------------------------------------------------------------------------- |
 | `earlier_document_not_found` | 404    | The switch is off, or no application has this document for the draft      |
 | `earlier_document_changed`   | 409    | A newer application has the document: the candidate must look at it again |
-| `file_invalid`               | 422    | The stored file is missing or is not the file of the record               |
+| `file_invalid`               | 422    | The stored file is missing, needs a password or is not that of the record |
 | `drive_unavailable`          | 503    | An earlier drive did not answer in 2 seconds                              |
 
 The other errors are those of the upload (`draft_changed`, `drive_not_open`, `application_submitted`,

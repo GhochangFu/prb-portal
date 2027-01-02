@@ -138,7 +138,7 @@ test.describe('the condensed documents step', () => {
     const cells = (label: string): Locator => row(page, label).locator('td');
     await expect(cells(ADMIT)).toHaveText([
       'Needed for every applicant',
-      'PDF, 100 KB to 300 KB',
+      'PDF, 100 KB to 300 KB, without a password',
       'Not uploaded',
       'Choose file',
     ]);

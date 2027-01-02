@@ -22,6 +22,7 @@ const ERROR_CODES = [
   'wrong_type.pdf',
   'wrong_type.jpeg',
   'unreadable',
+  'password_protected',
   'wrong_dimensions',
   'file_missing',
   'source_type',
@@ -68,6 +69,7 @@ const FILE_CHECK_CODES = [
   'checksum_mismatch',
   'wrong_type',
   'unreadable',
+  'password_protected',
   'wrong_dimensions',
   'file_missing',
 ];
