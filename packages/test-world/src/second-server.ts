@@ -37,7 +37,7 @@ async function waitUntilReady(url: string): Promise<void> {
 
 export async function startSecondServer(): Promise<SecondServer> {
   const port = await freePort();
-  const container = await new PostgreSqlContainer('postgres:16-alpine')
+  const container = await new PostgreSqlContainer('postgres:18-alpine')
     .withExposedPorts({ container: 5432, host: port })
     .start();
   const adminUrl = container.getConnectionUri();
