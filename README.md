@@ -4439,7 +4439,7 @@ and the object ID of the candidate.
 | `helpdesk_error`               | error               | `errorName`, `accountId`, `requestId` | An unknown error in a helpdesk call (answer `500`)                                                 |
 | `helpdesk_storage_unavailable` | warn                | `errorName`, `requestId`              | The file store settings or the store are not usable (`503`)                                        |
 | `helpdesk_drive_unavailable`   | warn                | `driveCode`, `errorName`, `requestId` | A drive database does not answer (a link gives `503`; the detail shows no files)                   |
-| `helpdesk_scan_refused`        | info                | `scan`, `requestId`                   | A file has no clean virus scan (`409`)                                                             |
+| `helpdesk_scan_refused`        | warn                | `scan`, `requestId`                   | A file has no clean virus scan (`409`)                                                             |
 | `helpdesk_scan_unreadable`     | warn                | `errorName`, `errorCode`, `requestId` | The scan result cannot be read (`503`). `AccessDenied`: the right `s3:GetObjectTagging` is missing |
 | `files_scan_off`               | warn                | none                                  | The admin group of production started with `FILES_SCAN=off`                                        |
 | `helpdesk_file_failed`         | none (console line) | `errorName`, `requestId`              | The console file route failed (the `503` page)                                                     |
@@ -6289,8 +6289,10 @@ distinct from 0) <> (payment_state is not distinct from 'not_required')`. A PRB 
        [section 5.5](docs/deployment/aws-production-deployment.md#55-s3).
 
     To go back: the old release does not read the scan result, so staff can open each file. Repair the cause
-    and release again. If you must go back, first take the permission `helpdesk.search` from the staff roles
-    that do not need it.
+    and release again. If you must go back, first remove `s3:GetObject` on `files/*` from the role of the
+    admin group: then no file of a candidate opens for anyone in the console, and the official PDF also does
+    not open there. Give the right back after the repaired release. To take away the permission
+    `helpdesk.search` is not sufficient: a super admin always has it.
 
 ## Source control
 

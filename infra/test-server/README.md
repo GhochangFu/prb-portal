@@ -210,7 +210,7 @@ hour and 15 in 1 day.
 ## Other operations
 
 - **New version of the software:** change `IMAGE_TAG` in `settings/compose.env`, then `prb pull`, the
-  `migrate` command of step 2, and `prb up -d`.
+  `migrate` command of step 2, and `prb up -d`. On a server from before R1-173, do the next point first.
 - **The virus scan (R1-173):** this server has no virus scan, so `api-admin.env` must have `FILES_SCAN=off`. A
   server that was made before R1-173 has no such line. Add it **before** `prb up -d`, or the admin group does
   not start:

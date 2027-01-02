@@ -356,14 +356,16 @@ Staff open a file of a candidate only after a clean scan. The portal reads the r
 
 1. Turn on GuardDuty Malware Protection for S3 for the files bucket, **with the option to tag the scanned
    objects**. Do this before the first upload: AWS scans only new objects.
-2. Scan the whole bucket. To scan less, use the prefix of the uploaded files. The draft PDFs
-   (`draft-documents/`) come from our worker, and no member of staff opens them in the helpdesk.
+2. Scan the whole bucket. To scan less, use the prefix `files/` (the uploads of the candidates and the
+   official PDFs). Our worker makes the files of the other prefixes. With a wrong prefix no file opens for staff.
 3. Give the GuardDuty role the rights of the AWS guide. If the bucket uses a customer key, the role also
    needs rights on that key.
-4. No role of the portal gets `s3:PutObjectTagging`, `s3:PutObjectVersionTagging` or
-   `s3:DeleteObjectTagging`. Add a bucket policy that refuses these rights to all other roles for the key
-   `GuardDutyMalwareScanStatus`. The AWS guide has the statement `OnlyGuardDutyCanTagScanStatus`; add
-   `s3:PutObjectVersionTagging` to it.
+4. No role of the portal gets a right to write or delete tags. Add 2 `Deny` statements to the bucket policy,
+   each for all roles except the GuardDuty role:
+   - The statement `OnlyGuardDutyCanTagScanStatus` of the AWS guide (`s3:PutObjectTagging` for the key
+     `GuardDutyMalwareScanStatus`). Add `s3:PutObjectVersionTagging` to its actions.
+   - `s3:DeleteObjectTagging` and `s3:DeleteObjectVersionTagging`, with no condition on the key: a request that
+     deletes tags names no key.
 
 > **Warning:** do **not** use the other statement of the AWS guide, `NoReadUnlessClean`. It also refuses the
 > portal and the worker: a candidate cannot confirm an upload, and the print copies and the PDFs stop.
@@ -394,12 +396,12 @@ Staff open a file of a candidate only after a clean scan. The portal reads the r
 
 ### 5.6 IAM task roles
 
-| Service                                | Permissions                                                                                                                                                                                                                                                   |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `api-candidate`                        | `s3:GetObject`, `s3:PutObject` on the files bucket                                                                                                                                                                                                            |
-| `api-admin`                            | The same, and `s3:GetObjectTagging` and `s3:GetObjectVersion` (R1-173). `PutObject` is for the official PDF of an advertisement                                                                                                                               |
-| `worker`                               | The same on the files bucket, and `s3:DeleteObject` only on `draft-documents/*` (R1-153). On the audit bucket: `s3:PutObject`, `s3:PutObjectRetention`, `s3:GetObject`, `s3:GetObjectVersion`, `s3:ListBucketVersions`, `s3:GetBucketObjectLockConfiguration` |
-| `otp`, `portal`, `console`, `recorder` | None                                                                                                                                                                                                                                                          |
+| Service                                | Permissions                                                                                                                                                                                                                                                                         |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `api-candidate`                        | `s3:GetObject`, `s3:PutObject` on the files bucket                                                                                                                                                                                                                                  |
+| `api-admin`                            | `s3:GetObject`, `s3:PutObject`, `s3:GetObjectTagging` and `s3:GetObjectVersion` (R1-173). `PutObject` is for the official PDF of an advertisement                                                                                                                                   |
+| `worker`                               | `s3:GetObject`, `s3:PutObject` on the files bucket, and `s3:DeleteObject` only on `draft-documents/*` (R1-153). On the audit bucket: `s3:PutObject`, `s3:PutObjectRetention`, `s3:GetObject`, `s3:GetObjectVersion`, `s3:ListBucketVersions`, `s3:GetBucketObjectLockConfiguration` |
+| `otp`, `portal`, `console`, `recorder` | None                                                                                                                                                                                                                                                                                |
 
 `api-admin` needs the 2 rights on tags and versions for the malware scan (R1-173). Give both, also when the
 bucket has no versioning now: with versioning, the link names the version. Without the first right no file
@@ -775,8 +777,10 @@ If `create-drive` stops halfway and leaves the state `creating`, do not edit the
 **Roll back when** health checks fail, or server errors stay above 1% for 5 minutes.
 
 1. Return the services to the previous task definition, in the reverse order. **Exception:** a release before
-   R1-173 does not read the malware scan, so staff can open each file. Repair and release again, or first
-   take away the permission `helpdesk.search`.
+   R1-173 does not read the malware scan, so staff can open each file. Repair and release again. If you must
+   go back, first remove `s3:GetObject` on `files/*` from the role of `api-admin`. Then no file of a candidate and
+   no official PDF opens in the console. Give the right back after the repaired release. To take away
+   `helpdesk.search` is not sufficient: a super admin always has it.
 2. Leave the migration in place. The project rule is that migrations work with both the old and new code,
    and there is no down-migration. Check the README entry for exceptions.
 3. Do **not** restore the database to undo a release. That loses applications submitted since then.

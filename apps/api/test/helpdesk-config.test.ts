@@ -72,13 +72,7 @@ describe('TC-R1-25-66 the admin group needs the Aadhaar key ring', () => {
       ...notifyTestEnv(),
     };
     for (const env of [candidate, { ...candidate, FILES_SCAN: 'yes' }]) {
-      let names: readonly string[] = [];
-      try {
-        loadApiConfig(env);
-      } catch (error) {
-        names = (error as ConfigError).variables;
-      }
-      expect(names).not.toContain('FILES_SCAN');
+      expect(loadApiConfig(env).helpdesk).toBeUndefined();
     }
   });
 
