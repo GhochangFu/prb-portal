@@ -154,6 +154,7 @@ describe('migration 0003 on the databases of R1-03', () => {
             '0039_summary_edit_count',
             '0043_application_draft_pdf',
             '0045_read_view_answers',
+            '0046_read_file_records',
           ],
         },
       ],
@@ -255,7 +256,9 @@ describe('migration 0003 on the databases of R1-03', () => {
           r.name !== '0039_summary_edit_count' &&
           r.name !== '0043_application_draft_pdf' &&
           // R1-170: the view v_application is made again.
-          r.name !== '0045_read_view_answers',
+          r.name !== '0045_read_view_answers' &&
+          // R1-171: the read right on the file records.
+          r.name !== '0046_read_file_records',
       ),
     ).toEqual(historyBefore.drive);
 
