@@ -10,7 +10,7 @@ import { DRIVE_CODE_PATTERN } from '@prb/drives';
 import {
   FileStorageError,
   checkDeclared,
-  checkStoredBytes,
+  checkStoredFile,
   newObjectKey,
   newUploadId,
   type FileCheck,
@@ -100,7 +100,7 @@ export async function checkObject(
   const bytes = await store.read(row.objectKey, row.sizeBytes);
   if (bytes === undefined) return undefined;
   const sha256 = createHash('sha256').update(bytes).digest('base64');
-  return checkStoredBytes(
+  return checkStoredFile(
     slot.limits,
     { contentType: row.contentType, sha256: row.sha256 },
     bytes,
