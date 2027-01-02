@@ -153,7 +153,7 @@ export function testConfig(
     ...(group === 'admin'
       ? {
           staff: loadStaffConfig({ NODE_ENV: 'test', ...staffTestEnv() }),
-          helpdesk: { aadhaarKeys: loadAadhaarKeyRing({ ...adminTestEnv() }) },
+          helpdesk: { aadhaarKeys: loadAadhaarKeyRing({ ...adminTestEnv() }), filesScan: 'off' },
           staffOtp: loadOtpConfig({ NODE_ENV: 'test', ...notifyTestEnv() }),
         }
       : {}),

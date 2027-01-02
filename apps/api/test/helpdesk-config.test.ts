@@ -5,7 +5,7 @@ import { randomBytes } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { ConfigError } from '@prb/config';
 import { AadhaarKeyRing } from '@prb/profile';
-import { adminTestEnv, staffTestEnv } from '@prb/testing';
+import { accountTestEnv, adminTestEnv, notifyTestEnv, staffTestEnv } from '@prb/testing';
 import { describe, expect, it } from 'vitest';
 import { loadApiConfig } from '../src/config.js';
 
@@ -47,6 +47,39 @@ describe('TC-R1-25-66 the admin group needs the Aadhaar key ring', () => {
     const keyText = env.AADHAAR_ENC_KEYS.split(':')[1] ?? '';
     expect(keyText.length).toBeGreaterThan(30);
     expect(JSON.stringify(config)).not.toContain(keyText);
+  });
+
+  it('TC-R1-173-08 production needs FILES_SCAN in the admin group, and only there', () => {
+    const { FILES_SCAN, ...rest } = adminTestEnv();
+    expect(FILES_SCAN).toBe('off');
+    const production = { ...BASE, NODE_ENV: 'production', TRUST_PROXY_HOPS: '1' };
+    for (const env of [rest, { ...rest, FILES_SCAN: '' }, { ...rest, FILES_SCAN: 'yes' }]) {
+      const error = failure(() => loadApiConfig({ ...production, ...env }));
+      expect(error.variables).toEqual(['FILES_SCAN']);
+      expect(error.message).not.toContain('yes');
+    }
+    for (const value of ['off', 'required']) {
+      const config = loadApiConfig({ ...production, ...rest, FILES_SCAN: value });
+      expect(config.helpdesk?.filesScan).toBe(value);
+    }
+    expect(loadApiConfig({ ...BASE, ...rest }).helpdesk?.filesScan).toBe('off');
+    // The candidate group does not read the setting.
+    const candidate = {
+      ...production,
+      API_GROUP: 'candidate',
+      CENTRAL_DATABASE_URL: 'postgres://prb_app@localhost:5432/prb_central',
+      ...accountTestEnv(),
+      ...notifyTestEnv(),
+    };
+    for (const env of [candidate, { ...candidate, FILES_SCAN: 'yes' }]) {
+      let names: readonly string[] = [];
+      try {
+        loadApiConfig(env);
+      } catch (error) {
+        names = (error as ConfigError).variables;
+      }
+      expect(names).not.toContain('FILES_SCAN');
+    }
   });
 
   it('TC-R1-25-66 (b) no AADHAAR_ENC_KEYS gives a ConfigError that names it only', () => {
