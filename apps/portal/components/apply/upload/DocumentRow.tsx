@@ -20,12 +20,14 @@ import {
 import { captionIdOf, noteIdOf } from './DetailsRow';
 import { DocumentPreview } from '../files/DocumentPreview';
 import { DownloadButton } from './DownloadButton';
+import { EarlierButtons, EarlierText } from './EarlierDocument';
 import { shownFileName } from './file-name';
 import { fileRulesText } from './file-rules';
 import { fileSizeText } from './messages';
 import { neededBecauseOf } from './needed-because';
 import { fieldIdOf } from './slot';
 import { checkDocumentSource } from './source';
+import type { EarlierControl } from './useEarlierDocuments';
 import { useUpload, type UploadCalls, type UploadQueue } from './useUpload';
 
 export interface DocumentRowProps {
@@ -57,6 +59,8 @@ export interface DocumentRowProps {
   download?: boolean | undefined;
   /** The API calls of the edit window (R1-85). The default is the calls of the draft. */
   calls?: UploadCalls | undefined;
+  /** R1-172: the documents of an earlier application (only the upload step). */
+  earlier?: EarlierControl | undefined;
 }
 
 /** The file of a document with no file in the view: missing, with the limits of the document. */
@@ -83,10 +87,15 @@ function Cells(props: {
   action: ReactNode;
   /** A needed document with no file: the row has the dashed box (R1-96). */
   isMissing: boolean;
+  /** R1-172: the row offers a document of an earlier application. */
+  hasEarlier?: boolean;
 }): ReactElement {
   const { lang, form, document, headId, rulesId, status, action, isMissing } = props;
   return (
-    <tr data-state={isMissing ? 'missing' : undefined}>
+    <tr
+      data-state={isMissing ? 'missing' : undefined}
+      data-earlier={props.hasEarlier === true ? '' : undefined}
+    >
       <th scope="row" id={headId}>
         {document.label[lang]}
       </th>
@@ -190,7 +199,9 @@ function UploadRow(props: DocumentRowProps): ReactElement {
     setVersion,
   } = props;
   const { onChecked, onError, onBusy, onDownloadFailed, download = true, calls } = props;
-  const locked = props.locked === true;
+  const { earlier } = props;
+  // A copy runs: a new file waits, because the row starts again after the copy.
+  const locked = props.locked === true || earlier?.isBusy(document.slot) === true;
   const file = props.file ?? missingFileOf(document);
   const title = document.label[lang];
   const id = useId();
@@ -303,6 +314,28 @@ function UploadRow(props: DocumentRowProps): ReactElement {
     </label>
   );
 
+  const offer =
+    uploaded || upload.state === 'uploading' ? undefined : earlier?.offerOf(document.slot);
+  const earlierText =
+    offer === undefined ? null : (
+      <EarlierText lang={lang} form={form} document={document} offer={offer} />
+    );
+  const earlierButtons =
+    offer === undefined || earlier === undefined ? null : (
+      <EarlierButtons
+        lang={lang}
+        driveCode={driveCode}
+        document={document}
+        offer={offer}
+        control={earlier}
+      />
+    );
+  const earlierMessage = earlier?.messageOf(document.slot);
+  const chooseText = t(
+    lang,
+    offer === undefined ? 'upload.chooseFile' : 'upload.earlier.uploadNew',
+  );
+
   let status: ReactNode;
   let action: ReactNode = null;
   if (upload.state === 'uploading') {
@@ -330,16 +363,20 @@ function UploadRow(props: DocumentRowProps): ReactElement {
     );
   } else if (error !== undefined) {
     status = (
-      <p className="rb-error-msg" id={errorId}>
-        <Icon name="alert" />
-        <span>
-          <KeepUnits text={error} />
-        </span>
-      </p>
+      <>
+        <p className="rb-error-msg" id={errorId}>
+          <Icon name="alert" />
+          <span>
+            <KeepUnits text={error} />
+          </span>
+        </p>
+        {earlierText}
+      </>
     );
     action = (
       <>
-        {chooser(t(lang, 'upload.chooseFile'))}
+        {earlierButtons}
+        {chooser(chooseText)}
         {upload.state === 'error' && upload.canRetry ? (
           <button
             type="button"
@@ -386,8 +423,21 @@ function UploadRow(props: DocumentRowProps): ReactElement {
       </>
     );
   } else {
-    status = t(lang, 'upload.docs.notUploaded');
-    action = chooser(t(lang, 'upload.chooseFile'));
+    status =
+      earlierText === null && earlierMessage === undefined ? (
+        t(lang, 'upload.docs.notUploaded')
+      ) : (
+        <>
+          <p>{t(lang, 'upload.docs.notUploaded')}</p>
+          {earlierText}
+        </>
+      );
+    action = (
+      <>
+        {earlierButtons}
+        {chooser(chooseText)}
+      </>
+    );
   }
 
   return (
@@ -397,7 +447,20 @@ function UploadRow(props: DocumentRowProps): ReactElement {
       document={document}
       headId={headId}
       rulesId={rulesId}
-      status={status}
+      status={
+        earlierMessage === undefined || uploaded || upload.state === 'uploading' ? (
+          status
+        ) : (
+          <>
+            {status}
+            <p className="rb-error-msg">
+              <Icon name="alert" />
+              <span>{earlierMessage}</span>
+            </p>
+          </>
+        )
+      }
+      hasEarlier={offer !== undefined}
       action={
         <div
           id={fieldIdOf(document.slot)}

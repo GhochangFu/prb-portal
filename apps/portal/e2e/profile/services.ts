@@ -156,6 +156,8 @@ async function start(
     PUBLIC_DRIVES_CACHE_SECONDS: '0',
     PUBLIC_DRIVES_IP_LIMIT: '1000',
     PORTAL_ORIGIN: E2E_ORIGIN,
+    // R1-172: only 1 drive offers the documents of an earlier application.
+    REUSE_DOCUMENTS_DRIVES: 't_reuse_2022',
   };
   // The settings of the bot check of O. C reads the same env.
   const botCheck = loadBotCheckConfig(env);

@@ -451,6 +451,117 @@ export async function confirmUpload(
   }
 }
 
+/** A document of an earlier application that the draft can use (R1-172). */
+export interface EarlierOffer {
+  slot: string;
+  applicationNo: string;
+  contentType: string;
+  details: Record<string, unknown>;
+}
+
+const EARLIER_REFUSALS = [
+  'earlier_document_changed',
+  'draft_changed',
+  'drive_not_open',
+  'application_submitted',
+  'too_many_uploads',
+] as const;
+
+export type EarlierUseResult =
+  | { status: 'ok'; view: DraftView }
+  | { status: 'refused'; code: (typeof EARLIER_REFUSALS)[number] }
+  | { status: 'gone' } // the document cannot be used: 404 or 422
+  | { status: 'unauthorized' }
+  | { status: 'unavailable' }
+  | { status: 'network' }
+  | { status: 'failed' };
+
+const earlierPath = (driveCode: string): string => `${draftPath(driveCode)}/earlier-documents`;
+
+/** GET .../earlier-documents: the documents, or [] for each error (the page shows no box). */
+export async function loadEarlierDocuments(driveCode: string): Promise<EarlierOffer[]> {
+  try {
+    const res = await fetch(earlierPath(driveCode), {
+      credentials: 'same-origin',
+      cache: 'no-store',
+    });
+    if (res.status !== 200) return [];
+    const answer = await errorOf(res);
+    if (!isObject(answer) || !Array.isArray(answer.documents)) return [];
+    return answer.documents.flatMap((item: unknown): EarlierOffer[] => {
+      if (!isObject(item) || !isObject(item.details)) return [];
+      const { slot, applicationNo, contentType, details } = item;
+      return typeof slot === 'string' &&
+        typeof applicationNo === 'string' &&
+        typeof contentType === 'string'
+        ? [{ slot, applicationNo, contentType, details }]
+        : [];
+    });
+  } catch {
+    return [];
+  }
+}
+
+/** GET .../earlier-documents/<slot>/link: the read link and the number of its application. */
+export async function loadEarlierLink(
+  driveCode: string,
+  slot: string,
+): Promise<{ url: string; applicationNo: string } | 'gone' | undefined> {
+  try {
+    const res = await fetch(`${earlierPath(driveCode)}/${encodeURIComponent(slot)}/link`, {
+      credentials: 'same-origin',
+      cache: 'no-store',
+    });
+    if (res.status === 404) return 'gone';
+    if (res.status !== 200) return undefined;
+    const answer = await errorOf(res);
+    return isObject(answer) &&
+      typeof answer.url === 'string' &&
+      typeof answer.applicationNo === 'string'
+      ? { url: answer.url, applicationNo: answer.applicationNo }
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** POST .../earlier-documents/<slot>/use: the file and its details go into the draft. */
+export async function applyEarlierDocument(
+  driveCode: string,
+  slot: string,
+  body: { version: number; applicationNo: string },
+): Promise<EarlierUseResult> {
+  let res: Response;
+  try {
+    res = await fetch(`${earlierPath(driveCode)}/${encodeURIComponent(slot)}/use`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ version: body.version, applicationNo: body.applicationNo }),
+      credentials: 'same-origin',
+      cache: 'no-store',
+    });
+  } catch {
+    return { status: 'network' };
+  }
+  try {
+    if (res.status === 401) return { status: 'unauthorized' };
+    const answer = await errorOf(res);
+    if (res.status === 200) {
+      const view = parseDraftView(answer);
+      return view === null ? { status: 'failed' } : { status: 'ok', view };
+    }
+    if (res.status === 404 || res.status === 422) return { status: 'gone' };
+    if (res.status === 409 || res.status === 429) {
+      const code = refusalOf(answer, EARLIER_REFUSALS);
+      if (code !== undefined) return { status: 'refused', code };
+    }
+    if (isUnavailable(res.status, answer)) return { status: 'unavailable' };
+    return { status: 'failed' };
+  } catch {
+    return { status: 'failed' };
+  }
+}
+
 const FILE_LOAD_TIMEOUT_MS = 30_000;
 
 /**

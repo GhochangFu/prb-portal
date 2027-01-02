@@ -22,6 +22,7 @@ import { type AadhaarKeyRing, loadAadhaarKeyRing } from '@prb/profile';
 import { loadStaffConfig, type StaffConfig } from '@prb/staff';
 import { loadTelemetryConfig, type TelemetryConfig } from '@prb/telemetry';
 import { z } from 'zod';
+import { loadReuseConfig, type ReuseConfig } from './application/reuse-config.js';
 
 export interface CandidateConfig {
   otp: OtpConfig;
@@ -52,6 +53,7 @@ export interface CandidateConfig {
   // R1-153: the draft PDF before the submit. fallback: necessary, with a way out when no PDF can be
   // made. required: no way out. off: not necessary.
   draftPdf: 'fallback' | 'required' | 'off'; // default fallback
+  reuseDocuments: ReuseConfig; // R1-172: the documents of an earlier application, default off
   // AADHAAR_ENC_KEYS and AADHAAR_ENC_ACTIVE_KEY_ID. JSON.stringify and inspect show only the key
   // IDs.
   aadhaarKeys: AadhaarKeyRing;
@@ -180,6 +182,7 @@ export function loadApiConfig(env: NodeJS.ProcessEnv): ApiConfig {
   }
   names.push(...namesOf(() => loadOtpConfig(env)));
   names.push(...namesOf(() => loadBotCheckConfig(env)));
+  names.push(...namesOf(() => loadReuseConfig(env)));
   names.push(...keyRingNames(env));
   names.push(...namesOf(() => loadTelemetryConfig(env)));
   if (names.length > 0 || !result.success) throw new ConfigError(names);
@@ -210,6 +213,7 @@ export function loadApiConfig(env: NodeJS.ProcessEnv): ApiConfig {
       publicDrivesIpLimit: s.PUBLIC_DRIVES_IP_LIMIT,
       publicDrivesCacheSeconds: s.PUBLIC_DRIVES_CACHE_SECONDS,
       draftPdf: s.DRAFT_PDF,
+      reuseDocuments: loadReuseConfig(env),
       aadhaarKeys: loadAadhaarKeyRing(env),
     },
     telemetry: loadTelemetryConfig(env),

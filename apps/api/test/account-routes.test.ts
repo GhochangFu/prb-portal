@@ -85,6 +85,10 @@ const ALL_ROUTES = [
   'POST /candidate/v1/drives/:driveCode/application/files',
   'POST /candidate/v1/drives/:driveCode/application/files/:uploadId/confirm',
   'GET /candidate/v1/drives/:driveCode/application/files/:slot/link',
+  // R1-172: the documents of an earlier application: the list, the read link and the copy.
+  'GET /candidate/v1/drives/:driveCode/application/earlier-documents',
+  'GET /candidate/v1/drives/:driveCode/application/earlier-documents/:slot/link',
+  'POST /candidate/v1/drives/:driveCode/application/earlier-documents/:slot/use',
   // R1-16: the final submit; the other methods of the submit path give 404 after the guard.
   'POST /candidate/v1/drives/:driveCode/application/submit',
   'GET /candidate/v1/drives/:driveCode/application/submit',
@@ -269,7 +273,7 @@ describe('the routes of the candidate group', () => {
 
     const routes = routesOf(c.app);
     expect(routes).toEqual(ALL_ROUTES);
-    expect(routes).toHaveLength(125); // R1-153: 20 of the draft PDF
+    expect(routes).toHaveLength(128); // R1-172: 3 of the earlier documents
     // Only the Aadhaar route of the profile has aadhaar in its path, and it is not public (below).
     expect(routes.filter((route) => /aadhaar/i.test(route))).toEqual([
       'PUT /candidate/v1/profile/aadhaar',

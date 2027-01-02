@@ -60,6 +60,7 @@ import {
   type ProfileFormValues,
   type SectionCheck,
   auditValuesOf,
+  effectiveValues,
   type DeclarationChange,
   type DeclarationId,
   type PaymentState,
@@ -78,6 +79,7 @@ import {
 import { CodedHttpException, LOGGER, requestIdOf } from '@prb/http';
 import type { RuleConfig } from '@prb/rules';
 import type { Request } from 'express';
+import { sql } from 'kysely';
 import type { Logger } from 'pino';
 import type { AccountRuntime } from '../account/account.runtime.js';
 import { sessionAccountOf, sessionOf } from '../account/request.js';
@@ -92,7 +94,7 @@ import {
   DriveUnavailableError,
   type DriveDb,
 } from './drive-connections.provider.js';
-import { readApplication } from './application.store.js';
+import { readApplication, type ApplicationRow } from './application.store.js';
 import { DeclarationTextsHolder } from './declaration-texts.provider.js';
 import { readCurrentDrive, readDriveVersion, type CurrentDrive } from './drive-reader.js';
 import {
@@ -102,7 +104,7 @@ import {
   updateDraft,
   type DraftRow,
 } from './draft.store.js';
-import { readCheckedFiles } from './file.store.js';
+import { readCheckedFiles, type FileRow } from './file.store.js';
 import { parseSnapshot, snapshotFactsOf } from './snapshot.js';
 import { DECLARATION_TEXT_VERSIONS, DRIVE_CONNECTIONS } from './tokens.js';
 
@@ -198,6 +200,17 @@ export interface SubmittedFacts {
   edited: boolean;
 }
 
+/** R1-172: the submitted application of the account in an earlier drive. */
+export interface SubmittedSource {
+  applicationNo: string;
+  submittedAt: Date;
+  /** The rules of the version of the application. */
+  rules: RuleConfig;
+  /** The effective values of the application. */
+  values: Readonly<Record<string, unknown>>;
+  files: FileRow[];
+}
+
 // The draft of the account of a request (planner decision P7).
 export interface DraftContext {
   account: CandidateAccount;
@@ -233,11 +246,14 @@ class VersionMoved extends Error {
 // The Retry-After of a drive database that does not answer (R1-14 review nit 1).
 const DRIVE_RETRY_SECONDS = 30;
 
+// The time limit of each query in an earlier drive (R1-172), in milliseconds.
+const SOURCE_TIMEOUT = '2000';
+
 // The check of migration 0007 that limits field_values to 64 KiB (R1-14 review).
 const SIZE_CHECK = 'application_draft_field_values_size';
 
 // A save that makes the stored values larger than the limit: the database refuses it (23514).
-function isTooLarge(error: unknown): boolean {
+export function isTooLarge(error: unknown): boolean {
   if (typeof error !== 'object' || error === null) return false;
   const { code, constraint } = error as { code?: unknown; constraint?: unknown };
   return code === '23514' && constraint === SIZE_CHECK;
@@ -784,9 +800,63 @@ export class ApplicationDraftService {
     );
   }
 
+  /**
+   * R1-172: the submitted application of the account in another drive, with its checked files, from
+   * 1 snapshot of that drive. undefined: the drive is not on the server or not ready, or it has no
+   * application of the account, or the application is cancelled. Each other failure is an error: the
+   * caller must not think that there is no application. It reads only; each query has a time limit.
+   */
+  async submittedSource(
+    req: Request,
+    driveCode: string,
+    candidateId: string,
+  ): Promise<SubmittedSource | undefined> {
+    const current = await readCurrentDrive(this.runtime.db, driveCode);
+    // The newest application can be in this drive.
+    if (!current.ok && current.unreadable !== undefined) {
+      throw new Error('the drive configuration is not readable');
+    }
+    const found = await Promise.resolve()
+      .then(() => this.driveOf(req, driveCode, current))
+      .then(async (drive) => ({ drive, db: await this.driveDb(driveCode) }))
+      .catch((error: unknown) => {
+        if (error instanceof HttpException) return undefined;
+        throw error;
+      });
+    if (found === undefined) return undefined;
+    const { drive, db } = found;
+    const stored = await db
+      .transaction()
+      .setIsolationLevel('repeatable read')
+      .setAccessMode('read only')
+      .execute(async (trx) => {
+        await sql`select set_config('lock_timeout', ${SOURCE_TIMEOUT}, true),
+          set_config('statement_timeout', ${SOURCE_TIMEOUT}, true)`.execute(trx);
+        const application = await readApplication(trx, candidateId);
+        if (application === undefined || application.state === 'cancelled') return undefined;
+        return { application, files: await readCheckedFiles(trx, candidateId) };
+      });
+    if (stored === undefined) return undefined;
+    const read = await this.submittedOf(req, drive, db, candidateId, stored.application);
+    const { rules } = read.drive;
+    return {
+      applicationNo: stored.application.applicationNo,
+      submittedAt: stored.application.submittedAt,
+      rules,
+      values: effectiveValues(rules, read.fieldValues, read.profile).effective,
+      files: stored.files,
+    };
+  }
+
   // The reads of a submitted application: the row, the drive at its version, the snapshot.
-  private async submittedOf(req: Request, current: Drive, db: DriveDb, candidateId: string) {
-    const application = await readApplication(db, candidateId);
+  private async submittedOf(
+    req: Request,
+    current: Drive,
+    db: DriveDb,
+    candidateId: string,
+    known?: ApplicationRow,
+  ) {
+    const application = known ?? (await readApplication(db, candidateId));
     if (application === undefined) throw new Error('the application is not stored');
     const drive = await this.versionDrive(req, current, application.configVersion);
     const snapshot = parseSnapshot(application.profileSnapshot);

@@ -128,6 +128,7 @@ describe('the sources of the uploads', () => {
     const files = [
       'apps/api/src/application/application-files.service.ts',
       'apps/api/src/application/application-edit-files.service.ts',
+      'apps/api/src/application/earlier-documents.service.ts',
       'apps/api/src/application/file-upload.ts',
       ...sourcesOf('packages/files/src/jobs'),
       'apps/worker/src/processors/file-print.processor.ts',

@@ -467,6 +467,12 @@ export function logTexts(): { lines: string[]; spans: string[] } {
   return { lines: apps.flatMap((app) => app.logs.lines), spans: memory.spans.map(spanText) };
 }
 
+/** The text without the route name `earlier-documents/` (R1-172): the line of the start that names
+ *  the route is not the key `documents/…` of a file. */
+export function withoutRouteName(text: string): string {
+  return text.replaceAll('/application/earlier-documents/', '/application/');
+}
+
 // Registers the hooks of the test file (see useDraftWorld).
 export function useFilesWorld(options: { queueRedis?: 'own' | 'same' } = {}): () => ProfileWorld {
   const saved: Record<string, string | undefined> = {};

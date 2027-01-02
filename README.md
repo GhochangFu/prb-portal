@@ -1900,6 +1900,8 @@ above a limit, a login without a solution gets `428` before any account is read.
 | `PUBLIC_DRIVES_IP_LIMIT`          | 1 to 100000. Default 120. Requests of 1 IP address to the 2 public routes of the drives (R1-97, R1-103) in 60 seconds.                                                                                                                                                                   |
 | `PUBLIC_DRIVES_CACHE_SECONDS`     | 0 to 300. Default 60. The life of the facts of the 2 public routes in the memory of 1 API process. 0: no cache.                                                                                                                                                                          |
 | `DRAFT_PDF`                       | `fallback` (default), `required` or `off`. The draft PDF before the final submit (R1-153). `fallback`: necessary, but the candidate can check the preview page when no PDF can be made. `required`: no such way. `off`: no draft PDF and no check.                                       |
+| `REUSE_DOCUMENTS_DRIVES`          | Default empty: no drive. The codes of the drives that offer the documents of an earlier application (R1-172), with a comma between them. Candidate group only. A change needs a restart.                                                                                                 |
+| `REUSE_DOCUMENTS_NEVER`           | Default empty. The IDs of more documents that are always new, with a comma between them. `noc_certificate` is always in the list.                                                                                                                                                        |
 | `OTP_DIRECTORY_DATABASE_URL`      | Required for the OTP service. `postgres://` or `postgresql://` URL of the login `prb_otp_dir`. OTP service only.                                                                                                                                                                         |
 | `AADHAAR_ENC_KEYS`                | Required (the candidate group and the admin group). From the secret manager. The Aadhaar keys: `<id>:<base64>,...`. Each ID is 1 to 16 of `a-z` and `0-9`; each key is 32 bytes.                                                                                                         |
 | `AADHAAR_ENC_ACTIVE_KEY_ID`       | Required (the candidate group and the admin group). The ID of the key that encrypts a new Aadhaar number (the admin group only decrypts). It must be an ID of `AADHAAR_ENC_KEYS`.                                                                                                        |
@@ -3095,6 +3097,58 @@ the application decide it. There is no new setting and no new table.
 - The checks of the edit (state, window, count, version) and the limits of R1-15 apply. The upload has
   no OTP: a file alone does not change the application. The save still needs the 2 OTPs.
 - The 2 routes write the audit events of R1-15 with the number of the edit.
+
+### The documents of an earlier application (R1-172)
+
+A candidate can use a document of an earlier submitted application, with its details, in the draft of
+another drive: 1 press for each document. The API copies the file and the details into the draft.
+After that, the 2 applications have no link: a change of one never changes the other. There is no
+migration and no central document library.
+
+The switch is `REUSE_DOCUMENTS_DRIVES`. For a drive that is not in the list, the list of the offers is
+empty, the 2 other routes give `404`, and the API reads no other drive.
+
+**Which document is offered.** All these rules are necessary:
+
+- The application is of the same account, in another drive, submitted and not cancelled. The newest
+  one that passes the rules counts, for each document.
+- The draft needs the document, and it has no file for it yet. The photo, the signature, `noc_certificate` and the IDs
+  of `REUSE_DOCUMENTS_NEVER` are always new.
+- The 2 drive files have the same document ID, the same details and the same answers that make the document
+  necessary (for example the same category).
+- The details pass the rules of the new drive, also its date rules. The file passes its limits.
+
+| Route (`/candidate/v1/drives/<code>/application/...`) | Answer                                                                            |
+| ----------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `GET earlier-documents`                               | `documents`: the slot, the application number, the type, the size and the details |
+| `GET earlier-documents/<slot>/link`                   | A short read link for "View", and the application number                          |
+| `POST earlier-documents/<slot>/use`                   | The draft view after the copy. The body: `version` and `applicationNo`            |
+
+| Error                        | Status | Meaning                                                                   |
+| ---------------------------- | ------ | ------------------------------------------------------------------------- |
+| `earlier_document_not_found` | 404    | The switch is off, or no application has this document for the draft      |
+| `earlier_document_changed`   | 409    | A newer application has the document: the candidate must look at it again |
+| `file_invalid`               | 422    | The stored file is missing or is not the file of the record               |
+| `drive_unavailable`          | 503    | An earlier drive did not answer in 2 seconds                              |
+
+The other errors are those of the upload (`draft_changed`, `drive_not_open`, `application_submitted`,
+`too_many_uploads`, `storage_unavailable`). When 1 earlier drive does not answer, or the candidate has
+more than 10 earlier drives, the page shows no offer: the newest document is not known. An offer can come a short time after the submit of the earlier
+application, because the API finds the drives in `candidate_summary`.
+
+A copy counts as 1 upload for `UPLOAD_LINKS_PER_HOUR`, also when it loses a race. It writes the 2 audit events of an
+upload: `application.file_link_issued`, then `application.file_added` with the source (the drive code and
+the upload ID). No log line has a path, a link,
+a checksum or a detail.
+
+**Before the switch of a drive.** Examine the drive files of the new and the earlier drives:
+
+1. The same document has the same ID, and its details have the same IDs and the same types. If not, the page shows
+   no offer for this document.
+2. The No Objection Certificate has the ID `noc_certificate`. If not, put its ID in
+   `REUSE_DOCUMENTS_NEVER`. The API cannot find a typing error in this setting, so look at the page after the start.
+3. The new drive has the date rules of the EWS certificate and of the renewed OBC certificate. Without
+   a date rule, the page also offers an old certificate.
 
 ### The migrations `0039_summary_edit_count` (R1-84, R1-86)
 
@@ -6180,6 +6234,12 @@ distinct from 0) <> (payment_state is not distinct from 'not_required')`. A PRB 
 34. **The deployment of R1-171 (the file records for the read role).** Run `pnpm --filter @prb/db migrate`
     (drive `0046_read_file_records`), outside the application window of each drive. It gives 1 right and
     changes no data. Any order with the release is correct: no service uses the right.
+
+35. **The deployment of R1-172 (the documents of an earlier application).** No migration. Update the API
+    first, then the portal. The switch is off: no page changes. To turn it on, do the 3 checks of "The documents of
+    an earlier application (R1-172)", put the code of the drive in `REUSE_DOCUMENTS_DRIVES`, and start the candidate
+    group again. To go back, remove the code and start the group again; the copied files stay with their
+    applications.
 
 ## Source control
 

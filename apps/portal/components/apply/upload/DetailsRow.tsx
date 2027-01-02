@@ -16,6 +16,8 @@ export interface DetailInputs {
   errors: readonly ShownError[];
   /** A new number: the inputs mount again with the values of the server. */
   epoch: number;
+  /** R1-172: the count of the copies of each document: its inputs mount again after a copy. */
+  copies?: ReadonlyMap<string, number> | undefined;
 }
 
 /** The id of the note (R1-169): the chooser of the row names it. */
@@ -64,7 +66,7 @@ export function DetailsRow({
           <DetailsList lang={lang} view={view} document={document} />
         ) : (
           <DetailFields
-            key={inputs.epoch}
+            key={`${String(inputs.epoch)}:${String(inputs.copies?.get(document.slot) ?? 0)}`}
             lang={lang}
             view={view}
             document={document}

@@ -50,6 +50,8 @@ export interface DetailsControl {
   broken: () => BrokenRule[];
   /** The queue of the page; each task first saves the typed values. */
   queue: UploadQueue;
+  /** As queue, but the task does not run when the save failed (R1-172). */
+  queueIfSaved: UploadQueue;
 }
 
 const REQUIRED = 'required';
@@ -63,8 +65,10 @@ export function useDetails(options: {
   setVersion: (next: number) => void;
   /** The errors of the server for the typed values. */
   onInvalid: (errors: ShownError[]) => void;
+  /** R1-172: the count of the copied documents: a copy changes the details of its document. */
+  copies: number;
 }): DetailsControl {
-  const { lang, view, form, queue, versionOf, setVersion, onInvalid } = options;
+  const { lang, view, form, queue, versionOf, setVersion, onInvalid, copies } = options;
   const router = useRouter();
   const announce = useAnnounce();
   const section = detailsSectionOf(view);
@@ -124,6 +128,16 @@ export function useDetails(options: {
     const slots = next.result.requiredDocuments.map((id) => `document.${id}`);
     if (slots.join() !== needed.join()) setNeeded(slots);
   };
+
+  // After a copy the inputs of its document have new values: the rules run on them, so that a
+  // document that a copied date makes necessary shows at once.
+  const recheck = useRef(onChange);
+  useEffect(() => {
+    recheck.current = onChange;
+  });
+  useEffect(() => {
+    if (copies > 0) recheck.current();
+  }, [copies]);
 
   const check = (): ShownError[] => {
     const next = evaluate();
@@ -226,6 +240,14 @@ export function useDetails(options: {
     [queue],
   );
 
+  const queueIfSaved = useCallback<UploadQueue>(
+    (task) =>
+      queue(async () => {
+        if (await latest.current().catch(() => false)) await task();
+      }),
+    [queue],
+  );
+
   const active = section !== null;
   return {
     active,
@@ -244,6 +266,7 @@ export function useDetails(options: {
     save,
     broken: () => brokenRulesOf(lang, judged.current),
     queue: active ? queueWithSave : queue,
+    queueIfSaved: active ? queueIfSaved : queue,
   };
 }
 

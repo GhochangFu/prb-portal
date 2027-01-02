@@ -80,11 +80,24 @@ export const UPLOAD_ID_PATTERN = /^[a-z2-7]{26}$/;
 // The largest version of a draft (integer of PostgreSQL).
 const MAX_VERSION = 2147483647;
 
+function isVersion(value: unknown): value is number {
+  return Number.isInteger(value) && Number(value) >= 1 && Number(value) <= MAX_VERSION;
+}
+
 /** Exactly { version: integer >= 1 }, else null. */
 export function parseConfirmBody(body: unknown): { version: number } | null {
   if (!isRecord(body) || !hasExactKeys(body, ['version'])) return null;
   const { version } = body;
-  if (typeof version !== 'number' || !Number.isInteger(version)) return null;
-  if (version < 1 || version > MAX_VERSION) return null;
-  return { version };
+  return isVersion(version) ? { version } : null;
+}
+
+// The longest application number that a body can name.
+const MAX_APPLICATION_NO = 40;
+
+/** R1-172: exactly { version, applicationNo }, else null. */
+export function parseUseBody(body: unknown): { version: number; applicationNo: string } | null {
+  if (!isRecord(body) || !hasExactKeys(body, ['version', 'applicationNo'])) return null;
+  const applicationNo = textOf(body.applicationNo, MAX_APPLICATION_NO);
+  const { version } = body;
+  return applicationNo === undefined || !isVersion(version) ? null : { version, applicationNo };
 }

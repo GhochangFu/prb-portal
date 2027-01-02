@@ -7,7 +7,18 @@ import { HTML, PDF, sha } from '@prb/files/test-support';
 import { driveDb } from '@prb/test-world';
 import { describe, expect, it } from 'vitest';
 import { useAcceptance } from './audit-acceptance-world.js';
+import { detailsOf } from './certificates-world.js';
 import { DECL, untick } from './declaration-world.js';
+import {
+  P_SC,
+  SC,
+  TO,
+  applicant,
+  copyEarlier,
+  earlierLink,
+  earlierWorld,
+  offersOf,
+} from './earlier-documents-world.js';
 import { editUpload, TO_O } from './edit-files-world.js';
 import {
   DDOC,
@@ -122,6 +133,19 @@ describe('the functions of the application in the audit log', () => {
     await clearCache(c);
     const res = await c.send('get', `/candidate/v1/public/advertisements/${DRIVE}/official-pdf`);
     expect(res.status, res.text).toBe(200);
+  });
+
+  it('TC-R1-172-21 (audit) a document of an earlier application: the list, the view and the copy', async () => {
+    const w = world();
+    const c = await earlierWorld(w);
+    const details = detailsOf('sc', '2020-01-02');
+    const made = await applicant(w, c, P_SC, details, ['madhyamik', 'sc_certificate']);
+    expect((await start(c, made.cookie, TO)).status).toBe(201);
+    expect(await offersOf(c, made.cookie)).toHaveLength(2);
+    expect((await earlierLink(c, made.cookie, SC)).status).toBe(200);
+    const body = { version: 1, applicationNo: made.applicationNo };
+    const used = await copyEarlier(c, made.cookie, SC, body);
+    expect(used.status, used.text).toBe(200);
   });
 
   it('TC-R1-36-06 (e) the draft PDF: the request, the read, the open and the tick', async () => {
