@@ -58,6 +58,9 @@ describe('api image', () => {
       // TRUST_PROXY_HOPS has no default in production (R1-46): no proxy in this test.
       '-e',
       'TRUST_PROXY_HOPS=0',
+      // FILES_SCAN has no default in production (R1-173). Only the admin group reads it.
+      '-e',
+      'FILES_SCAN=off',
       '-e',
       `API_GROUP=${group}`,
       '-e',

@@ -189,25 +189,27 @@ browser test and, for the session warning tests of the console, the calls and pa
    pnpm --filter worker dev:sms-log
    ```
 
-   **File uploads (R1-15).** The candidate group and the worker read 10 settings. `.env.example`
+   **File uploads (R1-15).** The candidate group and the worker read the first 10 settings. `.env.example`
    has the values of the dev stack; the 2 keys there are fake.
 
-   | Variable                     | Default                                     | Values                                                                                          |
-   | ---------------------------- | ------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-   | `FILES_S3_BUCKET`            | none (required)                             | The bucket of the files. Dev stack: `prb-dev`.                                                  |
-   | `FILES_S3_ENDPOINT`          | not set: AWS S3                             | The origin of the store for the API and the worker (no path). Dev: `http://localhost:9000`.     |
-   | `FILES_S3_PUBLIC_ENDPOINT`   | none (required)                             | The origin of the store that the browser uses (the signed links). Dev: `http://localhost:9000`. |
-   | `FILES_S3_REGION`            | none (required)                             | The region of the bucket.                                                                       |
-   | `FILES_S3_ACCESS_KEY_ID`     | not set: the default credentials of the SDK | Set it with `FILES_S3_SECRET_ACCESS_KEY` (both or none).                                        |
-   | `FILES_S3_SECRET_ACCESS_KEY` | not set: the default credentials of the SDK | Set it with `FILES_S3_ACCESS_KEY_ID` (both or none).                                            |
-   | `UPLOAD_LINK_TTL_SECONDS`    | `300`                                       | 1 to 900. Seconds that an upload link works.                                                    |
-   | `READ_LINK_TTL_SECONDS`      | `60`                                        | 1 to 300. Seconds that a read link (the preview of a file) works.                               |
-   | `UPLOAD_CONFIRM_TTL_SECONDS` | `1800`                                      | 60 to 86400. Seconds after the link in which the browser can confirm the upload.                |
-   | `UPLOAD_LINKS_PER_HOUR`      | `60`                                        | 1 to 1000. Upload links for 1 candidate and 1 drive in 1 hour.                                  |
+   | Variable                     | Default                                             | Values                                                                                                                      |
+   | ---------------------------- | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+   | `FILES_S3_BUCKET`            | none (required)                                     | The bucket of the files. Dev stack: `prb-dev`.                                                                              |
+   | `FILES_S3_ENDPOINT`          | not set: AWS S3                                     | The origin of the store for the API and the worker (no path). Dev: `http://localhost:9000`.                                 |
+   | `FILES_S3_PUBLIC_ENDPOINT`   | none (required)                                     | The origin of the store that the browser uses (the signed links). Dev: `http://localhost:9000`.                             |
+   | `FILES_S3_REGION`            | none (required)                                     | The region of the bucket.                                                                                                   |
+   | `FILES_S3_ACCESS_KEY_ID`     | not set: the default credentials of the SDK         | Set it with `FILES_S3_SECRET_ACCESS_KEY` (both or none).                                                                    |
+   | `FILES_S3_SECRET_ACCESS_KEY` | not set: the default credentials of the SDK         | Set it with `FILES_S3_ACCESS_KEY_ID` (both or none).                                                                        |
+   | `UPLOAD_LINK_TTL_SECONDS`    | `300`                                               | 1 to 900. Seconds that an upload link works.                                                                                |
+   | `READ_LINK_TTL_SECONDS`      | `60`                                                | 1 to 300. Seconds that a read link (the preview of a file) works.                                                           |
+   | `UPLOAD_CONFIRM_TTL_SECONDS` | `1800`                                              | 60 to 86400. Seconds after the link in which the browser can confirm the upload.                                            |
+   | `UPLOAD_LINKS_PER_HOUR`      | `60`                                                | 1 to 1000. Upload links for 1 candidate and 1 drive in 1 hour.                                                              |
+   | `FILES_SCAN`                 | `off` in development and test; else none (required) | `off` or `required`. Admin group only. `required`: staff open a file of a candidate only after a clean virus scan (R1-173). |
 
    The candidate group reads the settings at the first file request. The admin group reads the same
-   settings at the first file link of the helpdesk search (R1-25); its storage login needs only
-   `s3:GetObject`. A missing or bad setting
+   settings at the first file link of the helpdesk search (R1-25). For this link, its storage login
+   needs `s3:GetObject` and, with `FILES_SCAN=required`, also `s3:GetObjectTagging` and
+   `s3:GetObjectVersion`. A missing or bad setting
    gives `503` `storage_unavailable` and 1 log line with the names of the settings, never a value.
    The worker makes the print copies of the photo and the signature (queue `file-print`; the sweep
    `file-print-sweep` adds a job for each checked file with no copy every 60 s). Without
@@ -320,7 +322,8 @@ too. The error names the setting, never the value:
 - `FILES_S3_ENDPOINT` and `FILES_S3_PUBLIC_ENDPOINT` must be `https:` addresses.
 
 The worker checks `FILES_S3_*` at its start. The API checks them at the first use of the file store: with a bad value it starts,
-and each file request gives `503`.
+and each file request gives `503`. `FILES_SCAN` is different: the admin group checks it at the start, and does not start with a
+bad value, or with no value when `NODE_ENV` is not `development` or `test`.
 
 The settings of the candidate accounts are in [Candidate accounts](#candidate-accounts). The
 settings of the staff accounts are in [Staff accounts](#staff-accounts). The settings of the console
@@ -4370,18 +4373,43 @@ with no drive for the permission gets `403` and no audit event.
   the caller.
 - `GET /admin/v1/helpdesk/candidates/:candidateId/files/:driveCode/:slot/link`: a signed link for
   1 file, valid for 60 s. Error codes: `candidate_not_found`, `drive_not_found`, `file_not_found`,
-  `slot_not_found` (all `404`), `drive_unavailable` and `storage_unavailable` (`503`).
+  `slot_not_found` (all `404`), `drive_unavailable` and `storage_unavailable` (`503`). With
+  `FILES_SCAN=required` also `file_scan_pending`, `file_scan_threat` and `file_not_scanned` (`409`,
+  see [The virus scan of a file](#the-virus-scan-of-a-file)).
 
 The console pages are `/helpdesk`, `/helpdesk/search` (POST),
 `/helpdesk/candidates/<candidateId>` and `/helpdesk/candidates/<candidateId>/files/<drive>/<slot>`
 (`GET`, answers `303` to the link; the console sends the link only to the origin of
 `FILES_S3_PUBLIC_ENDPOINT`). The console is English only.
 
+### The virus scan of a file
+
+R1-173. AWS (GuardDuty Malware Protection for S3) scans each new file and writes the result as the
+object tag `GuardDutyMalwareScanStatus`. With `FILES_SCAN=required` the admin group reads the tag
+at each press of a file link, before it makes the signed link:
+
+| Tag                                                     | Answer                    | The page tells the staff member                     |
+| ------------------------------------------------------- | ------------------------- | --------------------------------------------------- |
+| `NO_THREATS_FOUND`                                      | the link                  | The file opens                                      |
+| No tag                                                  | `409 file_scan_pending`   | The scan is not finished; try again in some minutes |
+| `THREATS_FOUND`                                         | `409 file_scan_threat`    | The file is dangerous and is blocked                |
+| `UNSUPPORTED`, `ACCESS_DENIED`, `FAILED`, another value | `409 file_not_scanned`    | The scan could not check the file                   |
+| The tag cannot be read in 3 s                           | `503 storage_unavailable` | The file cannot be opened now                       |
+
+- `UNSUPPORTED` is also the result of a PDF with a password.
+- In a bucket with versioning, the link opens the same version that the tag belongs to.
+- The list of the files does not show the result: the detail page makes no request to the store.
+- The candidate never waits for the scan: the upload, the preview, the submission, "use the earlier
+  document", the print copy and the application PDF do not read the tag.
+- The check does not include the official PDF of an advertisement.
+- With `FILES_SCAN=off` there is no tag request. In production this writes the warning
+  `files_scan_off` at the start.
+
 ### Settings of the helpdesk
 
 The admin group needs `AADHAAR_ENC_KEYS` and `AADHAAR_ENC_ACTIVE_KEY_ID` (to decrypt only; see
 [Aadhaar keys](#aadhaar-keys)). It reads the `FILES_S3_*` settings and makes the drive connections
-at the first file link. The console server reads `FILES_S3_PUBLIC_ENDPOINT` (see
+at the first file link. It reads `FILES_SCAN` at the start. The console server reads `FILES_S3_PUBLIC_ENDPOINT` (see
 [Settings of the console](#settings-of-the-console)).
 
 ### Migration `0026_summary_application_no_index`
@@ -4393,23 +4421,28 @@ summary job has no work, or accept a short stop of the writes. No table change.
 
 ### Audit actions and log events of the helpdesk
 
-Each search, each detail read and each file link writes 1 audit event. No event has a search text.
+Each search, each detail read, each file link and each link that the virus scan refuses writes 1
+audit event. No event has a search text.
 
-| Action                      | When                                                                         |
-| --------------------------- | ---------------------------------------------------------------------------- |
-| `helpdesk.search`           | A search: the kind, the number of results, `more` and the IDs of the results |
-| `helpdesk.candidate_read`   | A read of the detail of 1 candidate (the object is the candidate)            |
-| `helpdesk.file_link_issued` | A signed link for 1 file (the object is the candidate)                       |
+| Action                       | When                                                                                                                                     |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `helpdesk.search`            | A search: the kind, the number of results, `more` and the IDs of the results                                                             |
+| `helpdesk.candidate_read`    | A read of the detail of 1 candidate (the object is the candidate)                                                                        |
+| `helpdesk.file_link_issued`  | A signed link for 1 file (the object is the candidate)                                                                                   |
+| `helpdesk.file_link_refused` | No link, because the file has no clean virus scan: the drive, the slot, the file ID and `scan` (the result). The object is the candidate |
 
 To see who looked at a candidate: open the audit log view with the action `helpdesk.candidate_read`
 and the object ID of the candidate.
 
-| Event                          | Level               | Fields                                | Cause                                                                            |
-| ------------------------------ | ------------------- | ------------------------------------- | -------------------------------------------------------------------------------- |
-| `helpdesk_error`               | error               | `errorName`, `accountId`, `requestId` | An unknown error in a helpdesk call (answer `500`)                               |
-| `helpdesk_storage_unavailable` | warn                | `errorName`, `requestId`              | The file store settings or the store are not usable (`503`)                      |
-| `helpdesk_drive_unavailable`   | warn                | `driveCode`, `errorName`, `requestId` | A drive database does not answer (a link gives `503`; the detail shows no files) |
-| `helpdesk_file_failed`         | none (console line) | `errorName`, `requestId`              | The console file route failed (the `503` page)                                   |
+| Event                          | Level               | Fields                                | Cause                                                                                              |
+| ------------------------------ | ------------------- | ------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `helpdesk_error`               | error               | `errorName`, `accountId`, `requestId` | An unknown error in a helpdesk call (answer `500`)                                                 |
+| `helpdesk_storage_unavailable` | warn                | `errorName`, `requestId`              | The file store settings or the store are not usable (`503`)                                        |
+| `helpdesk_drive_unavailable`   | warn                | `driveCode`, `errorName`, `requestId` | A drive database does not answer (a link gives `503`; the detail shows no files)                   |
+| `helpdesk_scan_refused`        | warn                | `scan`, `requestId`                   | A file has no clean virus scan (`409`)                                                             |
+| `helpdesk_scan_unreadable`     | warn                | `errorName`, `errorCode`, `requestId` | The scan result cannot be read (`503`). `AccessDenied`: the right `s3:GetObjectTagging` is missing |
+| `files_scan_off`               | warn                | none                                  | The admin group of production started with `FILES_SCAN=off`                                        |
+| `helpdesk_file_failed`         | none (console line) | `errorName`, `requestId`              | The console file route failed (the `503` page)                                                     |
 
 No log line has a candidate value, a search text, a file key, a signed link or a file content.
 
@@ -6246,6 +6279,26 @@ distinct from 0) <> (payment_state is not distinct from 'not_required')`. A PRB 
     new volume `postgres18-data`: run `cli bootstrap`, `migrate` and `cli create-drive dev` again. The old
     volume `postgres-data` stays until you delete it. For a server with data, see
     [its runbook](infra/test-server/README.md#move-the-data-from-postgresql-16-to-18).
+
+37. **The deployment of R1-173 (the virus scan of a file).** No migration. Do these steps in this order:
+
+    1. AWS: turn on the scan with tagging, and give the admin group the 2 rights of
+       [section 5.6](docs/deployment/aws-production-deployment.md#56-iam-task-roles). A file from before the
+       scan has no result: see
+       [section 12.2](docs/deployment/aws-production-deployment.md#122-responses).
+    2. Put `FILES_SCAN=required` in the settings of the admin group **before** the new release. Without the
+       setting, the new admin group does not start, and no staff function works. A server with no scan of
+       AWS, as the test server, needs `FILES_SCAN=off`.
+    3. Update in the normal order: the API, then the console. Between the 2 steps, the old console shows
+       "not available now" for a file that the scan refuses.
+    4. Do the test of the scan in
+       [section 5.5](docs/deployment/aws-production-deployment.md#55-s3).
+
+    To go back: the old release does not read the scan result, so staff can open each file. Repair the cause
+    and release again. If you must go back, first remove `s3:GetObject` on `files/*` from the role of the
+    admin group: then no file of a candidate opens for anyone in the console, and the official PDF also does
+    not open there. Give the right back after the repaired release. To take away the permission
+    `helpdesk.search` is not sufficient: a super admin always has it.
 
 ## Source control
 

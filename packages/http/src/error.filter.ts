@@ -136,6 +136,10 @@ export type HttpErrorCode =
   | 'earlier_document_not_found' // 404: no earlier application has the document (R1-172)
   | 'earlier_document_changed' // 409: another application than the page showed (R1-172)
   | 'storage_unavailable' // 503: the file store does not answer; try again later
+  // The virus scan of a file that staff open (R1-173).
+  | 'file_scan_pending' // 409: no result yet
+  | 'file_scan_threat' // 409: the scan found a threat
+  | 'file_not_scanned' // 409: the scan could not check the file
   // The official PDF of an advertisement (R1-131).
   | 'official_pdf_waiting' // 409: a PDF of the drive waits for the approval
   | 'official_pdf_changed' // 409: the PDF does not have the state that the person saw

@@ -600,6 +600,8 @@ const CONSOLE_ROUTES: Record<string, Entry> = {
     'helpdesk',
     'staff',
     'helpdesk.file_link_issued',
+    // R1-173: the virus scan of the file is not clean.
+    { refusals: ['helpdesk.file_link_refused'] },
   ),
   [`GET ${A}/dashboard/drives`]: audited('dashboard', 'staff', 'dashboard.drive_list_read'),
   [`GET ${A}/dashboard/drives/:driveCode/statistics`]: audited(

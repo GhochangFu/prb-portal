@@ -20,6 +20,15 @@ describe('the helpdesk in the audit log', () => {
     for (const res of answers) expect(res.status, res.text).toBe(200);
   });
 
+  it('TC-R1-173-11 (audit) a file with no clean virus scan', async () => {
+    const w = world();
+    const ids = await w.hw();
+    await w.files(ids);
+    const { m, cookie } = await w.signedIn('SA1', await w.admin({ FILES_SCAN: 'required' }));
+    const res = await L(m, cookie, ids.H1, 'kpsi26', 'photo');
+    expect(res.status, res.text).toBe(409);
+  });
+
   it('TC-R1-36-09 (g) each function of the helpdesk is proved', () => {
     log.expectAreaProved();
   });

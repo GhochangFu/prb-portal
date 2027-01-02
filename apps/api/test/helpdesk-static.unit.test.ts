@@ -32,6 +32,7 @@ const LOG_KEYS = new Set([
   'accountId',
   'driveCode',
   'requestId',
+  'scan', // 1 word of ScanResult (R1-173), never the value of the tag
 ]);
 // A spread in a log object that gives only allowed keys (errorName, errorCode).
 const LOG_SPREADS = ['...errorFields(error)'];

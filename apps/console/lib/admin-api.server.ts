@@ -681,7 +681,12 @@ export type HelpdeskLinkLoaded =
   | { status: 'forbidden' }
   | { status: 'bad_request' }
   | { status: 'not_found'; code: 'drive_not_found' | 'slot_not_found' | 'file_not_found' | null }
+  | { status: 'scan'; code: HelpdeskScanCode } // R1-173: no clean virus scan of the file
   | { status: 'unavailable' };
+
+/** The codes of a 409 of the link route: the virus scan of the file is not clean (R1-173). */
+export type HelpdeskScanCode = 'file_scan_pending' | 'file_scan_threat' | 'file_not_scanned';
+const SCAN_CODES = new Set<unknown>(['file_scan_pending', 'file_scan_threat', 'file_not_scanned']);
 
 // The pattern of the link route: the only path of a log line of a link call (the path has the
 // candidate ID, and the answer has the signed link).
@@ -763,6 +768,10 @@ export async function getHelpdeskFileLink(
         ? (error as 'drive_not_found' | 'slot_not_found' | 'file_not_found')
         : null;
     return { status: 'not_found', code };
+  }
+  if (res.status === 409) {
+    const error = (body as { error?: unknown } | null)?.error;
+    if (SCAN_CODES.has(error)) return { status: 'scan', code: error as HelpdeskScanCode };
   }
   // 503 drive_unavailable or storage_unavailable: a known state of the admin group, no log line.
   if (res.status !== 503) logUnavailable(forward, HELPDESK_LINK_PATTERN, { status: res.status });

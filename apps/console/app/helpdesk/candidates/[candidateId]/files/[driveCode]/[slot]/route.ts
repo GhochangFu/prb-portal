@@ -8,7 +8,8 @@
 // never goes into a page or a log line: each error answer is a plain page with a text of the
 // console and the request ID (design §16). A path part of a bad form makes no call (400). HEAD,
 // POST, PUT and DELETE give 405 here too: Next.js would answer HEAD with GET, and a HEAD must not
-// make a link or an event (lead ruling 4). Location is only the href of a URL of the origin of
+// make a link or an event (lead ruling 4). A file with no clean virus scan gives a 409 page with
+// the reason (R1-173). Location is only the href of a URL of the origin of
 // FILES_S3_PUBLIC_ENDPOINT (admin-api.server.ts), and an error of the answer gives the 503 page.
 import type { NextRequest } from 'next/server';
 import {
@@ -32,8 +33,8 @@ function seeOther(location: string): Response {
   return new Response(null, { status: 303, headers: { Location: location, ...PRIVATE } });
 }
 
-function plain(status: number, title: string, requestId: string): Response {
-  return new Response(plainPage(title, undefined, requestId), {
+function plain(status: number, title: string, requestId: string, text?: string): Response {
+  return new Response(plainPage(title, text, requestId), {
     status,
     headers: { 'Content-Type': 'text/html; charset=utf-8', ...PRIVATE },
   });
@@ -94,6 +95,10 @@ function answerOf(loaded: HelpdeskLinkLoaded, here: string, requestId: string): 
           : HELPDESK_TEXT.fileNotFound,
         requestId,
       );
+    case 'scan': {
+      const { title, text } = HELPDESK_TEXT.fileScan[loaded.code];
+      return plain(409, title, requestId, text);
+    }
     case 'unavailable':
       return plain(503, HELPDESK_TEXT.fileUnavailable, requestId);
   }

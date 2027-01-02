@@ -93,3 +93,18 @@ export function loadFilesConfig(env: NodeJS.ProcessEnv): FilesConfig {
     uploadLinksPerHour: s.UPLOAD_LINKS_PER_HOUR ?? 60,
   };
 }
+
+/** FILES_SCAN (R1-173). required: staff open a file only after a clean virus scan. off: no check. */
+export type FilesScan = 'off' | 'required';
+
+/**
+ * Reads FILES_SCAN alone. A missing or empty value is off only in development and test; each other
+ * environment must say it (no silent "off"). Throws ConfigError with the name only.
+ */
+export function loadFilesScan(env: NodeJS.ProcessEnv): FilesScan {
+  const value = env.FILES_SCAN;
+  if (value === 'off' || value === 'required') return value;
+  const unset = value === undefined || value === '';
+  if (unset && (env.NODE_ENV === 'development' || env.NODE_ENV === 'test')) return 'off';
+  throw new ConfigError(['FILES_SCAN']);
+}

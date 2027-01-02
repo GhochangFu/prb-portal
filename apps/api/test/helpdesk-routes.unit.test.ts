@@ -1,15 +1,16 @@
 // The 3 routes of the helpdesk (R1-25, design §10, §16) and the staff read link, unit part: the
 // route table with the markers (StaffRouteCheck of a module with only the helpdesk controller),
 // and fileLink of the service with doubles of the databases and of the store: the drive read with
-// no open transaction, the time limit, the store errors, the options of the signed link and the
+// no open transaction, the time limit, the virus scan (R1-173), the store errors, the options of the signed link and the
 // audit value (planner decisions P7, P9; lead rulings of Task 8).
 import { DiscoveryModule } from '@nestjs/core';
 import { HTTP_CODE_METADATA } from '@nestjs/common/constants.js';
 import { Test } from '@nestjs/testing';
 import { ConfigError } from '@prb/config';
-import { FileStorageError } from '@prb/files';
+import { FileStorageError, type FilesScan } from '@prb/files';
 import { readDashboardDrives } from '@prb/summary';
 import { findAccountContacts } from '@prb/accounts';
+import { withAudit } from '@prb/audit';
 import type { Logger } from 'pino';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DriveConnectionsHolder } from '../src/application/drive-connections.provider.js';
@@ -18,7 +19,11 @@ import { readCheckedFiles, type FileRow } from '../src/application/file.store.js
 import type { AuditAction } from '../src/audit/request-audit.js';
 import { HELPDESK_DRIVE_TIMEOUT_MS } from '../src/helpdesk/files-read.js';
 import { HelpdeskController } from '../src/helpdesk/helpdesk.controller.js';
-import { HelpdeskService, type HelpdeskCall } from '../src/helpdesk/helpdesk.service.js';
+import {
+  HELPDESK_SCAN_TIMEOUT_MS,
+  HelpdeskService,
+  type HelpdeskCall,
+} from '../src/helpdesk/helpdesk.service.js';
 import type { HelpdeskProfileReader } from '../src/helpdesk/profile-read.js';
 import { StaffRouteCheck, routeProblems } from '../src/staff/route-check.js';
 import type { StaffRuntime } from '../src/staff/staff.runtime.js';
@@ -31,18 +36,21 @@ const EXPIRES_AT = new Date('2026-12-16T10:01:00.000Z');
 
 // The state of the transaction double: open while fn runs; commits counts the ends with no
 // error; values holds the audit value of each commit.
-const audit = vi.hoisted((): { open: boolean; commits: number; values: unknown[] } => ({
-  open: false,
-  commits: 0,
-  values: [],
-}));
+const audit = vi.hoisted(
+  (): { open: boolean; commits: number; values: unknown[]; actions: string[] } => ({
+    open: false,
+    commits: 0,
+    values: [],
+    actions: [],
+  }),
+);
 
 vi.mock('@prb/audit', async (original) => ({
   ...(await original<typeof import('@prb/audit')>()),
   withAudit: vi.fn(
     async (
       _db: unknown,
-      _context: unknown,
+      context: { action: string },
       fn: (trx: unknown) => Promise<unknown>,
       options: { newValue?: (result: unknown) => unknown } = {},
     ) => {
@@ -50,6 +58,7 @@ vi.mock('@prb/audit', async (original) => ({
       try {
         const result = await fn({});
         audit.values.push(options.newValue?.(result));
+        audit.actions.push(context.action);
         audit.commits += 1;
         return result;
       } finally {
@@ -106,6 +115,8 @@ interface Doubles {
   warn: ReturnType<typeof vi.fn>;
   error: ReturnType<typeof vi.fn>;
   presignGet: ReturnType<typeof vi.fn>;
+  scanOf: ReturnType<typeof vi.fn>;
+  openAtScan: boolean[];
   openAtGet: boolean[];
   openAtSign: boolean[];
 }
@@ -114,6 +125,8 @@ function serviceWith(
   options: {
     get?: () => Promise<unknown>;
     store?: () => { store: unknown; config: unknown };
+    scan?: FilesScan;
+    scanOf?: (key: string, options: { signal: AbortSignal }) => Promise<unknown>;
   } = {},
 ): Doubles {
   const openAtGet: boolean[] = [];
@@ -121,6 +134,11 @@ function serviceWith(
   const presignGet = vi.fn(() => {
     openAtSign.push(audit.open);
     return Promise.resolve({ url: SIGNED_URL, expiresAt: EXPIRES_AT });
+  });
+  const openAtScan: boolean[] = [];
+  const scanOf = vi.fn((key: string, settings: { signal: AbortSignal }) => {
+    openAtScan.push(audit.open);
+    return options.scanOf?.(key, settings) ?? Promise.resolve({ result: 'clean' });
   });
   const runtime = { db: {} } as unknown as StaffRuntime;
   const warn = vi.fn();
@@ -134,13 +152,15 @@ function serviceWith(
     }),
   } as unknown as DriveConnectionsHolder;
   const files = {
-    get: vi.fn(options.store ?? (() => ({ store: { presignGet }, config: {} }))),
+    get: vi.fn(options.store ?? (() => ({ store: { presignGet, scanOf }, config: {} }))),
   } as unknown as FileStoreHolder;
   return {
-    service: new HelpdeskService(runtime, logger, profiles, drives, files),
+    service: new HelpdeskService(runtime, logger, profiles, drives, files, options.scan ?? 'off'),
     warn,
     error,
     presignGet,
+    scanOf,
+    openAtScan,
     openAtGet,
     openAtSign,
   };
@@ -210,6 +230,7 @@ describe('the staff read link (unit)', () => {
     audit.open = false;
     audit.commits = 0;
     audit.values = [];
+    audit.actions = [];
     vi.mocked(readCheckedFiles).mockResolvedValue([
       fileRow('11', 'photo', 'image/jpeg'),
       fileRow('12', 'document.madhyamik_admit', 'application/pdf'),
@@ -344,5 +365,113 @@ describe('the staff read link (unit)', () => {
       ['accountId', 'errorName', 'event', 'requestId'].sort(),
     );
     expect(audit.commits).toBe(0);
+  });
+
+  const PHOTO = { candidateId: H1_ID, driveCode: 'kpsi26', slot: 'photo' };
+  const fieldsOf = (log: ReturnType<typeof vi.fn>) =>
+    log.mock.calls.map(([fields]) => fields as unknown);
+
+  it('TC-R1-173-09 (unit) off: no tag request, and the event of today', async () => {
+    const { service, scanOf } = serviceWith();
+    await service.fileLink(callOfSA1(), PHOTO);
+    expect(scanOf).not.toHaveBeenCalled();
+    expect(audit.values).toStrictEqual([{ driveCode: 'kpsi26', slot: 'photo', fileId: '11' }]);
+  });
+
+  it('TC-R1-173-15 (unit) the scan runs with no open transaction, and the link is for the version that was checked', async () => {
+    const { service, scanOf, openAtScan, openAtSign, presignGet } = serviceWith({
+      scan: 'required',
+      scanOf: () => Promise.resolve({ result: 'clean', versionId: 'v-1' }),
+    });
+    const link = await service.fileLink(callOfSA1(), PHOTO);
+    expect(link.url).toBe(SIGNED_URL);
+    expect(scanOf).toHaveBeenCalledTimes(1);
+    expect(scanOf.mock.calls[0]?.[0]).toBe(KEY);
+    expect(openAtScan).toEqual([false]);
+    expect(openAtSign).toEqual([true]);
+    expect(presignGet.mock.calls).toEqual([[KEY, { contentType: 'image/jpeg', versionId: 'v-1' }]]);
+    expect(audit.actions).toEqual(['helpdesk.file_link_issued']);
+    expect(audit.values).toStrictEqual([
+      { driveCode: 'kpsi26', slot: 'photo', fileId: '11', scan: 'clean' },
+    ]);
+  });
+
+  it('TC-R1-173-15 (unit) no event of the refusal: 500 and no link', async () => {
+    const { service, presignGet, error } = serviceWith({
+      scan: 'required',
+      scanOf: () => Promise.resolve({ result: 'threat' }),
+    });
+    vi.mocked(withAudit).mockRejectedValueOnce(new Error('no event'));
+    await expect(service.fileLink(callOfSA1(), PHOTO)).rejects.toMatchObject({ status: 500 });
+    expect(presignGet).not.toHaveBeenCalled();
+    expect(error).toHaveBeenCalledTimes(1);
+  });
+
+  it('TC-R1-173-14 (unit) the tag request fails: 503, no link, 1 event and 1 warn line with the name of the error', async () => {
+    const cause = new Error('no right');
+    cause.name = 'AccessDenied';
+    const { service, warn, presignGet } = serviceWith({
+      scan: 'required',
+      scanOf: () => Promise.reject(new FileStorageError(cause)),
+    });
+    await expect(service.fileLink(callOfSA1(), PHOTO)).rejects.toMatchObject({
+      status: 503,
+      code: 'storage_unavailable',
+      retryAfterSeconds: 30,
+    });
+    expect(presignGet).not.toHaveBeenCalled();
+    expect(audit.actions).toEqual(['helpdesk.file_link_refused']);
+    expect(audit.values).toStrictEqual([
+      { driveCode: 'kpsi26', slot: 'photo', fileId: '11', scan: 'unreadable' },
+    ]);
+    expect(fieldsOf(warn)).toStrictEqual([
+      {
+        event: 'helpdesk_scan_unreadable',
+        errorName: 'FileStorageError',
+        errorCode: 'AccessDenied',
+        requestId: REQUEST_ID,
+      },
+    ]);
+  });
+
+  it('TC-R1-173-14 (unit) no answer for 3 seconds: the request is stopped, 503 and no link', async () => {
+    vi.useFakeTimers();
+    let signal: AbortSignal | undefined;
+    const { service, warn, presignGet } = serviceWith({
+      scan: 'required',
+      scanOf: (_key, options) => {
+        signal = options.signal;
+        return new Promise(() => undefined);
+      },
+    });
+    const pending = service.fileLink(callOfSA1(), PHOTO).catch((error: unknown) => error);
+    await vi.advanceTimersByTimeAsync(HELPDESK_SCAN_TIMEOUT_MS - 1);
+    expect(signal?.aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await pending).toMatchObject({ status: 503, code: 'storage_unavailable' });
+    expect(HELPDESK_SCAN_TIMEOUT_MS).toBe(3000);
+    expect(signal?.aborted).toBe(true);
+    expect(presignGet).not.toHaveBeenCalled();
+    expect(audit.actions).toEqual(['helpdesk.file_link_refused']);
+    expect(fieldsOf(warn)).toStrictEqual([
+      { event: 'helpdesk_scan_unreadable', errorName: 'ScanTimeoutError', requestId: REQUEST_ID },
+    ]);
+  });
+
+  it('TC-R1-173-14 (unit) a bad setting of the store: the answer of today, no event', async () => {
+    const { service, warn } = serviceWith({
+      scan: 'required',
+      store: () => {
+        throw new ConfigError(['FILES_S3_ENDPOINT']);
+      },
+    });
+    await expect(service.fileLink(callOfSA1(), PHOTO)).rejects.toMatchObject({
+      status: 503,
+      code: 'storage_unavailable',
+    });
+    expect(audit.commits).toBe(0);
+    expect(fieldsOf(warn)).toStrictEqual([
+      { event: 'helpdesk_storage_unavailable', errorName: 'ConfigError', requestId: REQUEST_ID },
+    ]);
   });
 });

@@ -6,7 +6,12 @@
 import { execFile } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { promisify } from 'node:util';
-import { CreateBucketCommand, PutBucketCorsCommand, S3Client } from '@aws-sdk/client-s3';
+import {
+  CreateBucketCommand,
+  PutBucketCorsCommand,
+  PutObjectTaggingCommand,
+  S3Client,
+} from '@aws-sdk/client-s3';
 import { GenericContainer, Wait } from 'testcontainers';
 import { freePort } from './free-port.js';
 import { removeContainer } from './remove-container.js';
@@ -29,6 +34,11 @@ export interface StartedObjectStore {
   filesKeys: { accessKeyId: string; secretAccessKey: string }; // read and write of filesBucket only
   /** Sets the CORS of the files bucket: PUT and GET from this origin (the portal). */
   allowOrigin(origin: string): Promise<void>;
+  /**
+   * The tags of an object of the files bucket (R1-173), with the root login: in AWS, the virus scan
+   * writes its result there. The tags replace all tags of the object.
+   */
+  tagObject(key: string, tags: Record<string, string>): Promise<void>;
   stopServer(): Promise<void>; // docker stop: the data stays
   startServer(): Promise<void>; // docker start, then wait until the store answers
   stop(): Promise<void>; // remove the container
@@ -150,6 +160,12 @@ export async function startObjectStore(
             ],
           },
         }),
+      );
+    },
+    async tagObject(key, tags) {
+      const TagSet = Object.entries(tags).map(([Key, Value]) => ({ Key, Value }));
+      await root.send(
+        new PutObjectTaggingCommand({ Bucket: FILES_BUCKET, Key: key, Tagging: { TagSet } }),
       );
     },
     async stopServer() {

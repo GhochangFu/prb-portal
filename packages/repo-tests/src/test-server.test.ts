@@ -80,6 +80,17 @@ describe('infra/test-server', () => {
     expect(loadRecorderSettings(settingsOf(dir, 'recorder')).databaseUrl).toContain('prb_recorder');
   });
 
+  it('TC-R1-173-23 the admin group of the test server says that it has no virus scan', async () => {
+    const dir = makeSettings(INPUT);
+    const settings = settingsOf(dir, 'api-admin');
+    expect(settings.FILES_SCAN).toBe('off');
+    const api = await appLoader('apps/api/src/config.ts', 'loadApiConfig');
+    expect(api(settings)).toMatchObject({ helpdesk: { filesScan: 'off' } });
+    for (const name of ['api-candidate', 'otp', 'worker', 'portal', 'console']) {
+      expect(settingsOf(dir, name).FILES_SCAN, name).toBeUndefined();
+    }
+  });
+
   it('TC-R1-140-02 the shared keys are equal, and the secrets are new at each run', () => {
     const dir = makeSettings(INPUT);
     const [candidate, admin, otp, worker] = ['api-candidate', 'api-admin', 'otp', 'worker'].map(

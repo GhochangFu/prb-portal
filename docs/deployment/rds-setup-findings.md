@@ -101,19 +101,19 @@ uses `bootstrap` for password changes and new roles too. A later change could:
 
 ## 6. Other work before production
 
-| ID  | Work                                                                          | Needed for            |
-| --- | ----------------------------------------------------------------------------- | --------------------- |
-| G1  | Run the SQL, `migrate` and `create-drive` on a small real RDS instance        | First installation    |
-| G2  | Add the RDS certificate bundle to the images. Use `sslmode=verify-full`       | First installation    |
-| G3  | Build and test the images on Arm64, including `sharp`, Argon2 and Chromium    | First installation    |
-| G4  | Terraform and a deployment stage                                              | First installation    |
-| G5  | Malware scan of uploads that blocks an unscanned file                         | Go-live               |
-| G6  | Scan of the operating system packages in the images (R1-127)                  | Go-live               |
-| G7  | Worker health endpoint, and a metric for the oldest waiting job in each queue | Go-live               |
-| G8  | Telemetry in the portal and console (R1-48)                                   | Soon after go-live    |
-| G9  | `STAFF_TOTP_KEY` cannot be rotated; no command re-encrypts old Aadhaar rows   | Decide before go-live |
-| G10 | No repair tool for a drive left in the state `creating`                       | Decide before go-live |
-| G11 | R1-137 and `pgaudit`                                                          | Go-live               |
+| ID  | Work                                                                                      | Needed for            |
+| --- | ----------------------------------------------------------------------------------------- | --------------------- |
+| G1  | Run the SQL, `migrate` and `create-drive` on a small real RDS instance                    | First installation    |
+| G2  | Add the RDS certificate bundle to the images. Use `sslmode=verify-full`                   | First installation    |
+| G3  | Build and test the images on Arm64, including `sharp`, Argon2 and Chromium                | First installation    |
+| G4  | Terraform and a deployment stage                                                          | First installation    |
+| G5  | Malware scan of uploads that blocks an unscanned file: code ready (R1-173), AWS part open | Go-live               |
+| G6  | Scan of the operating system packages in the images (R1-127)                              | Go-live               |
+| G7  | Worker health endpoint, and a metric for the oldest waiting job in each queue             | Go-live               |
+| G8  | Telemetry in the portal and console (R1-48)                                               | Soon after go-live    |
+| G9  | `STAFF_TOTP_KEY` cannot be rotated; no command re-encrypts old Aadhaar rows               | Decide before go-live |
+| G10 | No repair tool for a drive left in the state `creating`                                   | Decide before go-live |
+| G11 | R1-137 and `pgaudit`                                                                      | Go-live               |
 
 Details are in the [deployment plan](aws-production-deployment.md#23-code-and-pipeline-work).
 
