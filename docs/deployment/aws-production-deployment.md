@@ -98,7 +98,7 @@ A payment gateway is not needed while drives have no fee. A drive with a fee nee
 | G2  | The images do not contain the RDS certificate authority                                                                                                                                                                                                                                                                                                               | TLS with certificate checks fails without it. Add the AWS bundle to the images                                                                                                                                                                                                              | First installation    |
 | G3  | CI has no Arm64 image build                                                                                                                                                                                                                                                                                                                                           | `c7g` and `m7g` are Arm64. Build and test on Arm64, including `sharp`, Argon2 and Chromium                                                                                                                                                                                                  | First installation    |
 | G4  | No Terraform and no deployment stage                                                                                                                                                                                                                                                                                                                                  | R1-32                                                                                                                                                                                                                                                                                       | First installation    |
-| G5  | No malware scan of uploads                                                                                                                                                                                                                                                                                                                                            | Staff open candidate documents. The scan result must block the read of an unscanned file                                                                                                                                                                                                    | Go-live               |
+| G5  | The code of the malware scan is ready (R1-173). The AWS part of [section 5.5](#55-s3) is open                                                                                                                                                                                                                                                                         | Staff open candidate documents. Without the scan, no file opens                                                                                                                                                                                                                             | Go-live               |
 | G6  | Operating system packages in the images are not scanned                                                                                                                                                                                                                                                                                                               | R1-127, medium security finding                                                                                                                                                                                                                                                             | Go-live               |
 | G7  | The worker has no health endpoint, and I found no queue-depth or queue-age metric                                                                                                                                                                                                                                                                                     | A stuck queue means no OTPs. Add a metric for the oldest waiting job in each queue                                                                                                                                                                                                          | Go-live               |
 | G8  | Telemetry is missing in the portal and console                                                                                                                                                                                                                                                                                                                        | R1-48. Until then, use load balancer metrics                                                                                                                                                                                                                                                | Soon after go-live    |
@@ -350,6 +350,38 @@ become valid again. Alarm on memory at 60%, because a full Redis refuses writes.
   the second guard.
 - Do not limit the bucket to the VPC. Browsers reach it directly with signed links.
 
+**Malware scan of the files bucket (R1-173)**
+
+Staff open a file of a candidate only after a clean scan. The portal reads the result; AWS makes it.
+
+1. Turn on GuardDuty Malware Protection for S3 for the files bucket, **with the option to tag the scanned
+   objects**. Do this before the first upload: AWS scans only new objects.
+2. Scan the whole bucket. To scan less, use the prefix of the uploaded files. The draft PDFs
+   (`draft-documents/`) come from our worker, and no member of staff opens them in the helpdesk.
+3. Give the GuardDuty role the rights of the AWS guide. If the bucket uses a customer key, the role also
+   needs rights on that key.
+4. No role of the portal gets `s3:PutObjectTagging`, `s3:PutObjectVersionTagging` or
+   `s3:DeleteObjectTagging`. Add a bucket policy that refuses these rights to all other roles for the key
+   `GuardDutyMalwareScanStatus`. The AWS guide has the statement `OnlyGuardDutyCanTagScanStatus`; add
+   `s3:PutObjectVersionTagging` to it.
+
+> **Warning:** do **not** use the other statement of the AWS guide, `NoReadUnlessClean`. It also refuses the
+> portal and the worker: a candidate cannot confirm an upload, and the print copies and the PDFs stop.
+
+**Test of the scan on staging** (use only an invented application):
+
+1. With `FILES_SCAN=required`, upload a photo and a PDF. Wait for the tag. Open both files as a member of staff
+   to the end. Use the same versioning state as in production.
+2. Open a file before the scan ends, or an object from before the scan: the page is "The virus scan is not
+   finished".
+3. The portal accepts only JPEG and PDF, so it refuses the EICAR test file at the upload. Put the EICAR test
+   file (from the EICAR site) in the place of an object of the invented application, with your own AWS login.
+   The tag becomes `THREATS_FOUND`, the page is "This file is dangerous and is blocked", and the alarm of
+   [section 12.1](#121-suggested-alarms) arrives.
+4. Upload a PDF with a password. Write down the tag and the page. The AWS guide gives `UNSUPPORTED`.
+5. Look in the audit log: each refused press has the event `helpdesk.file_link_refused`.
+6. Replace the invented test object again with a clean file.
+
 **Audit bucket**
 
 - Object Lock and versioning on. Block all public access.
@@ -365,9 +397,13 @@ become valid again. Alarm on memory at 60%, because a full Redis refuses writes.
 | Service                                | Permissions                                                                                                                                                                                                                                                   |
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `api-candidate`                        | `s3:GetObject`, `s3:PutObject` on the files bucket                                                                                                                                                                                                            |
-| `api-admin`                            | The same. `PutObject` is for the official PDF of an advertisement                                                                                                                                                                                             |
+| `api-admin`                            | The same, and `s3:GetObjectTagging` and `s3:GetObjectVersion` (R1-173). `PutObject` is for the official PDF of an advertisement                                                                                                                               |
 | `worker`                               | The same on the files bucket, and `s3:DeleteObject` only on `draft-documents/*` (R1-153). On the audit bucket: `s3:PutObject`, `s3:PutObjectRetention`, `s3:GetObject`, `s3:GetObjectVersion`, `s3:ListBucketVersions`, `s3:GetBucketObjectLockConfiguration` |
 | `otp`, `portal`, `console`, `recorder` | None                                                                                                                                                                                                                                                          |
+
+`api-admin` needs the 2 rights on tags and versions for the malware scan (R1-173). Give both, also when the
+bucket has no versioning now: with versioning, the link names the version. Without the first right no file
+opens (log `helpdesk_scan_unreadable`, `AccessDenied`). Without the second right the browser shows `403`.
 
 Also give `s3:ListBucket` on the files bucket to the three services that use it. Without it, S3 answers
 `403` instead of `404` for a missing file, and the code treats that as a storage failure. Add KMS rights
@@ -420,6 +456,7 @@ Database URLs need full certificate checks once G2 is done, for example
 | `FILES_S3_ENDPOINT`                                | API, `worker`                      | Not set                                                                      |
 | `FILES_S3_PUBLIC_ENDPOINT`                         | API, `worker`, `portal`, `console` | `https://s3.ap-south-1.amazonaws.com`                                        |
 | `DRAFT_PDF`                                        | `api-candidate`                    | `fallback`. `off` during the release of R1-153 (README, deployment entry 31) |
+| `FILES_SCAN`                                       | `api-admin`                        | `required`. Without it, the group does not start                             |
 | `AUDIT_S3_BUCKET`, `AUDIT_RETENTION_DAYS`          | `worker`                           | See the warning in [section 5.5](#55-s3)                                     |
 | `SMS_ADAPTER`, `SMS_RELAY_URL`                     | `worker`                           | `relay`, and the relay URL                                                   |
 | `EMAIL_ADAPTER`, `ZEPTOMAIL_API_URL`, `EMAIL_FROM` | `worker`                           | `zeptomail`, the API URL, the verified sender                                |
@@ -737,7 +774,9 @@ If `create-drive` stops halfway and leaves the state `creating`, do not edit the
 
 **Roll back when** health checks fail, or server errors stay above 1% for 5 minutes.
 
-1. Return the services to the previous task definition, in the reverse order.
+1. Return the services to the previous task definition, in the reverse order. **Exception:** a release before
+   R1-173 does not read the malware scan, so staff can open each file. Repair and release again, or first
+   take away the permission `helpdesk.search`.
 2. Leave the migration in place. The project rule is that migrations work with both the old and new code,
    and there is no down-migration. Check the README entry for exceptions.
 3. Do **not** restore the database to undo a release. That loses applications submitted since then.
@@ -779,18 +818,30 @@ Board alone decides on extending a closing date.
 
 Tune these after the load test.
 
-| Alarm                              | Threshold                    | Severity                             |
-| ---------------------------------- | ---------------------------- | ------------------------------------ |
-| Oldest OTP job waiting             | Over 30 seconds              | Urgent                               |
-| Server errors at the load balancer | Over 1% for 5 minutes        | Urgent                               |
-| API response time, 95th percentile | Over 1 second for 10 minutes | High                                 |
-| PostgreSQL CPU                     | Over 75% for 10 minutes      | High                                 |
-| PostgreSQL connections             | Over 70% of the limit        | High                                 |
-| PostgreSQL free storage            | Under 20%                    | High                                 |
-| Redis memory, either instance      | Over 60%                     | Urgent                               |
-| `prb.recorder.runs`                | No increase for 10 minutes   | Medium                               |
-| Audit chain check failed           | Any                          | Urgent: treat as a security incident |
-| `prb.login.locks` for accounts     | Sudden rise                  | High: possible attack                |
+| Alarm                                             | Threshold                                    | Severity                             |
+| ------------------------------------------------- | -------------------------------------------- | ------------------------------------ |
+| Oldest OTP job waiting                            | Over 30 seconds                              | Urgent                               |
+| Server errors at the load balancer                | Over 1% for 5 minutes                        | Urgent                               |
+| API response time, 95th percentile                | Over 1 second for 10 minutes                 | High                                 |
+| PostgreSQL CPU                                    | Over 75% for 10 minutes                      | High                                 |
+| PostgreSQL connections                            | Over 70% of the limit                        | High                                 |
+| PostgreSQL free storage                           | Under 20%                                    | High                                 |
+| Redis memory, either instance                     | Over 60%                                     | Urgent                               |
+| `prb.recorder.runs`                               | No increase for 10 minutes                   | Medium                               |
+| Audit chain check failed                          | Any                                          | Urgent: treat as a security incident |
+| `prb.login.locks` for accounts                    | Sudden rise                                  | High: possible attack                |
+| Malware scan: `THREATS_FOUND`                     | Any                                          | Urgent                               |
+| Malware scan: the tag was not written             | Any                                          | High                                 |
+| Log `helpdesk_scan_unreadable`                    | Any with `AccessDenied`; else 5 in 5 minutes | Urgent                               |
+| Log `helpdesk_scan_refused` with `scan` `pending` | Over 10 in 1 hour                            | High: the scan is slow or stopped    |
+| Log `files_scan_off`                              | Any in production                            | Urgent                               |
+
+The 2 alarms of the malware scan come from EventBridge, source `aws.guardduty`. They do not need a login to the
+portal. The name of an object has no value of a candidate, but do not send it outside the operations team.
+
+- Threat: detail type `GuardDuty Malware Protection Object Scan Result`, with
+  `detail.scanResultDetails.scanResultStatus` = `THREATS_FOUND`.
+- Tag not written: detail type `GuardDuty Malware Protection Post Scan Action Failed`.
 
 ### 12.2 Responses
 
@@ -809,6 +860,38 @@ Tune these after the load test.
 1. Check database load and connections before adding servers. More API copies open more connections.
 2. If the database is fine, add `api-candidate` containers, then servers.
 3. If the database is the limit, stop reports first. A larger instance needs a failover.
+
+**A dangerous file (`THREATS_FOUND`)**
+
+1. Staff cannot open the file. The application does not change, and the candidate gets no message.
+2. Do not download the file. Find the application: the audit log has `helpdesk.file_link_refused` with the
+   candidate, if a member of staff pressed the link.
+3. Tell the project owner. Staff tell the candidate by the normal way.
+4. Do not delete the object. The project owner decides.
+
+**Files do not open: "The virus scan is not finished"**
+
+1. Look at the protection of the bucket: is it active, and is tagging on?
+2. Look for the event `GuardDuty Malware Protection Post Scan Action Failed`: the scan ended, but the tag was not
+   written. Repair the rights of the GuardDuty role.
+3. AWS does not scan an old object, and it does not write a missing tag later. Give the object a new scan:
+   copy it onto itself, with the same content type and with no tags. Each copy is a new object for AWS.
+
+   ```sh
+   aws s3api copy-object --bucket <bucket> --key <key> --copy-source <bucket>/<key> \
+     --metadata-directive REPLACE --content-type <the same type> \
+     --tagging-directive REPLACE --tagging ''
+   ```
+
+   Try this first on staging. AWS also has a scan on demand (`aws guardduty send-object-malware-scan`), but
+   its guide does not say if that scan writes the tag.
+
+4. Never write the tag by hand. Never set `FILES_SCAN=off` to open a file.
+
+**Files do not open: "The virus scan could not check this file"**
+
+`UNSUPPORTED`: the file has a password, or AWS cannot scan this type. Staff ask the candidate for another copy.
+`ACCESS_DENIED` or `FAILED`: repair the rights of the GuardDuty role, then give the object a new scan (above).
 
 **PostgreSQL failover**
 
@@ -926,6 +1009,14 @@ compare it with the RTO.
 - [ ] Loss of one server, one zone, the PostgreSQL primary and each Redis primary
 - [ ] Full restore within the RTO
 - [ ] Rollback of a release
+
+**Malware scan**
+
+- [ ] The scan of the files bucket is active with tagging, from before the first upload
+- [ ] `api-admin` has `FILES_SCAN=required`, and its log has no line `files_scan_off`
+- [ ] A file with no scan result does not open for staff; a clean photo and a clean PDF open
+- [ ] The EICAR test of [section 5.5](#55-s3) passed on staging, and its alarm arrived
+- [ ] No role of the portal can write or delete a tag
 
 **People**
 

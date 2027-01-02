@@ -522,6 +522,21 @@ describe('the setting CANDIDATE_API_URL of the portal', () => {
   });
 });
 
+describe('the setting FILES_SCAN (R1-173)', () => {
+  it('TC-R1-173-24 .env.example names it in a comment with the 2 values; the README has it', () => {
+    const env = readFileSync(`${repoRoot}.env.example`, 'utf8');
+    const lines = env.split('\n').filter((line) => line.includes('FILES_SCAN'));
+    expect(lines.filter((line) => line === '# FILES_SCAN=off')).toHaveLength(1);
+    expect(lines.every((line) => line.startsWith('#'))).toBe(true);
+    expect(lines.join('\n')).toContain('off or required');
+    expect(parseEnv(env).FILES_SCAN).toBeUndefined();
+    const readme = readFileSync(`${repoRoot}README.md`, 'utf8');
+    for (const text of ['`FILES_SCAN`', '`off`', '`required`', 's3:GetObjectTagging']) {
+      expect(readme, text).toContain(text);
+    }
+  });
+});
+
 describe('the telemetry settings (R1-40)', () => {
   it('TC-R1-40-90 the README and .env.example name the telemetry settings', () => {
     const readme = readFileSync(`${repoRoot}README.md`, 'utf8');
