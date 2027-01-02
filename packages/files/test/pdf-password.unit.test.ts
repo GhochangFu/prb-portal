@@ -236,16 +236,16 @@ describe('R1-174 a PDF that needs a password', () => {
 
   it('TC-R1-174-13 a small PDF cannot use each limit at the same time (security review)', () => {
     const source = textOf(ENCRYPTED_PDF(6, 'owner'));
-    const hex = (key: string): string =>
-      new RegExp(`/${key} (<[0-9a-f]+>)`).exec(source)?.[1] ?? '';
+    const owner = /\/O (<[0-9a-f]+>)/.exec(source)?.[1] ?? '';
+    const user = /\/U (<[0-9a-f]+>)/.exec(source)?.[1] ?? '';
     // Each value is an object of its own, so each one needs a search.
     const values: readonly (readonly [string, string])[] = [
       ['Filter', '/Standard'],
       ['V', '5'],
       ['R', '6'],
       ['P', '-4'],
-      ['O', hex('O')],
-      ['U', hex('U')],
+      ['O', owner],
+      ['U', user],
       ['Length', '256'],
       ['EncryptMetadata', 'true'],
     ];
