@@ -278,6 +278,14 @@ const APPLICATION_ROUTES: Record<string, Entry> = {
     },
   ),
   [`GET ${APPLICATION}/files/:slot/link`]: unlogged('application', OWN_FILE),
+  [`GET ${APPLICATION}/earlier-documents`]: unlogged('application', OWN_READ),
+  [`GET ${APPLICATION}/earlier-documents/:slot/link`]: unlogged('application', OWN_FILE),
+  [`POST ${APPLICATION}/earlier-documents/:slot/use`]: audited(
+    'application',
+    'candidate',
+    'application.file_added',
+    { tables: ['application_draft', 'application_file'] },
+  ),
   [`POST ${APPLICATION}/submit`]: audited('application', 'candidate', 'application.submitted', {
     tables: ['application', 'document_todo', 'summary_outbox', 'application_draft'],
     bySystem: ['application.held'],

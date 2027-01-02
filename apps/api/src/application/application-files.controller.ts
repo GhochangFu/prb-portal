@@ -18,11 +18,11 @@ import { ApplicationFilesService, type ReadLink } from './application-files.serv
 import type { UploadLink } from './file-upload.js';
 
 // The largest body of a link request or a confirm, in bytes (TC-R1-15-11).
-const BODY_LIMIT_BYTES = 1024;
+export const BODY_LIMIT_BYTES = 1024;
 
 // The length of the body: the header Content-Length, or with no header the length of the JSON
 // text of the parsed body.
-function bodyLengthOf(req: Request, body: unknown): number {
+export function bodyLengthOf(req: Request, body: unknown): number {
   const header = req.get('content-length');
   if (header !== undefined && /^[0-9]{1,10}$/.test(header)) return Number(header);
   const text = JSON.stringify(body) as string | undefined;

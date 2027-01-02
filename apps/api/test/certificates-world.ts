@@ -31,9 +31,13 @@ const DATES: readonly (readonly [string, string])[] = [
 
 type JsonObject = Record<string, unknown>;
 
-/** The drive t_cert_2024 (version 1, published). */
-export function certDrive(w: ProfileWorld): Promise<void> {
-  return testDrive(w, CERT, (config) => {
+/** The drive t_cert_2024, or the same drive with another code (version 1, published). */
+export function certDrive(
+  w: ProfileWorld,
+  code: string = CERT,
+  edit?: (config: JsonObject) => void,
+): Promise<void> {
+  return testDrive(w, code, (config) => {
     const text = DATES.reduce(
       (all, [from, to]) => all.replaceAll(from, to),
       readFileSync(FIXTURE, 'utf8'),
@@ -44,7 +48,8 @@ export function certDrive(w: ProfileWorld): Promise<void> {
     for (const [key, value] of Object.entries({ ...fixture, driveCode, version })) {
       Reflect.set(config, key, value);
     }
-    (config.rules as JsonObject).version = `${CERT}.v${String(version)}`;
+    (config.rules as JsonObject).version = `${code}.v${String(version)}`;
+    edit?.(config);
   });
 }
 
@@ -64,12 +69,14 @@ export async function certDraft(
   values: CandValues,
   details: JsonObject | null,
   documents: readonly string[],
+  // R1-172: another drive, and an account that exists.
+  options: { code?: string; made?: Cand } = {},
 ): Promise<Cand & { version: number }> {
-  const made = await cand(w, c, values);
+  const made = options.made ?? (await cand(w, c, values));
   const filled = await fillDraft(
     c,
     made,
-    CERT,
+    options.code ?? CERT,
     [
       ['personal', { driving_licence: false }],
       ...(details === null ? [] : [['certificates', details] as [string, JsonObject]]),

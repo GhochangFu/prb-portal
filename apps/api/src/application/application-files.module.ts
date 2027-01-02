@@ -10,16 +10,23 @@ import { ApplicationEditFilesController } from './application-edit-files.control
 import { ApplicationEditFilesService } from './application-edit-files.service.js';
 import { ApplicationFilesController } from './application-files.controller.js';
 import { ApplicationFilesService } from './application-files.service.js';
+import { EarlierDocumentsController } from './earlier-documents.controller.js';
+import { EarlierDocumentsService } from './earlier-documents.service.js';
 import { FileStoreHolder } from './file-store.provider.js';
 import { PrintQueueHolder } from './print-queue.provider.js';
 import { FILE_STORE, PRINT_QUEUE } from './tokens.js';
 
 @Module({
   imports: [ApplicationDraftModule],
-  controllers: [ApplicationFilesController, ApplicationEditFilesController],
+  controllers: [
+    ApplicationFilesController,
+    ApplicationEditFilesController,
+    EarlierDocumentsController,
+  ],
   providers: [
     ApplicationFilesService,
     ApplicationEditFilesService,
+    EarlierDocumentsService,
     { provide: FILE_STORE, useFactory: () => new FileStoreHolder() },
     {
       provide: PRINT_QUEUE,

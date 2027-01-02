@@ -106,6 +106,7 @@ describe('loadApiConfig, candidate accounts', () => {
       publicDrivesIpLimit: 120,
       publicDrivesCacheSeconds: 60,
       draftPdf: 'off',
+      reuseDocuments: { drives: new Set(), never: new Set(['noc_certificate']) },
       aadhaarKeys: expect.any(AadhaarKeyRing) as unknown,
     });
     expect(config.apiGroup).toBe('candidate');
@@ -316,6 +317,28 @@ describe('loadApiConfig, candidate accounts', () => {
         const error = failure(() => loadApiConfig({ ...env, [name]: value }));
         expect(error.variables, `${name} ${value}`).toEqual([name]);
       }
+    }
+  });
+
+  it('TC-R1-172-20 the settings of the documents of an earlier application', () => {
+    const reuse = (changes: Record<string, string>) =>
+      loadApiConfig({ ...s1(), ...changes }).candidate?.reuseDocuments;
+    const noc = 'noc_certificate';
+    expect(reuse({ REUSE_DOCUMENTS_DRIVES: '', REUSE_DOCUMENTS_NEVER: ' ' })).toStrictEqual({
+      drives: new Set(),
+      never: new Set([noc]),
+    });
+    expect(
+      reuse({ REUSE_DOCUMENTS_DRIVES: 't_a, t_b', REUSE_DOCUMENTS_NEVER: 'licence' }),
+    ).toStrictEqual({ drives: new Set(['t_a', 't_b']), never: new Set([noc, 'licence']) });
+    for (const [name, value] of [
+      ['REUSE_DOCUMENTS_DRIVES', 'T-Secret'],
+      ['REUSE_DOCUMENTS_DRIVES', 't_a,,t_b'],
+      ['REUSE_DOCUMENTS_NEVER', 'a b'],
+    ] as const) {
+      const error = failure(() => loadApiConfig({ ...s1(), [name]: value }));
+      expect(error.variables).toEqual([name]);
+      expect(error.message).not.toContain(value);
     }
   });
 

@@ -92,7 +92,7 @@ export async function readCheckedFiles(
 
 /** The number of rows with issued_at > since, and the oldest issued_at of them. */
 export async function countLinksSince(
-  trx: DriveTrx,
+  trx: DriveDb | DriveTrx,
   candidateId: string,
   since: Date,
 ): Promise<{ count: number; oldest: Date | null }> {

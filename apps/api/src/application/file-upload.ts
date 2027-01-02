@@ -114,6 +114,22 @@ export function retryAfterOf(oldest: Date | null, now: Date): number {
   return Math.max(1, Math.ceil((oldest.getTime() + LINK_WINDOW_MS - now.getTime()) / 1000));
 }
 
+/** The limit of the uploads of 1 hour: 429 too_many_uploads with the waiting time. */
+export async function requireUploadLeft(
+  db: DriveDb | DriveTrx,
+  accountId: string,
+  perHour: number,
+  now: Date,
+): Promise<void> {
+  const recent = await countLinksSince(db, accountId, new Date(now.getTime() - LINK_WINDOW_MS));
+  if (recent.count >= perHour) {
+    // In a transaction, the error rolls back the audit event too.
+    throw new CodedHttpException(429, 'too_many_uploads', {
+      retryAfterSeconds: retryAfterOf(recent.oldest, now),
+    });
+  }
+}
+
 /**
  * A signed PUT link for 1 key that the server chooses, and its pending row. First the declared
  * type and size (422 file_invalid). Then 1 transaction with the audit event: the lock of the files
@@ -158,14 +174,7 @@ export async function issueUploadLink(input: {
       // 1 link request of a candidate at a time: the count and the insert see each other.
       await lockCandidateFiles(trx, accountId);
       await input.check(trx);
-      const since = new Date(now.getTime() - LINK_WINDOW_MS);
-      const recent = await countLinksSince(trx, accountId, since);
-      if (recent.count >= config.uploadLinksPerHour) {
-        // The error rolls back the audit event too.
-        throw new CodedHttpException(429, 'too_many_uploads', {
-          retryAfterSeconds: retryAfterOf(recent.oldest, now),
-        });
-      }
+      await requireUploadLeft(trx, accountId, config.uploadLinksPerHour, now);
       await insertPendingFile(trx, {
         candidateId: accountId,
         uploadId,
