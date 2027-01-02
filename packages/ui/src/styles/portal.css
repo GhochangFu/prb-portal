@@ -1921,6 +1921,16 @@ html[lang='bn'] .rb-portal .rb-doctable caption {
 .rb-portal .rb-doctable .rb-error-msg {
   margin: 0;
 }
+/* R1-172: the document of an earlier application. The buttons have the height of a touch target. */
+.rb-portal .rb-doctable .rb-earlier {
+  margin-top: 0.25rem;
+}
+.rb-portal .rb-doctable .rb-earlier-details {
+  font-weight: 600;
+}
+.rb-portal .rb-doctable tr[data-earlier] .rb-actions .rb-btn {
+  min-height: max(2.75rem, var(--target-min));
+}
 /* A needed document with no file (R1-96): the dashed orange box of an empty upload card. */
 :where(html:not([data-theme='contrast'])) .rb-portal .rb-doctable tr[data-state='missing'] {
   border: var(--border-control) dashed var(--primary-text);

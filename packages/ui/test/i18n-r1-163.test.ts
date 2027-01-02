@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import bn from '../i18n/bn.json' with { type: 'json' };
 import en from '../i18n/en.json' with { type: 'json' };
-import { R1_163_KEYS } from './support/i18n-later.js';
+import { R1_163_KEYS, R1_172_KEYS } from './support/i18n-later.js';
 
 describe('the text of R1-163', () => {
-  it('TC-R1-163-01 the line about the e-mail code is the last text of en and bn', () => {
+  it('TC-R1-163-01 the line about the e-mail code is the last text before R1-172', () => {
     for (const messages of [en, bn]) {
-      expect(Object.keys(messages).slice(-R1_163_KEYS.length)).toEqual(R1_163_KEYS);
+      const keys = Object.keys(messages).filter((key) => !R1_172_KEYS.includes(key));
+      expect(keys.slice(-R1_163_KEYS.length)).toEqual(R1_163_KEYS);
     }
     // The words of the owner (2027-01-01).
     expect(en['otp.emailWhere']).toBe(

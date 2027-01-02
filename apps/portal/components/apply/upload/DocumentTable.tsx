@@ -8,6 +8,7 @@ import { Notice, t, type Lang } from '@prb/ui';
 import { Fragment, useCallback, useState, type ReactElement } from 'react';
 import { DetailsRow, type DetailInputs } from './DetailsRow';
 import { DocumentRow } from './DocumentRow';
+import type { EarlierControl } from './useEarlierDocuments';
 import { useUploadQueue, type UploadCalls, type UploadQueue } from './useUpload';
 
 export interface DocumentTableProps {
@@ -32,6 +33,8 @@ export interface DocumentTableProps {
   details?: DetailInputs | undefined;
   /** The API calls of the edit window (R1-85). */
   calls?: UploadCalls | undefined;
+  /** R1-172: the documents of an earlier application (only the upload step). */
+  earlier?: EarlierControl | undefined;
 }
 
 const NO_CHECK = (): void => undefined;
@@ -81,6 +84,8 @@ export function DocumentTable(props: DocumentTableProps): ReactElement | null {
             {view.documents.map((document) => (
               <Fragment key={document.slot}>
                 <DocumentRow
+                  // After a copy the row starts again: an old upload error goes away.
+                  key={props.details?.copies?.get(document.slot) ?? 0}
                   lang={lang}
                   driveCode={view.driveCode}
                   closesAt={view.closesAt}
@@ -100,6 +105,7 @@ export function DocumentTable(props: DocumentTableProps): ReactElement | null {
                   onDownloadFailed={onDownloadFailed}
                   download={props.download}
                   calls={props.calls}
+                  earlier={props.earlier}
                 />
                 <DetailsRow
                   lang={lang}

@@ -758,6 +758,7 @@ function beforeR185(messages: Readonly<Record<string, string>>): Record<string, 
         ...R1_157_KEYS,
         ...R1_160_KEYS,
         ...R1_163_KEYS,
+        ...R1_172_KEYS,
       ].includes(key)
     )
       continue;
@@ -878,3 +879,15 @@ export const R1_160_KEYS: readonly string[] = ['guide.rules'];
 
 /** The new key of R1-163. */
 export const R1_163_KEYS: readonly string[] = ['otp.emailWhere'];
+
+/** The new keys of R1-172, in the order of the files. */
+export const R1_172_KEYS: readonly string[] = [
+  'upload.earlier.line',
+  'upload.earlier.number',
+  'upload.earlier.view',
+  'upload.earlier.use',
+  'upload.earlier.uploadNew',
+  'upload.earlier.added',
+  'upload.earlier.gone',
+  'upload.earlier.changed',
+];

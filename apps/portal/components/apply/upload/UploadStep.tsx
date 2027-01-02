@@ -44,6 +44,7 @@ import { RulesWindow, type RulesTab } from './RulesWindow';
 import { fieldIdOf } from './slot';
 import { useDeclaration } from './useDeclaration';
 import { useDetails } from './useDetails';
+import { useEarlierDocuments } from './useEarlierDocuments';
 import { useUploadQueue } from './useUpload';
 
 /** The message with the rules that an answer of an earlier step breaks (R1-157). */
@@ -70,7 +71,7 @@ function detailStepError(lang: Lang, view: DraftView, error: ShownError): StepEr
 
 export function UploadStep({
   lang,
-  view,
+  view: serverView,
   step,
   total,
 }: {
@@ -80,6 +81,10 @@ export function UploadStep({
   step?: number | undefined;
   total?: number | undefined;
 }): ReactElement {
+  // R1-172: the answer of a copy is the view of the page until the server gives the same version.
+  const [answer, setAnswer] = useState<DraftView | undefined>(undefined);
+  const view = answer !== undefined && answer.version > serverView.version ? answer : serverView;
+  const [copies, setCopies] = useState<ReadonlyMap<string, number>>(() => new Map());
   const { queue: pageQueue, versionOf, setVersion } = useUploadQueue(view.version);
   const [errors, setErrors] = useState<readonly StepError[]>([]);
   const formRef = useRef<HTMLFormElement>(null);
@@ -100,6 +105,7 @@ export function UploadStep({
     versionOf,
     setVersion,
     onInvalid,
+    copies: [...copies.values()].reduce((sum, count) => sum + count, 0),
   });
   const queue = details.queue;
   const router = useRouter();
@@ -132,6 +138,20 @@ export function UploadStep({
   const onChecked = useCallback((slot: string) => {
     setChecked((before) => (before.includes(slot) ? before : [...before, slot]));
   }, []);
+
+  const earlierDocuments = useEarlierDocuments({
+    lang,
+    view,
+    queue: details.queueIfSaved,
+    versionOf,
+    setVersion,
+    onUsed: ({ slot, details: ids = [] }, next) => {
+      setAnswer(next);
+      setCopies((before) => new Map(before).set(slot, (before.get(slot) ?? 0) + 1));
+      setDetailErrors((before) => before.filter(({ fieldId }) => !ids.includes(fieldId)));
+      onChecked(slot);
+    },
+  });
 
   const onError = useCallback((slot: string, message: string | undefined) => {
     setCurrent((before) => {
@@ -369,7 +389,12 @@ export function UploadStep({
             editable
             details={
               details.active
-                ? { visible: details.visible, errors: detailErrors, epoch: details.epoch }
+                ? {
+                    visible: details.visible,
+                    errors: detailErrors,
+                    epoch: details.epoch,
+                    copies,
+                  }
                 : undefined
             }
             missingOf={missingOf}
@@ -378,6 +403,7 @@ export function UploadStep({
             setVersion={setVersion}
             onChecked={onChecked}
             onError={onError}
+            earlier={earlierDocuments}
           />
         </div>
         {rules === undefined ? null : (

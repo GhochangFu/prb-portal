@@ -8,6 +8,7 @@ import {
   R1_157_KEYS,
   R1_160_KEYS,
   R1_163_KEYS,
+  R1_172_KEYS,
 } from './support/i18n-later.js';
 
 describe('the text of R1-151', () => {
@@ -21,6 +22,7 @@ describe('the text of R1-151', () => {
             ...R1_157_KEYS,
             ...R1_160_KEYS,
             ...R1_163_KEYS,
+            ...R1_172_KEYS,
           ].includes(key),
       );
       expect(keys.slice(-R1_151_KEYS.length)).toEqual(R1_151_KEYS);
