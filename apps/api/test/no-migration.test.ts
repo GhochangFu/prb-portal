@@ -9,7 +9,7 @@ import { LogCapture, testConfig } from './helpers.js';
 
 describe('the API does not migrate', () => {
   it('TC-R1-02-50 the API runs no migration when it starts', async () => {
-    const pgContainer = await new PostgreSqlContainer('postgres:16-alpine').start();
+    const pgContainer = await new PostgreSqlContainer('postgres:18-alpine').start();
     const adminPassword = testPassword('admin');
     try {
       await bootstrapRoles(pgContainer.getConnectionUri(), {

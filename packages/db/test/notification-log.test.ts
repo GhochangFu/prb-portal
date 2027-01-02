@@ -174,7 +174,7 @@ describe('the central table notification_log', () => {
       expect(identity.rows).toEqual([{ is_identity: 'YES', identity_generation: 'ALWAYS' }]);
 
       const constraints = await client.query<{ name: string; type: string; definition: string }>(
-        'select conname as name, contype::text as type, pg_get_constraintdef(oid) as definition from pg_constraint where conrelid = \'public.notification_log\'::regclass order by conname collate "C"',
+        "select conname as name, contype::text as type, pg_get_constraintdef(oid) as definition from pg_constraint where conrelid = 'public.notification_log'::regclass and contype <> 'n' order by conname collate \"C\"",
       );
       expect(constraints.rows.map((r) => [r.name, r.type])).toEqual([
         ['notification_log_attempts_check', 'c'],

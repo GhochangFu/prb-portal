@@ -145,7 +145,7 @@ describe('migration 0033: the text of a message in notification_log', () => {
         { name: 'expires_at', type: 'timestamp with time zone', nullable: 'YES', def: null },
       ]);
       const constraints = await client.query<{ name: string }>(
-        'select conname as name from pg_constraint where conrelid = \'public.notification_log\'::regclass order by conname collate "C"',
+        "select conname as name from pg_constraint where conrelid = 'public.notification_log'::regclass and contype <> 'n' order by conname collate \"C\"",
       );
       expect(constraints.rows.map((r) => r.name)).toEqual([
         'notification_log_attempts_check',

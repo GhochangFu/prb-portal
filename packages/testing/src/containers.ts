@@ -10,7 +10,7 @@ export interface StartedService {
   stop(): Promise<void>;
 }
 
-const POSTGRES_IMAGE = 'postgres:16-alpine';
+const POSTGRES_IMAGE = 'postgres:18-alpine';
 const REDIS_IMAGE = 'redis:7-alpine';
 
 function fromEnv(name: string): StartedService | undefined {

@@ -86,8 +86,8 @@ describe('dev stack', () => {
     try {
       const version = await client.query<{ server_version_num: string }>('show server_version_num');
       const num = Number(version.rows[0]?.server_version_num);
-      expect(num).toBeGreaterThanOrEqual(160000);
-      expect(num).toBeLessThanOrEqual(169999);
+      expect(num).toBeGreaterThanOrEqual(180000);
+      expect(num).toBeLessThanOrEqual(189999);
       const dbs = await client.query<{ datname: string }>('select datname from pg_database');
       expect(dbs.rows.map((r) => r.datname)).toEqual(
         expect.arrayContaining(['prb_central', 'prb_drive_dev']),
