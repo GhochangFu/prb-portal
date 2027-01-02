@@ -1,6 +1,7 @@
 // R1-172: the offers of the documents of an earlier application, the view link and the copy.
 import type { DraftView } from '@prb/application';
-import { F1, J, PDF } from '@prb/files/test-support';
+import { ENCRYPTED_PDF, F1, J, PDF, sha } from '@prb/files/test-support';
+import { driveDb } from '@prb/test-world';
 import type request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import type { ApiApp } from './account-world.js';
@@ -28,7 +29,7 @@ import {
 } from './earlier-documents-world.js';
 import { E_MID } from './edit-world.js';
 import { editUpload } from './edit-files-world.js';
-import { fileRows, link, objectList, stopStore, wrapStore } from './files-world.js';
+import { fileRows, link, objectList, rootPut, stopStore, wrapStore } from './files-world.js';
 import {
   SIGNATURE,
   applicationOf,
@@ -547,6 +548,28 @@ describe('R1-172 the copy', () => {
     expect(await offersOf(c, made.cookie)).toHaveLength(2);
     expect(await fileRows(TO, made.id)).toEqual([]);
     expect(versionOf((await readDraft(c, made.cookie, TO)).body)).toBe(1);
+  });
+
+  it('TC-R1-174-23 an earlier PDF that needs a password is not copied', async () => {
+    const { w, c, made, body } = await scCase();
+    // A file from before this rule: the row and the object of the earlier application.
+    const locked = ENCRYPTED_PDF(6, 'user', 122_880);
+    const key = (await fileRows(FROM, made.id)).find((row) => row.slot === SC)?.object_key;
+    await rootPut(String(key), locked, 'application/pdf');
+    await w.pg.guardOff(driveDb(FROM), async (client) => {
+      const result = await client.query(
+        "update public.application_file set content_type = 'application/pdf', sha256 = $2 where object_key = $1",
+        [key, sha(locked)],
+      );
+      expect(result.rowCount).toBe(1);
+    });
+    const before = await objectList();
+    const res = await copyEarlier(c, made.cookie, SC, body);
+    expect(res.status, res.text).toBe(422);
+    expect(res.body).toMatchObject({ error: 'file_invalid', code: 'password_protected' });
+    expect(await fileRows(TO, made.id)).toEqual([]);
+    expect(await driveEvents(w, TO, 'application.file_added')).toEqual([]);
+    expect(await objectList()).toEqual(before);
   });
 
   it('TC-R1-172-21 a bad body: 400, and a body that is too large: 413', async () => {
