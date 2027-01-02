@@ -271,6 +271,41 @@ describe('R1-172 the box of an earlier document', () => {
     });
   });
 
+  it('TC-R1-174-33 an earlier PDF that needs a password: its own text, and the box goes away', async () => {
+    const { container } = await shown();
+    use.mockResolvedValue({ status: 'password_protected' });
+    const button = within(row(container, OBC)).getByRole('button', { name: /^Use the earlier/ });
+    button.focus();
+    fireEvent.click(button);
+    const text = 'This PDF has a password. Upload a copy that opens without a password.';
+    await waitFor(() => {
+      expect(row(container, OBC).querySelector('.rb-error-msg')?.textContent).toBe(text);
+    });
+    expect(document.querySelector('#rb-apply-live')?.textContent).toBe(text);
+    expect(row(container, OBC).hasAttribute('data-earlier')).toBe(false);
+    expect(row(container, OBC).contains(document.activeElement)).toBe(true);
+  });
+
+  it('TC-R1-174-33 the client reads the code of the 422', async () => {
+    const real = await vi.importActual<typeof client>('../lib/candidate-api.client.js');
+    const fetched = vi.fn();
+    vi.stubGlobal('fetch', fetched);
+    try {
+      for (const [body, status] of [
+        [{ error: 'file_invalid', code: 'password_protected', params: {} }, 'password_protected'],
+        [{ error: 'file_invalid', code: 'checksum_mismatch', params: {} }, 'gone'],
+        [{ error: 'draft_too_large', code: 'password_protected' }, 'gone'],
+        [[], 'gone'],
+      ] as const) {
+        fetched.mockResolvedValueOnce(Response.json(body, { status: 422 }));
+        const sent = { version: 1, applicationNo: NO };
+        expect(await real.applyEarlierDocument('cert_test', OBC, sent)).toEqual({ status });
+      }
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('TC-R1-172-51 a new view or an empty load takes the box away: the row keeps the focus', async () => {
     const { container, rerender } = await shown();
     const button = () =>

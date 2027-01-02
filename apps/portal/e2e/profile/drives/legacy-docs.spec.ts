@@ -96,7 +96,7 @@ test.describe('R1-60 the document table', () => {
     ]);
     await expect(cells(page, 'Madhyamik admit card')).toHaveText([
       'Needed for every applicant',
-      'PDF, 100 KB to 300 KB',
+      'PDF, 100 KB to 300 KB The PDF must open without a password.',
       'Not uploaded',
       'Choose file',
     ]);

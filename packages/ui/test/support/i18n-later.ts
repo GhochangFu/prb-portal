@@ -891,3 +891,9 @@ export const R1_172_KEYS: readonly string[] = [
   'upload.earlier.gone',
   'upload.earlier.changed',
 ];
+
+/** The new keys of R1-174, in the order of the files. */
+export const R1_174_KEYS: readonly string[] = [
+  'upload.error.password_protected',
+  'upload.rules.noPassword',
+];

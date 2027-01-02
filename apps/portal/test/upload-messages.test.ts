@@ -18,6 +18,7 @@ const CODES = [
   'checksum_mismatch',
   'wrong_type',
   'unreadable',
+  'password_protected',
   'wrong_dimensions',
   'file_missing',
   'source_type',
@@ -50,6 +51,16 @@ describe('the upload error texts', () => {
     );
     expect(uploadErrorText('en', 'wrong_dimensions', context)).toBe(
       'The picture must be 138 × 177 pixels.',
+    );
+  });
+
+  it('TC-R1-174-31 a PDF that needs a password has its own text', () => {
+    const context = { title: 'Caste certificate', limits: PHOTO };
+    expect(uploadErrorText('en', 'password_protected', context)).toBe(
+      'This PDF has a password. Upload a copy that opens without a password.',
+    );
+    expect(uploadErrorText('bn', 'password_protected', context)).toBe(
+      'এই PDF-এ পাসওয়ার্ড আছে। পাসওয়ার্ড ছাড়া খোলে এমন একটি কপি আপলোড করুন।',
     );
   });
 

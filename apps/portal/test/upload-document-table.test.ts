@@ -205,6 +205,30 @@ describe('the document table', () => {
     expect(states(show(docsView(), 'en', false).container)[0]).toBe('missing');
   });
 
+  it('TC-R1-174-32 the password rule shows before the upload, where a PDF can be chosen', () => {
+    const hint = 'The PDF must open without a password.';
+    const caste = 'document.caste_cert';
+    const view = docsView({ [caste]: true });
+    // A document that allows only a JPEG: no rule for a PDF.
+    const jpeg = view.documents.map((document) =>
+      document.slot === caste
+        ? { ...document, limits: { ...PDF_ONLY, contentTypes: ['image/jpeg'] } }
+        : document,
+    );
+    const { container } = show({ ...view, documents: jpeg });
+    const admit = rowOf(container, 'Madhyamik admit card');
+    const rules = admit.querySelector('td[data-label="File rules"]');
+    expect(rules?.textContent).toBe(`PDF, 100 KB to 300 KB ${hint}`);
+    const input = admit.querySelector('input[type="file"]');
+    expect(input?.getAttribute('aria-describedby')?.split(' ')).toContain(rules?.id);
+    expect(rowOf(container, 'Caste certificate').textContent).not.toContain(hint);
+    // Not needed: no chooser and no rule.
+    expect(rowOf(container, 'MSP certificate').textContent).not.toContain(hint);
+    cleanup();
+    const bengali = show(docsView(), 'bn').container;
+    expect(bengali.textContent).toContain('PDF-টি পাসওয়ার্ড ছাড়া খুলতে হবে।');
+  });
+
   it('TC-R1-60-37 (table) all documents show, with the reason', () => {
     const { container } = show(docsView());
     const table = container.querySelector('div.rb-doctable-wrap > table.rb-doctable');
@@ -228,7 +252,7 @@ describe('the document table', () => {
     const admit = rowOf(container, 'Madhyamik admit card');
     expect(cells(admit).slice(0, 3)).toEqual([
       'Needed for every applicant',
-      'PDF, 100 KB to 300 KB',
+      'PDF, 100 KB to 300 KB The PDF must open without a password.',
       'Not uploaded',
     ]);
     expect(admit.querySelector('label.rb-btn.rb-btn-secondary.rb-btn-sm')?.textContent).toBe(
@@ -243,7 +267,7 @@ describe('the document table', () => {
     const ids = (input?.getAttribute('aria-describedby') ?? '').split(' ');
     const texts = ids.map((id) => document.getElementById(id)?.textContent);
     expect(texts).toContain('Madhyamik admit card');
-    expect(texts).toContain('PDF, 100 KB to 300 KB');
+    expect(texts).toContain('PDF, 100 KB to 300 KB The PDF must open without a password.');
     expect(cells(rowOf(container, 'Caste certificate'))).toEqual([
       'Category is OBC, SC or ST',
       'PDF, 100 KB to 300 KB',
