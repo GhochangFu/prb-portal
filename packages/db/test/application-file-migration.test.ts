@@ -133,6 +133,79 @@ describe('R1-15 the drive table application_file', () => {
     });
   });
 
+  it('TC-R1-171-01 prb_read reads exactly 9 columns and has no other right', async () => {
+    await withAdmin(world, DRIVE, async (client) => {
+      const columns = await client.query<{ name: string }>(
+        "select attname::text as name from pg_attribute where attrelid = 'public.application_file'::regclass and attnum > 0 and not attisdropped and has_column_privilege('prb_read', attrelid, attnum, 'SELECT') order by attnum",
+      );
+      expect(columns.rows.map((r) => r.name)).toEqual([
+        'id',
+        'candidate_id',
+        'slot',
+        'content_type',
+        'size_bytes',
+        'state',
+        'refusal_code',
+        'issued_at',
+        'checked_at',
+      ]);
+      const others = await client.query<{ p: string }>(
+        "select p from unnest(array['INSERT', 'UPDATE', 'REFERENCES']) p where has_any_column_privilege('prb_read', 'public.application_file', p) union all select p from unnest(array['SELECT', 'DELETE', 'TRUNCATE', 'TRIGGER']) p where has_table_privilege('prb_read', 'public.application_file', p)",
+      );
+      expect(others.rows).toEqual([]);
+    });
+  });
+
+  it('TC-R1-171-02 a member of prb_read reads the documents, and no path of a file', async () => {
+    await withAdmin(world, DRIVE, async (client) => {
+      // All rows of this test go away with the rollback.
+      await client.query('begin');
+      try {
+        await client.query(
+          "insert into application (application_no, name, candidate_id) values ('A-0171', 'Rahim Sk', 'cand-171')",
+        );
+        await insertFile(
+          client,
+          row(0, {
+            candidate: 'cand-171',
+            uploadId: id26(171),
+            slot: 'document.caste_certificate',
+            objectKey: `files/drive_a/${id26(171)}`,
+            state: 'checked',
+            checkedAt: true,
+          }),
+        );
+        await client.query('set local role prb_read');
+        const documents = await client.query(
+          "select a.application_no, f.slot, f.content_type, f.size_bytes, f.state from v_application a join application_file f on f.candidate_id = a.candidate_id where a.application_no = 'A-0171'",
+        );
+        expect(documents.rows).toEqual([
+          {
+            application_no: 'A-0171',
+            slot: 'document.caste_certificate',
+            content_type: 'image/jpeg',
+            size_bytes: 1000,
+            state: 'checked',
+          },
+        ]);
+        const refused = async (attempt: () => Promise<unknown>, label: string): Promise<void> => {
+          await client.query('savepoint s');
+          expect(await sqlState(attempt()), label).toBe('42501');
+          await client.query('rollback to savepoint s');
+        };
+        await refused(() => client.query('select object_key from application_file'), 'path');
+        await refused(() => client.query('select print_key from application_file'), 'print path');
+        await refused(() => client.query('select * from application_file'), 'all columns');
+        await refused(
+          () => client.query("update application_file set state = 'refused'"),
+          'a write',
+        );
+      } finally {
+        await client.query('rollback');
+      }
+    });
+  });
+
   it('TC-R1-15-44 (b) the checks refuse bad rows', async () => {
     await withLogin(world, APP, DRIVE, async (client) => {
       let n = 10;

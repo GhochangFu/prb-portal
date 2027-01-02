@@ -144,6 +144,7 @@ describe('the support of the test world', () => {
       '0039_summary_edit_count',
       '0043_application_draft_pdf',
       '0045_read_view_answers',
+      '0046_read_file_records',
     ]);
     expect(await world.link()).toEqual({
       'prb_central.audit_event': 0,

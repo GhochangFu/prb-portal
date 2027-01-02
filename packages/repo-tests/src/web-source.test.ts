@@ -134,7 +134,8 @@ describe('raw HTML and scripts of the web source', () => {
       ),
       'Render text with React. It escapes the text, and the CSP allows no outside script.',
     ).toEqual([]);
-  });
+    // It parses each source file: a slow machine of the CI needs more than 30 s.
+  }, 120_000);
 
   it('TC-R1-35-21 only plainPage makes an HTML text, and it escapes each value', () => {
     // apps/portal/guide is a command that drives a browser (R1-144). No page uses it (TC-R1-144-24).

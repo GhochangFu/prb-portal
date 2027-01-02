@@ -22,6 +22,7 @@ const MIGRATION = '0018_application_edit';
 const SUMMARY_COUNT = '0039_summary_edit_count';
 const DRAFT_PDF = '0043_application_draft_pdf';
 const READ_VIEW = '0045_read_view_answers';
+const READ_FILES = '0046_read_file_records';
 const DRIVE_DIR = fileURLToPath(new URL('../migrations/drive/', import.meta.url));
 
 let world: World;
@@ -177,7 +178,14 @@ describe('R1-22 the drive migration 0018_application_edit', () => {
       drives: [
         {
           code: 'drive_a',
-          applied: [MIGRATION, ADMIN_LOGIN_DRIVE_MIGRATION, SUMMARY_COUNT, DRAFT_PDF, READ_VIEW],
+          applied: [
+            MIGRATION,
+            ADMIN_LOGIN_DRIVE_MIGRATION,
+            SUMMARY_COUNT,
+            DRAFT_PDF,
+            READ_VIEW,
+            READ_FILES,
+          ],
         },
       ],
     });
@@ -188,12 +196,13 @@ describe('R1-22 the drive migration 0018_application_edit', () => {
       );
       expect(row.rows).toEqual([{ edit_count: 0 }]);
       const names = (await historyOf(client)).map((r) => r.name);
-      expect(names.slice(-5)).toEqual([
+      expect(names.slice(-6)).toEqual([
         MIGRATION,
         ADMIN_LOGIN_DRIVE_MIGRATION,
         SUMMARY_COUNT,
         DRAFT_PDF,
         READ_VIEW,
+        READ_FILES,
       ]);
     });
     const tooMany = asApp((client) =>
@@ -411,8 +420,8 @@ describe('R1-22 the drive migration 0018_application_edit', () => {
 
   it('TC-R1-22-88 (migration) the new drive file is 0018_application_edit, the last file before R1-117, and the only file of the edit', async () => {
     const files = (await readdir(DRIVE_DIR)).filter((file) => file.endsWith('.sql')).sort();
-    expect(files.slice(-5)).toEqual(
-      [MIGRATION, ADMIN_LOGIN_DRIVE_MIGRATION, SUMMARY_COUNT, DRAFT_PDF, READ_VIEW].map(
+    expect(files.slice(-6)).toEqual(
+      [MIGRATION, ADMIN_LOGIN_DRIVE_MIGRATION, SUMMARY_COUNT, DRAFT_PDF, READ_VIEW, READ_FILES].map(
         (name) => `${name}.sql`,
       ),
     );
