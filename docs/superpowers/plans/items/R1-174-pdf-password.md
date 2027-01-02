@@ -32,7 +32,7 @@ A PDF with no `/Encrypt` entry is never refused by this check, also when other p
 |                   | A: own check in `packages/files`                                      | B: `pdfjs-dist` 6.5.438                                                                |
 | ----------------- | --------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
 | Used today        | -                                                                     | Only in the browser of the candidate (`apps/portal`), and in its tests. Not in the API |
-| Weight in the API | 1 file, about 300 lines, no package                                   | 38 MB installed; `pdf.mjs` 1.1 MB and `pdf.worker.mjs` 2.4 MB of code in the process   |
+| Weight in the API | 1 file, about 400 lines, no package                                   | 38 MB installed; `pdf.mjs` 1.1 MB and `pdf.worker.mjs` 2.4 MB of code in the process   |
 | What it reads     | The end of the file, 1 trailer, 1 dictionary. No page, font or stream | The whole structure. With a bad table it indexes all objects                           |
 | Memory and time   | 1 text copy of the file (at most 2 MB). Each search has a fixed limit | No limit that we control. In Node.js it runs in the main thread: it can stop the API   |
 | Security          | A small part that we can read in full. Only hash, AES and RC4         | A large parser for hostile input in the process that has the database login            |
@@ -109,12 +109,12 @@ bytes before `%%EOF` give a file the size that a test needs. The damaged and hos
 
 ## Tasks
 
-- [ ] **Task 1: the check.** `test(red)` TC-01 to 11, then `pdf-password.ts`, `check-stored.ts`, the code in
+- [x] **Task 1: the check.** `test(red)` TC-01 to 11, then `pdf-password.ts`, `check-stored.ts`, the code in
       `check.ts`, the exports, and the 2 callers in the API.
-- [ ] **Task 2: the API paths.** Tests TC-20 to 23. They are in the red commit of task 1, because task 1 makes them green.
-- [ ] **Task 3: the portal.** `test(red)` TC-30 to 33 and 40, then the texts, the hint and the answer of "Use the
+- [x] **Task 2: the API paths.** Tests TC-20 to 23. They are in the red commit of task 1, because task 1 makes them green.
+- [x] **Task 3: the portal.** `test(red)` TC-30 to 33 and 40, then the texts, the hint and the answer of "Use the
       earlier one".
-- [ ] **Task 4: the documents.** The `ROADMAP.md` row and this plan. No setting, no migration and no new command.
+- [x] **Task 4: the documents.** The `ROADMAP.md` row and this plan. A short README part. No setting, no migration and no new command.
 - [ ] **Task 5: the gate.** All checks, code review, security review, pull request.
 
 ## Deployment
