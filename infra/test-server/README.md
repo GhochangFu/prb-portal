@@ -207,6 +207,26 @@ this server, submits 1 application, and takes the pictures. The guide of a real 
 Each candidate needs a different mobile number and e-mail address. 1 number gets at most 5 codes in 1
 hour and 15 in 1 day.
 
+## Move the data from PostgreSQL 16 to 18
+
+Only for a server that was made with PostgreSQL 16. PostgreSQL 18 cannot read the files of version 16, so the
+data moves as a dump. The portal is off during these steps.
+
+1. Stop all services except `postgres`, so that nothing writes.
+2. Make the dump with the old server, in a folder that only you can read:
+   `pg_dumpall -U prb > all.sql`. It holds personal data and the password hashes. Check that the exit code
+   is 0 and that the last lines contain `PostgreSQL database cluster dump complete`.
+3. Count the rows of each table in each database.
+4. Stop `postgres`. Put the new `docker-compose.yml` on the server and start only `postgres`. It makes the
+   empty volume `postgres18-data`.
+5. Load the dump: `psql -U prb -d postgres < all.sql`. The only permitted error is
+   `role "prb" already exists`.
+6. Count the rows again and compare. Then run `ANALYZE` in each database and start all services.
+7. Delete the dump when the portal works.
+
+**To go back:** stop all services, put the old `docker-compose.yml` back and start them. The volume
+`postgres-data` still has the data of step 2. Data that came after the move is then lost.
+
 ## Other operations
 
 - **New version of the software:** change `IMAGE_TAG` in `settings/compose.env`, then `prb pull`, the

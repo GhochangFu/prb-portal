@@ -86,7 +86,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
 
-  # Unit and integration tests with real PostgreSQL 16 and Redis 7 (job services), then the
+  # Unit and integration tests with real PostgreSQL 18 and Redis 7 (job services), then the
   # browser tests of the 2 web apps. Some integration tests start their own containers
   # (Testcontainers) because they stop the service during the test. The tests run in 10 parallel
   # jobs (matrix `group`), each on its own runner with its own PostgreSQL and Redis and the same
@@ -140,7 +140,7 @@ jobs:
             e2e: console
     services:
       postgres:
-        image: postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
+        image: postgres:18-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
         env:
           POSTGRES_PASSWORD: test
         ports:

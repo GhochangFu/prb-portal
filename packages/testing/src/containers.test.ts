@@ -46,15 +46,15 @@ async function redisCommand(url: string, run: (r: Redis) => Promise<string>): Pr
 }
 
 describe('startPostgres', () => {
-  it('TC-R1-01-11 starts PostgreSQL 16, answers select 1, and stops', async () => {
+  it('TC-R1-01-11 starts PostgreSQL 18, answers select 1, and stops', async () => {
     Reflect.deleteProperty(process.env, 'TEST_POSTGRES_URL');
     const db = await startPostgres();
     const one = await pgQuery(db.url, (c) => c.query('select 1 as n'));
     expect(one.rows[0]).toEqual({ n: 1 });
     const version = await pgQuery(db.url, (c) => c.query('show server_version_num'));
     const num = Number((version.rows[0] as { server_version_num: string }).server_version_num);
-    expect(num).toBeGreaterThanOrEqual(160000);
-    expect(num).toBeLessThanOrEqual(169999);
+    expect(num).toBeGreaterThanOrEqual(180000);
+    expect(num).toBeLessThanOrEqual(189999);
     await db.stop();
     await expect(pgQuery(db.url, (c) => c.query('select 1'))).rejects.toThrow();
   });

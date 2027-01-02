@@ -923,7 +923,7 @@ describe('the audit queues of the worker', () => {
     // (pg_isready every 250 ms) connects to the container's own database: its sessions are left out.
     const others = async () => {
       const result = await admin.query<{ usename: string | null; datname: string | null }>(
-        "select usename, datname from pg_stat_activity where backend_type = 'client backend' and pid <> pg_backend_pid() and datname is distinct from $1",
+        "select usename, datname from pg_stat_activity where backend_type = 'client backend' and pid <> pg_backend_pid() and datname is distinct from $1 and usename is not null",
         [world.containerDatabase],
       );
       return result.rows;

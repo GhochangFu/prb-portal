@@ -49,7 +49,7 @@ describe('health when a dependency is down', () => {
   });
 
   it('TC-R1-01-16 reports postgres down with 503 and does not show the password', async () => {
-    const pg = await new PostgreSqlContainer('postgres:16-alpine')
+    const pg = await new PostgreSqlContainer('postgres:18-alpine')
       .withPassword(DB_PASSWORD)
       .start();
     const server = await healthOf({ ...shared, postgresUrl: pg.getConnectionUri() });

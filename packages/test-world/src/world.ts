@@ -34,7 +34,7 @@ export const RECORDER: Login = { user: 'prb_recorder', password: RECORDER_PASSWO
 export const SQL_USER_1: Login = { user: 'sql_user_1', password: testPassword('sql') };
 export const SQL_WRITER_1: Login = { user: 'sql_writer_1', password: testPassword('sqlw') };
 
-const IMAGE = 'postgres:16-alpine';
+const IMAGE = 'postgres:18-alpine';
 
 export interface PsqlResult {
   exitCode: number;
