@@ -5,6 +5,7 @@
 import {
   DeleteObjectCommand,
   GetObjectCommand,
+  GetObjectTaggingCommand,
   HeadObjectCommand,
   PutObjectCommand,
   S3Client,
@@ -12,6 +13,7 @@ import {
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import type { FilesConfig } from './config.js';
+import { scanResultOf, type ScanResult } from './scan.js';
 
 export interface FileStore {
   /** A PUT link for 1 key. It signs content-type, content-length and x-amz-checksum-sha256. No call to the store. */
@@ -29,12 +31,26 @@ export interface FileStore {
    * A GET link for 1 key. attachment: P15. fileName: the name of the download
    * (^[A-Za-z0-9._-]{1,64}$, not only dots), only with attachment (R1-17 P10); another name gives
    * FileStorageError. contentType: the type of the answer (the signed response-content-type,
-   * R1-25). No call to the store.
+   * R1-25). versionId: only this version of the object (R1-173). No call to the store.
    */
   presignGet(
     key: string,
-    options?: { attachment?: boolean; fileName?: string; contentType?: string },
+    options?: {
+      attachment?: boolean;
+      fileName?: string;
+      contentType?: string;
+      versionId?: string;
+    },
   ): Promise<{ url: string; expiresAt: Date }>;
+  /**
+   * The result of the virus scan of the newest version of the object (R1-173, GetObjectTagging).
+   * versionId: that version, only in a bucket with versioning. Each failure, also a missing object
+   * and an aborted signal, gives FileStorageError.
+   */
+  scanOf(
+    key: string,
+    options?: { signal?: AbortSignal },
+  ): Promise<{ result: ScanResult; versionId?: string }>;
   /** The size of the object, or undefined when the key has no object (HeadObject). */
   sizeOf(key: string): Promise<number | undefined>;
   /** At most maxBytes + 1 bytes of the object (the stream stops there), or undefined when it is missing. */
@@ -200,11 +216,25 @@ export function createFileStore(
             ...(getOptions.contentType === undefined
               ? {}
               : { ResponseContentType: getOptions.contentType }),
+            ...(getOptions.versionId === undefined ? {} : { VersionId: getOptions.versionId }),
           }),
           { expiresIn: config.readLinkTtlSeconds, signingDate },
         );
         return { url, expiresAt };
       });
+    },
+
+    async scanOf(key, { signal } = {}) {
+      try {
+        const got = await client.send(
+          new GetObjectTaggingCommand({ Bucket: s3.bucket, Key: key }),
+          signal === undefined ? {} : { abortSignal: signal },
+        );
+        const result = scanResultOf(got.TagSet);
+        return got.VersionId === undefined ? { result } : { result, versionId: got.VersionId };
+      } catch (error) {
+        throw new FileStorageError(error);
+      }
     },
 
     async sizeOf(key) {

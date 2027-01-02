@@ -79,6 +79,7 @@ function spyStore(inner: FileStore): StoreSpy {
       spy.puts.push(key);
       return inner.put(key, body, contentType);
     },
+    scanOf: (key) => inner.scanOf(key),
     removeDraftDocument: (key) => inner.removeDraftDocument(key),
     close: () => undefined,
   };
