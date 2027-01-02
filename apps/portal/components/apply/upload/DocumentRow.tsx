@@ -83,6 +83,8 @@ function Cells(props: {
   document: DraftDocument;
   headId: string;
   rulesId: string;
+  /** R1-174: the row can take a PDF, so the rule of the password shows. */
+  takesPdf?: boolean;
   status: ReactNode;
   action: ReactNode;
   /** A needed document with no file: the row has the dashed box (R1-96). */
@@ -106,6 +108,7 @@ function Cells(props: {
         <span>
           <KeepUnits text={fileRulesText(document.limits, lang)} />
         </span>
+        {props.takesPdf === true ? <> {t(lang, 'upload.rules.noPassword')}</> : null}
       </td>
       <td data-label={t(lang, 'upload.docs.colStatus')}>{status}</td>
       <td data-label={t(lang, 'upload.docs.colAction')}>{action}</td>
@@ -461,6 +464,7 @@ function UploadRow(props: DocumentRowProps): ReactElement {
         )
       }
       hasEarlier={offer !== undefined}
+      takesPdf={document.limits.contentTypes.includes('application/pdf')}
       action={
         <div
           id={fieldIdOf(document.slot)}

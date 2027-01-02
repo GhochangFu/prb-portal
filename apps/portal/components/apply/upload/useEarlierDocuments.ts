@@ -93,8 +93,7 @@ export function useEarlierDocuments(options: {
     });
   }, []);
 
-  const onGone = (slot: string): void => {
-    const message = t(lang, 'upload.earlier.gone');
+  const takeAway = (slot: string, message: string): void => {
     keepFocus(slot, () => {
       setGone((before) => new Set([...before, slot]));
       end(slot);
@@ -103,6 +102,9 @@ export function useEarlierDocuments(options: {
     announce(message);
     // Another window can have put a file in the slot.
     router.refresh();
+  };
+  const onGone = (slot: string): void => {
+    takeAway(slot, t(lang, 'upload.earlier.gone'));
   };
   const onChanged = (slot: string): void => {
     const message = t(lang, 'upload.earlier.changed');
@@ -139,6 +141,9 @@ export function useEarlierDocuments(options: {
         return;
       case 'gone':
         onGone(slot);
+        return;
+      case 'password_protected':
+        takeAway(slot, t(lang, 'upload.error.password_protected'));
         return;
       case 'unauthorized':
         window.location.assign(applyLogInHref(driveCode, lang));

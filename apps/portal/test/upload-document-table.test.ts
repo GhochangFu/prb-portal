@@ -226,7 +226,7 @@ describe('the document table', () => {
     expect(rowOf(container, 'MSP certificate').textContent).not.toContain(hint);
     cleanup();
     const bengali = show(docsView(), 'bn').container;
-    expect(bengali.textContent).toContain('PDF-টি পাসওয়ার্ড ছাড়া খুলতে হবে।');
+    expect(bengali.textContent).toContain('পিডিএফটি যেন পাসওয়ার্ড ছাড়া খোলে।');
   });
 
   it('TC-R1-60-37 (table) all documents show, with the reason', () => {

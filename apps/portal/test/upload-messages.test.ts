@@ -60,7 +60,7 @@ describe('the upload error texts', () => {
       'This PDF has a password. Upload a copy that opens without a password.',
     );
     expect(uploadErrorText('bn', 'password_protected', context)).toBe(
-      'এই PDF-এ পাসওয়ার্ড আছে। পাসওয়ার্ড ছাড়া খোলে এমন একটি কপি আপলোড করুন।',
+      'এই পিডিএফে পাসওয়ার্ড আছে। পাসওয়ার্ড ছাড়া খোলে এমন একটি কপি আপলোড করুন।',
     );
   });
 

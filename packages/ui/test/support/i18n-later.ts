@@ -759,6 +759,7 @@ function beforeR185(messages: Readonly<Record<string, string>>): Record<string, 
         ...R1_160_KEYS,
         ...R1_163_KEYS,
         ...R1_172_KEYS,
+        ...R1_174_KEYS,
       ].includes(key)
     )
       continue;

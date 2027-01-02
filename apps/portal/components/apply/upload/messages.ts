@@ -9,6 +9,7 @@ const PLAIN_KEYS: Readonly<Record<string, MessageKey>> = {
   size_mismatch: 'upload.error.size_mismatch',
   checksum_mismatch: 'upload.error.checksum_mismatch',
   unreadable: 'upload.error.unreadable',
+  password_protected: 'upload.error.password_protected',
   file_missing: 'upload.error.file_missing',
   source_type: 'upload.error.source_type',
   source_small: 'upload.error.source_small',

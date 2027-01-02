@@ -476,8 +476,18 @@ function withoutAdded(page: string, lang: Lang, list: readonly string[]): string
   if (page === 'profile') withoutObcCommunity(lang, out);
   if (page === 'profile') withoutChangeNotice(lang, out);
   if (page === 'submitted') withoutDetailsDate(lang, out);
+  if (page === 'documents') withoutPasswordRule(lang, out);
   withoutPictures(lang, out);
   return out;
+}
+
+/** R1-174: each row with a file chooser for a PDF shows the rule of the password, after the limits of the file. */
+function withoutPasswordRule(lang: Lang, out: string[]): void {
+  const rule = `text ${t(lang, 'upload.rules.noPassword')}`;
+  expect(out.filter((entry) => entry === rule)).toHaveLength(
+    DOCUMENTS.filter((document) => document.needed).length,
+  );
+  out.splice(0, out.length, ...out.filter((entry) => entry !== rule));
 }
 
 /** R1-153: each uploaded document has a picture that opens the larger view: not a text of the page. */

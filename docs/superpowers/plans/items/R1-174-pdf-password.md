@@ -86,10 +86,10 @@ state is the same as today: staff do not get the file, because the scan of R1-17
 
 New keys at the end of `en.json` and `bn.json`:
 
-| Key                               | English                                                               | Bengali                                                           |
-| --------------------------------- | --------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| `upload.error.password_protected` | This PDF has a password. Upload a copy that opens without a password. | এই PDF-এ পাসওয়ার্ড আছে। পাসওয়ার্ড ছাড়া খোলে এমন একটি কপি আপলোড করুন। |
-| `upload.rules.noPassword`         | The PDF must open without a password.                                 | PDF-টি পাসওয়ার্ড ছাড়া খুলতে হবে।                                    |
+| Key                               | English                                                               | Bengali                                                             |
+| --------------------------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| `upload.error.password_protected` | This PDF has a password. Upload a copy that opens without a password. | এই পিডিএফে পাসওয়ার্ড আছে। পাসওয়ার্ড ছাড়া খোলে এমন একটি কপি আপলোড করুন। |
+| `upload.rules.noPassword`         | The PDF must open without a password.                                 | পিডিএফটি যেন পাসওয়ার্ড ছাড়া খোলে।                                    |
 
 The hint is in the "File rules" cell of the document table, below "PDF, 100 KB to 300 KB". This is the present
 place of the file rules, and the chooser is already described by this cell (`aria-describedby`). It shows only in a

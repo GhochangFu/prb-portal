@@ -281,7 +281,9 @@ describe('R1-172 the box of an earlier document', () => {
     await waitFor(() => {
       expect(row(container, OBC).querySelector('.rb-error-msg')?.textContent).toBe(text);
     });
-    expect(document.querySelector('#rb-apply-live')?.textContent).toBe(text);
+    await waitFor(() => {
+      expect(document.querySelector('#rb-apply-live')?.textContent).toBe(text);
+    });
     expect(row(container, OBC).hasAttribute('data-earlier')).toBe(false);
     expect(row(container, OBC).contains(document.activeElement)).toBe(true);
   });
