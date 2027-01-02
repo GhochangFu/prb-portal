@@ -101,6 +101,7 @@ bot_check() {
   echo "SESSION_HMAC_KEY=$session_key"
   echo "TEST_SERVER_OTP_CODE=$OTP_CODE"
   echo "DRAFT_PDF=fallback"
+  echo "REUSE_DOCUMENTS_DRIVES="
 } >"$work/api-candidate.env"
 {
   api admin prb_admin "$admin_password"

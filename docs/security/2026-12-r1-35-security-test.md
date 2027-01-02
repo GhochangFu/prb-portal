@@ -234,3 +234,14 @@ These points need the hosting (R1-32, R1-33). Test them on the staging system be
 - That `/health` is not open to the Internet.
 
 These points need a later item: the payment answer, its signature and its amount (R1-18), and the moved rights (R1-118).
+
+## Note of 2027-01-02: the documents of an earlier application (R1-172)
+
+- With the switch `REUSE_DOCUMENTS_DRIVES` of a drive, the candidate API reads other drive databases for the
+  same account. The account ID always comes from the session, never from the request. The browser
+  gives only the slot, the version and the number of an application; the number is only compared.
+- The read of the earlier drive is a read-only transaction with a time limit. Nothing is written there.
+- "View" gives a read link of the file store with the short life of `READ_LINK_TTL_SECONDS`, as the
+  read link of the draft.
+- The copy examines the type, the size and the checksum of the stored file again, and has its own path.
+- With the switch off, the API reads no other drive.

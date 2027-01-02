@@ -216,6 +216,9 @@ hour and 15 in 1 day.
   deleted after 1 day.
 - **The draft PDF (R1-153):** `DRAFT_PDF` in `api-candidate.env`. A server that was made before R1-153 has no
   such line and then uses `fallback`. Before the update, give the role the right `s3:DeleteObject` above.
+- **The documents of an earlier application (R1-172):** `REUSE_DOCUMENTS_DRIVES` in `api-candidate.env`: the
+  codes of the drives that offer them, with a comma between them. Empty or no line: no drive. Then
+  `prb up -d` starts the candidate group again.
 - **Bengali:** the portal shows only English (R1-151). To show Bengali, put `PORTAL_BENGALI=1` in
   `settings/portal.env`, then `prb up -d portal`. `0` or no line hides it again.
 - **Staff password reset:** it does not work here, because its code is random and no message goes out.
