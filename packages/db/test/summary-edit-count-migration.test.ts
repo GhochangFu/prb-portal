@@ -237,7 +237,12 @@ describe('R1-84 the drive migration 0039_summary_edit_count', () => {
       drives: [
         {
           code: 'drive_a',
-          applied: [MIGRATION, '0043_application_draft_pdf', '0045_read_view_answers'],
+          applied: [
+            MIGRATION,
+            '0043_application_draft_pdf',
+            '0045_read_view_answers',
+            '0046_read_file_records',
+          ],
         },
       ],
     });
@@ -303,7 +308,12 @@ describe('R1-84 the drive migration 0039_summary_edit_count', () => {
       drives: [
         {
           code: 'drive_a',
-          applied: [MIGRATION, '0043_application_draft_pdf', '0045_read_view_answers'],
+          applied: [
+            MIGRATION,
+            '0043_application_draft_pdf',
+            '0045_read_view_answers',
+            '0046_read_file_records',
+          ],
         },
       ],
     });

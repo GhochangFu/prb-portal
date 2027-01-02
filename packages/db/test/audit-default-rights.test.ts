@@ -196,6 +196,7 @@ describe('default rights of prb_app (migration 0002)', () => {
             '0039_summary_edit_count',
             '0043_application_draft_pdf',
             '0045_read_view_answers',
+            '0046_read_file_records',
           ],
         },
       ],

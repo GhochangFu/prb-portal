@@ -5834,8 +5834,9 @@ search all outputs for these values, and `packages/repo-tests` checks the source
    on each server, then start the services again with the new URL.
 5. The SQL team (R1-33) uses `v_application` through the role `prb_read`. The view has each column of
    `application`, also `extra_fields` with all form answers (R1-170). The role also reads
-   `candidate_summary` in `prb_central`, to find the applications of all drives in 1 query. It has no
-   right on the table `application`.
+   `candidate_summary` in `prb_central`, to find the applications of all drives in 1 query. It reads 9
+   columns of `application_file` (R1-171): the slot, the state, the type, the size and the times of each
+   uploaded file, and no path in the file store. It has no right on the table `application`.
 6. A registry row (`drive_database`) can stay in the state `creating` if a process stops between
    the claim and the final state. To see it, select the rows of `drive_database` where `state` is
    `creating`. There is no tool yet to repair or remove such a row. This is an open point for
@@ -6175,6 +6176,10 @@ distinct from 0) <> (payment_state is not distinct from 'not_required')`. A PRB 
     `0045_read_role_summary`, drive `0045_read_view_answers`), outside the application window of each
     drive. It makes `v_application` again in each drive and changes no data. Any order with the release
     is correct: no service reads the view.
+
+34. **The deployment of R1-171 (the file records for the read role).** Run `pnpm --filter @prb/db migrate`
+    (drive `0046_read_file_records`), outside the application window of each drive. It gives 1 right and
+    changes no data. Any order with the release is correct: no service uses the right.
 
 ## Source control
 

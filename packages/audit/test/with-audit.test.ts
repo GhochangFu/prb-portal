@@ -309,6 +309,7 @@ describe('withAudit', () => {
         application_draft: [],
         application_draft_pdf: [],
         application_edit: [],
+        // R1-171: prb_read has SELECT on 9 columns, not on the table (TC-R1-171-01 in @prb/db).
         application_file: [],
         application_hold: ['SELECT'],
         application_message: [],
