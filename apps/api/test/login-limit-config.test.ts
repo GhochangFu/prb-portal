@@ -156,6 +156,7 @@ const CANDIDATE_SETTINGS = [
   'publicDrivesCacheSeconds',
   'publicDrivesIpLimit',
   'registrationDraftTtlSeconds',
+  'reuseDocuments',
   'sessionAbsoluteSeconds',
   'sessionHmacKey',
   'sessionIdleSeconds',
