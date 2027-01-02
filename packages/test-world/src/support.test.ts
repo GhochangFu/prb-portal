@@ -323,6 +323,7 @@ describe('the support of the test world', () => {
       '0039_summary_edit_count.sql',
       '0043_application_draft_pdf.sql',
       '0045_read_view_answers.sql',
+      '0046_read_file_records.sql',
       '9001_test.sql',
     ]);
     expect(await readFile(join(all, '0001_standard_schema.sql'), 'utf8')).toMatch(/-- edited\n$/);

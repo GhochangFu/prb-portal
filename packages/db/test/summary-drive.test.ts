@@ -208,6 +208,22 @@ describe('the drive summary_outbox and the new application columns', () => {
         attname,
         attacl: [expect.any(String)],
       })),
+      // R1-171 (drive 0046): prb_read reads only these 9 columns of a file record, and no path.
+      ...[
+        'candidate_id',
+        'checked_at',
+        'content_type',
+        'id',
+        'issued_at',
+        'refusal_code',
+        'size_bytes',
+        'slot',
+        'state',
+      ].map((attname) => ({
+        relname: 'application_file',
+        attname,
+        attacl: ['prb_read=r/prb_owner'],
+      })),
       // R1-68 (drive 0016): prb_app updates only the 5 decision columns of a hold.
       ...['decided_at', 'decided_by', 'decision_reason', 'status', 'valid_application_id'].map(
         (attname) => ({ relname: 'application_hold', attname, attacl: [expect.any(String)] }),
