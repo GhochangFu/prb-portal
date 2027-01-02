@@ -271,6 +271,29 @@ describe('R1-172 the box of an earlier document', () => {
     });
   });
 
+  it('TC-R1-172-51 a new view or an empty load takes the box away: the row keeps the focus', async () => {
+    const { container, rerender } = await shown();
+    const button = () =>
+      within(row(container, OBC)).getByRole('button', { name: /^Use the earlier/ });
+    button().focus();
+    // The answer was lost, and the next view of the server has the file.
+    rerender(step(certificateView('OBC', COPIED, { version: 3, files: [OBC] })));
+    expect(row(container, OBC).textContent).toContain('Uploaded');
+    expect(row(container, OBC).contains(document.activeElement)).toBe(true);
+    cleanup();
+
+    const second = await shown();
+    load.mockResolvedValue([]);
+    use.mockResolvedValue({ status: 'refused', code: 'earlier_document_changed' });
+    const other = within(row(second.container, OBC)).getByRole('button', { name: /^Use/ });
+    other.focus();
+    fireEvent.click(other);
+    await waitFor(() => {
+      expect(second.container.querySelector('[data-earlier]')).toBeNull();
+    });
+    expect(row(second.container, OBC).contains(document.activeElement)).toBe(true);
+  });
+
   it('TC-R1-172-44 the window closed before the press: the page loads again', async () => {
     const { container } = await shown();
     use.mockResolvedValue({ status: 'refused', code: 'drive_not_open' });

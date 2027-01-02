@@ -5,7 +5,7 @@
 // in the file memory of the page, because it is not a file of this draft.
 import { detailColumnsOf, type DraftDocument, type FormModel } from '@prb/application/form';
 import { Icon, t, type Lang } from '@prb/ui';
-import { useEffect, useRef, useState, type ReactElement } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactElement } from 'react';
 import { flushSync } from 'react-dom';
 import { loadEarlierLink, type EarlierOffer } from '../../../lib/candidate-api.client';
 import { displayValue } from '../display';
@@ -14,6 +14,7 @@ import { fetchLink } from '../files/load';
 import type { LoadedFile } from '../files/memory';
 import { shownFileName } from './file-name';
 import { digits } from './messages';
+import { fieldIdOf } from './slot';
 import type { EarlierControl } from './useEarlierDocuments';
 
 /** "No. 1234 | 12-05-2026 | Test Office", or '' for a document with no details. */
@@ -89,6 +90,20 @@ export function EarlierButtons({
     [],
   );
 
+  // The box can go away with the focus in it (a new view of the server, or a load with no offer):
+  // the row keeps the focus. A layout effect ends before its buttons leave the page.
+  const copyRef = useRef<HTMLButtonElement>(null);
+  const viewRef = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    const buttons = [viewRef.current, copyRef.current];
+    return () => {
+      const active = window.document.activeElement;
+      if (buttons.some((button) => button !== null && button === active)) {
+        window.document.getElementById(fieldIdOf(slot))?.focus();
+      }
+    };
+  }, [slot]);
+
   const load = async (): Promise<void> => {
     round.current += 1;
     const mine = round.current;
@@ -115,6 +130,7 @@ export function EarlierButtons({
   return (
     <>
       <button
+        ref={viewRef}
         type="button"
         className="rb-btn rb-btn-tertiary rb-btn-sm"
         aria-disabled={busy}
@@ -127,6 +143,7 @@ export function EarlierButtons({
         {t(lang, 'upload.earlier.view')} <span className="rb-sr">{title}</span>
       </button>
       <button
+        ref={copyRef}
         type="button"
         className="rb-btn rb-btn-secondary rb-btn-sm"
         aria-disabled={busy}

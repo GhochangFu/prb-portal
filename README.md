@@ -3132,12 +3132,13 @@ empty, the 2 other routes give `404`, and the API reads no other drive.
 | `drive_unavailable`          | 503    | An earlier drive did not answer in 2 seconds                              |
 
 The other errors are those of the upload (`draft_changed`, `drive_not_open`, `application_submitted`,
-`too_many_uploads`, `storage_unavailable`). When 1 earlier drive does not answer, the page shows no offer:
-that drive can have the newest document. An offer can come a short time after the submit of the earlier
+`too_many_uploads`, `storage_unavailable`). When 1 earlier drive does not answer, or the candidate has
+more than 10 earlier drives, the page shows no offer: the newest document is not known. An offer can come a short time after the submit of the earlier
 application, because the API finds the drives in `candidate_summary`.
 
-A copy counts as 1 upload for `UPLOAD_LINKS_PER_HOUR`. It writes the audit event
-`application.file_added` with the source (the drive code and the upload ID). No log line has a path, a link,
+A copy counts as 1 upload for `UPLOAD_LINKS_PER_HOUR`, also when it loses a race. It writes the 2 audit events of an
+upload: `application.file_link_issued`, then `application.file_added` with the source (the drive code and
+the upload ID). No log line has a path, a link,
 a checksum or a detail.
 
 **Before the switch of a drive.** Examine the drive files of the new and the earlier drives:
@@ -3145,7 +3146,7 @@ a checksum or a detail.
 1. The same document has the same ID, and its details have the same IDs and the same types. If not, the page shows
    no offer for this document.
 2. The No Objection Certificate has the ID `noc_certificate`. If not, put its ID in
-   `REUSE_DOCUMENTS_NEVER`.
+   `REUSE_DOCUMENTS_NEVER`. The API cannot find a typing error in this setting, so look at the page after the start.
 3. The new drive has the date rules of the EWS certificate and of the renewed OBC certificate. Without
    a date rule, the page also offers an old certificate.
 

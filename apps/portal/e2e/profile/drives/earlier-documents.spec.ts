@@ -150,7 +150,13 @@ test.describe('R1-172 the documents of an earlier application', () => {
     await page.route(
       '**/earlier-documents/*/use',
       async (route) => {
-        await route.fetch();
+        // The server does the copy, and the page gets no answer.
+        const sent = route.request();
+        const answer = await page.request.post(sent.url(), {
+          headers: { origin: new URL(page.url()).origin },
+          data: sent.postDataJSON() as Record<string, unknown>,
+        });
+        expect(answer.status()).toBe(200);
         await route.abort();
       },
       { times: 1 },
@@ -161,6 +167,8 @@ test.describe('R1-172 the documents of an earlier application', () => {
     await useOf(page, 'obc_certificate').click();
     await expect(obc.locator('.rb-docstate')).toHaveText('Uploaded');
     await expect(obc.locator('.rb-error-msg')).toHaveCount(0);
+    // The button went away with the focus: the row keeps it.
+    await expect(obc.locator(':focus')).toHaveCount(1);
     await expect(detailsOf(page, 'obc_certificate').locator('#obc_no')).toHaveValue('TESTNO/1');
   });
 

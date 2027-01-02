@@ -17,6 +17,7 @@ import {
   TO,
   applicant,
   copyEarlier,
+  copySummary,
   earlierLink,
   earlierWorld,
   offers,
@@ -116,6 +117,8 @@ describe('R1-172 the offers', () => {
         expect(res.body).toMatchObject({ error: 'earlier_document_not_found' });
       }
     });
+    // A read of the locked drive would fail with this line.
+    expect(c.logs.lines.join('\n')).not.toContain('earlier_drive_skipped');
     expect(await fileRows(OFF, made.id)).toEqual([]);
   });
 
@@ -149,7 +152,36 @@ describe('R1-172 the offers', () => {
     await setState(w, FROM, made.id, 'cancelled');
     expect(await offersOf(c, made.cookie)).toEqual([]);
     await certDraft(w, c, P_SC, SC_DETAILS, SC_DOCUMENTS, { code: FROM_2, made });
+    // The summary names the draft, so the API reads its drive.
+    await copySummary(w);
     expect(await offersOf(c, made.cookie)).toEqual([]);
+  });
+
+  it('TC-R1-172-49 the summary still has the draft of the newest application: its document counts', async () => {
+    const { w, c, made } = await scCase([FROM, FROM_2, TO]);
+    setClock(w, '2024-03-11T06:30:00.000Z');
+    const again = { ...made, cookie: await w.login(c, made.mobile, made.password) };
+    const details = detailsOf('sc', '2021-03-04');
+    const filled = await certDraft(w, c, P_SC, details, SC_DOCUMENTS, {
+      code: FROM_2,
+      made: again,
+    });
+    await copySummary(w);
+    await submitted(w, c, filled, FROM_2, false);
+    expect((await offersOf(c, again.cookie))[1]?.details).toEqual(details);
+  });
+
+  it('TC-R1-172-50 the configuration of an earlier drive is not readable: no offer and 503', async () => {
+    const { w, c, made, body } = await scCase([FROM, FROM_2, TO]);
+    await applicant(w, c, P_SC, SC_DETAILS, SC_DOCUMENTS, { code: FROM_2, made });
+    await w.pg.guardOff('prb_central', async (client) => {
+      await client.query(
+        "update public.drive_config_version set content = '{}', content_hash = encode(sha256('{}'), 'hex') where drive_code = $1",
+        [FROM_2],
+      );
+    });
+    expect(await offersOf(c, made.cookie)).toEqual([]);
+    expect((await copyEarlier(c, made.cookie, SC, body)).status).toBe(503);
   });
 
   it('TC-R1-172-41 a held application is a source', async () => {
@@ -397,7 +429,8 @@ describe('R1-172 the copy', () => {
     const { c, made, body } = await scCase();
     const all = await Promise.all([1, 2, 3].map(() => copyEarlier(c, made.cookie, SC, body)));
     expect(all.map((res) => res.status).sort()).toEqual([200, 409, 409]);
-    expect((await fileRows(TO, made.id)).map((row) => row.state)).toEqual(['checked']);
+    const states = (await fileRows(TO, made.id)).map((row) => row.state);
+    expect(states.filter((state) => state !== 'pending')).toEqual(['checked']);
     expect(versionOf((await readDraft(c, made.cookie, TO)).body)).toBe(2);
     // The lost press again: the slot has its file.
     const again = await copyEarlier(c, made.cookie, SC, { ...body, version: 2 });
@@ -422,7 +455,8 @@ describe('R1-172 the copy', () => {
     expect(res.status, res.text).toBe(409);
     expect(res.body).toMatchObject({ error: 'application_submitted' });
     const rows = (await fileRows(TO, made.id)).filter((row) => row.slot === SC);
-    expect(rows.map((row) => row.state)).toEqual(['checked']);
+    // The object of the lost press has a row, so it counts for the limit of the hour.
+    expect(rows.map((row) => row.state).sort()).toEqual(['checked', 'pending']);
     expect(await driveRows(w, TO, 'application')).toHaveLength(1);
   });
 
@@ -454,6 +488,31 @@ describe('R1-172 the copy', () => {
       ['checked', other.length],
     ]);
     expect(await fileRows(FROM, made.id)).toEqual(before);
+  });
+
+  it('TC-R1-172-48 presses that lose a race: each object has a row and counts for the limit', async () => {
+    const { c, made, body } = await scCase();
+    for (let i = 0; i < 18; i += 1) {
+      expect((await link(c, made.cookie, TO, MADHYAMIK, DOCUMENT)).status).toBe(201);
+    }
+    let version = 1;
+    wrapStore(c, (store) => ({
+      ...store,
+      put: async (key, bytes, type) => {
+        await store.put(key, bytes, type);
+        const values = { driving_licence: version % 2 === 0 };
+        const saved = await saveSection(c, made.cookie, TO, 'personal', version, values);
+        expect(saved.status, saved.text).toBe(200);
+        version = versionOf(saved.body);
+      },
+    }));
+    const statuses: number[] = [];
+    for (let i = 0; i < 3; i += 1) {
+      statuses.push((await copyEarlier(c, made.cookie, SC, { ...body, version })).status);
+    }
+    expect(statuses).toEqual([409, 409, 429]);
+    const rows = (await fileRows(TO, made.id)).filter((row) => row.slot === SC);
+    expect(rows.map((row) => row.state)).toEqual(['pending', 'pending']);
   });
 
   it('TC-R1-172-28 the limit of the uploads of 1 hour: 429, no new object', async () => {

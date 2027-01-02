@@ -14,11 +14,12 @@
 //
 // The order of the checks of a copy: the body (400), the switch (404), the draft (as contextOf),
 // the submit (409), the window (409), the version (409 draft_changed), the slot (404), the source
-// (404, 503), its number (409 earlier_document_changed), the uploads of the last hour (429), the
-// stored object (422 file_invalid). Then the put of the same bytes at a new key, and 1 transaction
-// with the audit event: the locks in the order of the upload link (the files, then the draft row),
-// the submit, the version and the count again, the file row, the details. A refusal after the put
-// leaves an object with no row (the API cannot remove an object of a candidate, R1-15 L11).
+// (404, 503), its number (409 earlier_document_changed), the stored object (422 file_invalid). Then
+// 2 transactions, as an upload has. The first one counts the uploads of the last hour (429) and
+// writes the pending row, so each object that a press puts has a row and counts. Then the put of the
+// same bytes at a new key. The second one has the audit event of the copy: the locks in the order of
+// the upload link (the files, then the draft row), the submit and the version again, the file, the
+// details. A press that loses a race leaves a pending row, as an upload with no confirm.
 //
 // No log line has a key, a link, a checksum or a value of a detail.
 import { createHash } from 'node:crypto';
@@ -49,6 +50,7 @@ import {
   type DraftContext,
   type SubmittedSource,
 } from './application-draft.service.js';
+import type { DriveTrx } from './drive-connections.provider.js';
 import { bumpDraftVersion, lockDraft, updateDraft } from './draft.store.js';
 import { parseUseBody } from './file-body.js';
 import { FileStoreHolder } from './file-store.provider.js';
@@ -87,7 +89,7 @@ export interface EarlierLink {
   expiresAt: string;
 }
 
-// The earlier drives of 1 search (the newest changes first), and the time that it waits for them.
+// The most earlier drives of 1 search, and the time that it waits for them.
 const MAX_SOURCES = 10;
 const SEARCH_MS = 2000;
 
@@ -196,8 +198,6 @@ export class EarlierDocumentsService {
         throw new CodedHttpException(409, 'earlier_document_changed');
       }
       const { store, config } = this.files.get();
-      // Before the put: a refused press makes no object.
-      await requireUploadLeft(db, account.id, config.uploadLinksPerHour, now);
 
       const { contentType, sizeBytes, sha256 } = found.file;
       const bytes = await store.read(found.file.objectKey, sizeBytes);
@@ -207,6 +207,45 @@ export class EarlierDocumentsService {
       if (!check.ok) throw fileInvalid(check.code, check.params);
       const uploadId = newUploadId();
       const objectKey = newObjectKey(drive.code);
+      const lockOpenDraft = async (trx: DriveTrx): Promise<void> => {
+        await lockCandidateFiles(trx, account.id);
+        const draft = await lockDraft(trx, account.id);
+        if (draft !== undefined && draft.submittedAt !== null) throw applicationSubmitted();
+        if (draft?.version !== parsed.version || draft.configVersion !== drive.version) {
+          throw new RowMoved();
+        }
+      };
+      const moved = (error: unknown): never => {
+        if (error instanceof RowMoved || isCheckedSlotConflict(error)) throw draftChanged;
+        if (isTooLarge(error)) throw new CodedHttpException(422, 'draft_too_large');
+        throw error;
+      };
+      const reserved = auditContextOf(req, {
+        action: 'application.file_link_issued',
+        objectType: FILE_OBJECT_TYPE,
+        objectId: account.id,
+        newValue: { slot, uploadId, contentType, sizeBytes },
+      });
+      const fileId = await withAudit(
+        db,
+        reserved,
+        async (trx) => {
+          await lockOpenDraft(trx);
+          await requireUploadLeft(trx, account.id, config.uploadLinksPerHour, now);
+          return insertPendingFile(trx, {
+            candidateId: account.id,
+            uploadId,
+            slot,
+            objectKey,
+            contentType,
+            sizeBytes,
+            sha256,
+            configVersion: drive.version,
+            now,
+          });
+        },
+        { isolationLevel: 'read committed' },
+      ).catch(moved);
       await store.put(objectKey, bytes, contentType);
 
       const audit = auditContextOf(req, {
@@ -231,28 +270,11 @@ export class EarlierDocumentsService {
         db,
         audit,
         async (trx) => {
-          await lockCandidateFiles(trx, account.id);
-          const draft = await lockDraft(trx, account.id);
-          if (draft !== undefined && draft.submittedAt !== null) throw applicationSubmitted();
-          if (draft?.version !== parsed.version || draft.configVersion !== drive.version) {
-            throw new RowMoved();
-          }
-          await requireUploadLeft(trx, account.id, config.uploadLinksPerHour, now);
+          await lockOpenDraft(trx);
           // The slot had no file. A file now is a newer choice of the candidate.
           if ((await replaceCheckedFile(trx, account.id, slot)) !== undefined) throw new RowMoved();
-          const fileId = await insertPendingFile(trx, {
-            candidateId: account.id,
-            uploadId,
-            slot,
-            objectKey,
-            contentType,
-            sizeBytes,
-            sha256,
-            configVersion: drive.version,
-            now,
-          });
           if (!(await markFileChecked(trx, fileId, now))) throw new RowMoved();
-          const moved =
+          const next =
             section === null
               ? await bumpDraftVersion(trx, change)
               : await updateDraft(trx, {
@@ -262,15 +284,11 @@ export class EarlierDocumentsService {
                   fieldValues: stored,
                   savedSections,
                 });
-          if (moved === undefined) throw new RowMoved();
-          return moved;
+          if (next === undefined) throw new RowMoved();
+          return next;
         },
         { isolationLevel: 'read committed' },
-      ).catch((error: unknown) => {
-        if (error instanceof RowMoved || isCheckedSlotConflict(error)) throw draftChanged;
-        if (isTooLarge(error)) throw new CodedHttpException(422, 'draft_too_large');
-        throw error;
-      });
+      ).catch(moved);
       this.logger.info(
         {
           event: 'file_checked',
@@ -353,10 +371,12 @@ export class EarlierDocumentsService {
     context: DraftContext,
   ): Promise<{ driveCode: string; source: SubmittedSource }[] | undefined> {
     const { account, drive } = context;
-    const rows = (await readCandidateApplications(this.runtime.db, account.id))
-      .filter((row) => row.applicationNo !== null && row.applicationState !== 'cancelled')
-      .filter((row) => row.driveCode !== drive.code)
-      .slice(0, MAX_SOURCES);
+    // Also a draft: the summary can be late, and the draft is then a submitted application.
+    const rows = (await readCandidateApplications(this.runtime.db, account.id)).filter(
+      (row) => row.driveCode !== drive.code,
+    );
+    // With more drives the newest submit can be in a drive that is not read.
+    if (rows.length > MAX_SOURCES) return undefined;
     const reads = await Promise.all(
       rows.map(async ({ driveCode }) => {
         try {

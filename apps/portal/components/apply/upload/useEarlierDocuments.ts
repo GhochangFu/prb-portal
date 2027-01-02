@@ -38,7 +38,10 @@ function keepFocus(slot: string, change: () => void): void {
   const here = box()?.contains(window.document.activeElement) === true;
   flushSync(change);
   const next = box();
-  if (here && next?.contains(window.document.activeElement) === false) next.focus();
+  const active = window.document.activeElement;
+  // The box itself has the focus when the buttons went away (EarlierButtons).
+  if (!here || next === null || (active !== next && next.contains(active))) return;
+  (next.querySelector<HTMLElement>('input[type="file"]') ?? next).focus();
 }
 
 export function useEarlierDocuments(options: {
@@ -98,6 +101,8 @@ export function useEarlierDocuments(options: {
       say(slot, message);
     });
     announce(message);
+    // Another window can have put a file in the slot.
+    router.refresh();
   };
   const onChanged = (slot: string): void => {
     const message = t(lang, 'upload.earlier.changed');

@@ -339,6 +339,15 @@ Another `applicationNo` in the answer than in the box: no file shows, and the of
   - TC-R1-172-38 Bengali, 390 px and 1440 px, axe: no finding, no cut text, each button at least 44 px high.
 - [ ] Implement, lint, type check, unit tests, commit.
 
+**After the reviews of the code** (the decisions above change here):
+
+- A copy has 2 transactions, as an upload has. The first one counts the uploads of the hour and writes the pending row.
+  So each object of a press has a row and counts for the limit. The second one is the transaction of section 6 of the design.
+- The summary only names the drives, also for a draft: its state is not used. An earlier drive whose
+  configuration is not readable, or more than 10 earlier drives, is an incomplete search: no offer and 503.
+- More test cases: TC-R1-172-47 the texts; 48 a press that loses a race counts for the limit; 49 a late summary has
+  the draft of the newest application; 50 a configuration that is not readable; 51 the focus when the box goes away.
+
 ## Task 5: documents and live test
 
 - [ ] README: a check before the switch of a drive: the documents and the details have the same IDs in the drive

@@ -283,7 +283,7 @@ const APPLICATION_ROUTES: Record<string, Entry> = {
   [`POST ${APPLICATION}/earlier-documents/:slot/use`]: audited(
     'application',
     'candidate',
-    'application.file_added',
+    ['application.file_link_issued', 'application.file_added'],
     { tables: ['application_draft', 'application_file'] },
   ),
   [`POST ${APPLICATION}/submit`]: audited('application', 'candidate', 'application.submitted', {

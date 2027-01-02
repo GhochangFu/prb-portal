@@ -244,4 +244,7 @@ These points need a later item: the payment answer, its signature and its amount
 - "View" gives a read link of the file store with the short life of `READ_LINK_TTL_SECONDS`, as the
   read link of the draft.
 - The copy examines the type, the size and the checksum of the stored file again, and has its own path.
+- Each press writes its pending row before the file is put, so each object has a row and counts for
+  `UPLOAD_LINKS_PER_HOUR`.
+- "View" writes no audit event, as the present read link. Item R1-135 adds the event for both.
 - With the switch off, the API reads no other drive.

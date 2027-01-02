@@ -811,7 +811,13 @@ export class ApplicationDraftService {
     driveCode: string,
     candidateId: string,
   ): Promise<SubmittedSource | undefined> {
-    const found = await this.currentDrive(req, driveCode)
+    const current = await readCurrentDrive(this.runtime.db, driveCode);
+    // The newest application can be in this drive.
+    if (!current.ok && current.unreadable !== undefined) {
+      throw new Error('the drive configuration is not readable');
+    }
+    const found = await Promise.resolve()
+      .then(() => this.driveOf(req, driveCode, current))
       .then(async (drive) => ({ drive, db: await this.driveDb(driveCode) }))
       .catch((error: unknown) => {
         if (error instanceof HttpException) return undefined;
