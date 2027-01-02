@@ -74,6 +74,34 @@ describe('R1-174 a PDF that needs a password', () => {
     }
   });
 
+  it('TC-R1-174-12 a valid PDF in a rare form is not refused (code review)', () => {
+    // A reference to a null object is the same as no entry.
+    const nullObject = pdfOf([CATALOG, PAGES, 'null'], '/Root 1 0 R /Encrypt 3 0 R');
+    expect(needsPassword(nullObject)).toBe(false);
+    // The trailer has an error, and only the content has the word.
+    const content = '<< /Title (see /Encrypt 5 0 R) >>';
+    for (const entry of ['/Foo bar', '/A --5', '/ID [<zz>]']) {
+      const plain = pdfOf([CATALOG, PAGES, content], `/Root 1 0 R ${entry}`);
+      expect(needsPassword(plain), entry).toBe(false);
+      const locked = pdfOf([CATALOG, PAGES, content], `/Root 1 0 R /Encrypt 5 0 R ${entry}`);
+      expect(needsPassword(locked), entry).toBe(true);
+    }
+    for (const kind of ['owner', 'user'] as const) {
+      // A later text looks like the object of the dictionary.
+      const twice = edited(4, kind, /startxref\n/, '%6 0 obj << /A 1 >>\nstartxref\n');
+      expect(needsPassword(twice), kind).toBe(kind === 'user');
+      // The first ID is an object of its own.
+      const id = /\/ID \[ ?(<[0-9a-f]*>)/.exec(textOf(ENCRYPTED_PDF(4, kind)))?.[1] ?? '';
+      const apart = bytesOf(
+        textOf(edited(4, kind, /\/ID \[ ?<[0-9a-f]*>/, '/ID [ 77 0 R')).replace(
+          'startxref\n',
+          `77 0 obj ${id} endobj\nstartxref\n`,
+        ),
+      );
+      expect(needsPassword(apart), kind).toBe(kind === 'user');
+    }
+  });
+
   it('TC-R1-174-05 a damaged or unknown encryption dictionary is refused', () => {
     const damaged: readonly (readonly [string, Uint8Array])[] = [
       ['no object', edited(4, 'owner', '/Encrypt 6 0 R', '/Encrypt 99 0 R')],
@@ -187,6 +215,13 @@ describe('R1-174 a PDF that needs a password', () => {
       ['spaces after the number', `${head}12${' '.repeat(MB_2)}\n${trailer}`],
       ['the entry and spaces', `${head}/Encrypt${' '.repeat(MB_2)}`],
       ['the entry and digits', `${head}/Encrypt ${'1'.repeat(MB_2)}`],
+      [
+        'each value as an object',
+        filled(
+          '12 0 obj<</V 1 0 R/R 2 0 R/P 3 0 R/O 4 0 R/U 5 0 R/Filter 6 0 R/CF 7 0 R/Length 8 0 R>>',
+          trailer,
+        ),
+      ],
       ['a loop', `${head}12 0 obj 12 0 R endobj\n${trailer}`],
       ['startxref words', filled('startxref 9 ')],
     ];
@@ -197,6 +232,41 @@ describe('R1-174 a PDF that needs a password', () => {
       expect(performance.now() - start, name).toBeLessThan(2000);
     }
     expect(needsPassword(new Uint8Array(0))).toBe(false);
+  });
+
+  it('TC-R1-174-13 a small PDF cannot use each limit at the same time (security review)', () => {
+    const source = textOf(ENCRYPTED_PDF(6, 'owner'));
+    const hex = (key: string): string =>
+      new RegExp(`/${key} (<[0-9a-f]+>)`).exec(source)?.[1] ?? '';
+    // Each value is an object of its own, so each one needs a search.
+    const values: readonly (readonly [string, string])[] = [
+      ['Filter', '/Standard'],
+      ['V', '5'],
+      ['R', '6'],
+      ['P', '-4'],
+      ['O', hex('O')],
+      ['U', hex('U')],
+      ['Length', '256'],
+      ['EncryptMetadata', 'true'],
+    ];
+    const entries = values.map(([key], i) => `/${key} ${String(20 + i)} 0 R`).join('');
+    const objects = values.map(([, value], i) => `${String(20 + i)} 0 obj ${value} endobj\n`);
+    const honest = `12 0 obj<<${entries}>>endobj\n${objects.join('')}`;
+    const end = 'trailer<</Root 1 0 R/Encrypt 12 0 R>>\n';
+    const start = '\nstartxref\n0\n%%EOF';
+    expect(needsPassword(bytesOf(`%PDF-1.7\n${honest}${end}${start}`))).toBe(false);
+
+    // Each false object and each false trailer starts a comment, and all of them read the same long text.
+    const numbers = [12, ...values.map((_, i) => 20 + i)];
+    const decoys = numbers.map((number) => `${String(number)} 0 obj[%`).join('');
+    const body = `\n${'/'.repeat(66_000)}`;
+    const trailers = 'trailer[%'.repeat(63) + '1 0 obj[%/XRef '.repeat(64) + body;
+    const hostile = `%PDF-1.7\n${honest}${decoys.repeat(15)}${body}\n${end}${trailers}${start}`;
+    expect(hostile.length).toBeLessThan(300 * 1024);
+    const bytes = bytesOf(hostile);
+    const from = performance.now();
+    needsPassword(bytes);
+    expect(performance.now() - from).toBeLessThan(500);
   });
 });
 

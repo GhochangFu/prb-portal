@@ -529,6 +529,23 @@ describe('R1-172 the copy', () => {
     expect(await objectList()).toEqual(before);
   });
 
+  it('TC-R1-174-24 after the limit of 1 hour, the file is not read and not checked', async () => {
+    const { c, made, body } = await scCase();
+    for (let i = 0; i < 20; i += 1) {
+      expect((await link(c, made.cookie, TO, MADHYAMIK, DOCUMENT)).status).toBe(201);
+    }
+    let reads = 0;
+    wrapStore(c, (store) => ({
+      ...store,
+      read: (...args) => {
+        reads += 1;
+        return store.read(...args);
+      },
+    }));
+    expect((await copyEarlier(c, made.cookie, SC, body)).status).toBe(429);
+    expect(reads).toBe(0);
+  });
+
   it('TC-R1-172-27, 31 the object is missing or changed, or the store does not answer', async () => {
     const { c, made, body } = await scCase();
     for (const [found, code] of [
