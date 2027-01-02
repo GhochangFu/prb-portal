@@ -108,7 +108,7 @@ function Cells(props: {
         <span>
           <KeepUnits text={fileRulesText(document.limits, lang)} />
         </span>
-        {props.takesPdf === true ? <> {t(lang, 'upload.rules.noPassword')}</> : null}
+        {props.takesPdf === true ? <span>{`, ${t(lang, 'upload.rules.noPassword')}`}</span> : null}
       </td>
       <td data-label={t(lang, 'upload.docs.colStatus')}>{status}</td>
       <td data-label={t(lang, 'upload.docs.colAction')}>{action}</td>

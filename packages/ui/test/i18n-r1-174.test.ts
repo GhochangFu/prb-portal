@@ -12,7 +12,7 @@ describe('the texts of R1-174', () => {
     const bengali: Record<string, string> = bn;
     expect(R1_174_KEYS.map((key) => english[key])).toEqual([
       'This PDF has a password. Upload a copy that opens without a password.',
-      'The PDF must open without a password.',
+      'without a password',
     ]);
     for (const key of R1_174_KEYS) {
       expect(bengali[key], key).toMatch(/[\u0980-\u09ff]/);

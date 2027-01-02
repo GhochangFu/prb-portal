@@ -112,9 +112,7 @@ test.describe('the checks of a chosen file', () => {
     const admit = row(page, 'Madhyamik admit card');
     const chooser = admit.locator('input[type="file"]');
     // The rule shows before the upload.
-    await expect(
-      admit.getByText('The PDF must open without a password.', { exact: true }),
-    ).toBeVisible();
+    await expect(admit.getByText(', without a password', { exact: true })).toBeVisible();
     await chooser.focus();
     await chooser.setInputFiles(encrypted('user'));
     const refusal = 'This PDF has a password. Upload a copy that opens without a password.';

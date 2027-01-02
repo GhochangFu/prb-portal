@@ -483,7 +483,7 @@ function withoutAdded(page: string, lang: Lang, list: readonly string[]): string
 
 /** R1-174: each row with a file chooser for a PDF shows the rule of the password, after the limits of the file. */
 function withoutPasswordRule(lang: Lang, out: string[]): void {
-  const rule = `text ${t(lang, 'upload.rules.noPassword')}`;
+  const rule = `text , ${t(lang, 'upload.rules.noPassword')}`;
   expect(out.filter((entry) => entry === rule)).toHaveLength(
     DOCUMENTS.filter((document) => document.needed).length,
   );

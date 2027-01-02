@@ -999,5 +999,5 @@
   "upload.earlier.gone": "The earlier document is not available now. Upload a new one.",
   "upload.earlier.changed": "You have a newer application with this document. Check it again.",
   "upload.error.password_protected": "This PDF has a password. Upload a copy that opens without a password.",
-  "upload.rules.noPassword": "The PDF must open without a password."
+  "upload.rules.noPassword": "without a password"
 }
