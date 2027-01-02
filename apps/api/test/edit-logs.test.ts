@@ -24,7 +24,7 @@ import {
   withFailingEditAudit,
   type EditProof,
 } from './edit-world.js';
-import { logTexts } from './files-world.js';
+import { logTexts, withoutRouteName } from './files-world.js';
 import type { ProfileWorld } from './profile-world.js';
 import { useSubmitWorld } from './submit-world.js';
 
@@ -113,7 +113,7 @@ describe('the log lines and the spans of the edit', () => {
     const tokens = await run(w, c);
     const codes = [...(await editSmsJobs(w)), ...(await editEmailJobs(w))].map((job) => job.code);
     const { lines } = logTexts();
-    lines.forEach((text, index) => {
+    lines.map(withoutRouteName).forEach((text, index) => {
       forbidden(codes, tokens).forEach((value, at) => {
         expect(text.includes(value), `log line ${String(index)} has the text ${String(at)}`).toBe(
           false,

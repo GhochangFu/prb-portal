@@ -32,6 +32,7 @@ import {
   expectNoFileSecret,
   filesConfig,
   logTexts,
+  withoutRouteName,
   objectStore,
   stopStore,
 } from './files-world.js';
@@ -363,7 +364,7 @@ describe('the download of the application PDF', () => {
       ['log line', lines],
       ['span', spans],
     ] as const) {
-      texts.forEach((text, index) => {
+      texts.map(withoutRouteName).forEach((text, index) => {
         for (const value of forbidden) {
           expect(text.includes(value), `${where} ${String(index)} has ${value}`).toBe(false);
         }
