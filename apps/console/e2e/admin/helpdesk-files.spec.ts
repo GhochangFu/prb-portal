@@ -1,9 +1,12 @@
 // The file route of the helpdesk (R1-25 Task 12): GET /helpdesk/candidates/<id>/files/<drive>/
 // <slot> answers 303 to a signed read link of the store S (TC-R1-25-62), the events of the link
 // have the client address of the trusted hop (-65), a file opens from the detail page (-74), a PRB
-// user gets no file of another drive (-75), and the flow works with the keyboard alone (-80). Each
+// user gets no file of another drive (-75), a file with no clean virus scan shows a page in place
+// of the file (TC-R1-173-21), and the flow works with the keyboard alone (-80). Each
 // test starts with hd.reset() and ends with it too (helpdesk-world.ts).
-import { readFile } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { APIResponse, Page } from '@playwright/test';
 import { expectNoAxeViolations } from '../helpers';
 import { expect, test } from './fixtures';
@@ -27,7 +30,9 @@ import {
   helpdeskWorld,
   type HIds,
   type HelpdeskE2e,
+  type SeededFile,
 } from './helpdesk-world';
+import { control } from './control';
 import { E2E_ORIGIN, NEXT_PORT, UA } from './ports';
 import { STAFF_COOKIE, type MRequest, type World } from './world';
 
@@ -35,18 +40,24 @@ test.afterEach(async ({ world }) => {
   await helpdeskWorld(world).reset();
 });
 
+// The pictures of R1-173 for the pull request: the test writes them only with R1_173_SCREENS set.
+const PICTURES = (process.env.R1_173_SCREENS ?? '') !== '';
+const PICTURES_DIR = fileURLToPath(new URL('../../../../docs/reviews/R1-173/', import.meta.url));
+
 const DRIVE_NOT_FOUND = 'Drive not found';
 const BAD_ADDRESS = 'The file address is not valid';
 
 // HW with the part of the detail and the objects of the checked files in S.
-async function filesWorld(world: World): Promise<{ hd: HelpdeskE2e; ids: HIds }> {
+async function filesWorld(
+  world: World,
+): Promise<{ hd: HelpdeskE2e; ids: HIds; files: SeededFile[] }> {
   const hd = helpdeskWorld(world);
   await hd.reset();
   const ids = await hd.hw();
   await hd.profiles(ids);
-  await hd.files(ids);
+  const files = await hd.files(ids);
   await hd.kpsi26Config();
-  return { hd, ids };
+  return { hd, ids, files };
 }
 
 function filePath(id: string, driveCode: string, slot: string): string {
@@ -294,6 +305,64 @@ test('TC-R1-25-74 the photo opens in a new tab and the document downloads, each 
       'document.madhyamik_admit',
     ]);
     expect((await page.content()).includes('X-Amz-')).toBe(false);
+  } finally {
+    await page.context().close();
+  }
+});
+
+test('TC-R1-173-21 a file opens only after a clean virus scan; before it, a page tells the reason', async ({
+  browser,
+  world,
+}) => {
+  test.setTimeout(120_000);
+  const { hd, ids, files } = await filesWorld(world);
+  const key = files.find((file) => file.candidate === 'H1' && file.slot === 'photo')?.objectKey;
+  if (key === undefined) throw new Error('no photo of H1');
+  await control.mStart({ FILES_SCAN: 'required' });
+  const page = await signedIn(browser, world, 'PU1');
+  try {
+    await page.goto(`/helpdesk/candidates/${ids.H1}`);
+    const photo = page.getByRole('link', { name: 'Open the photo', exact: true });
+    const press = async (): Promise<Page> => {
+      const [popup] = await Promise.all([page.waitForEvent('popup'), photo.click()]);
+      await popup.waitForLoadState();
+      return popup;
+    };
+    const expectBlocked = async (name: string, title: string, text: string): Promise<void> => {
+      const popup = await press();
+      await expect(popup.getByRole('heading', { level: 1 })).toHaveText(title);
+      await expect(popup.getByText(text, { exact: true })).toBeVisible();
+      await expect(popup.locator('img')).toHaveCount(0);
+      expect(popup.url()).toBe(`${E2E_ORIGIN}${filePath(ids.H1, 'kpsi26', 'photo')}`);
+      await test.step(`axe on ${name}`, () => expectNoAxeViolations(popup));
+      if (PICTURES) {
+        await mkdir(PICTURES_DIR, { recursive: true });
+        await popup.setViewportSize({ width: 900, height: 360 });
+        await popup.screenshot({ path: join(PICTURES_DIR, `${name}.png`) });
+      }
+      await popup.close();
+    };
+
+    await expectBlocked(
+      'scan-waits',
+      'The virus scan is not finished',
+      'Wait some minutes, then open the file again. If you still see this page after 1 hour, tell the technical team.',
+    );
+    await control.fileScan(key, 'THREATS_FOUND');
+    await expectBlocked(
+      'file-blocked',
+      'This file is dangerous and is blocked',
+      'The virus scan found a threat in this file. You cannot open it. Tell the technical team.',
+    );
+    expect(await hd.linkEvents()).toHaveLength(0);
+
+    await control.fileScan(key, 'NO_THREATS_FOUND');
+    const opened = await press();
+    await expect
+      .poll(() => opened.evaluate(() => document.querySelector('img')?.naturalWidth ?? 0))
+      .toBe(138);
+    await opened.close();
+    expect(await hd.linkEvents()).toHaveLength(1);
   } finally {
     await page.context().close();
   }

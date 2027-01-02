@@ -171,6 +171,9 @@ export type ControlOp =
   | { op: 'create-drive'; code: string }
   // R1-108: the drives of the public list. The answer has `drives`.
   | { op: 'public-drives' }
+  // R1-173: the result tag of the virus scan of a file, as AWS writes it. The root login of the
+  // store stays in this process.
+  | { op: 'file-scan'; key: string; value: string }
   // The real clock, no fault, Redis running, M running with the default settings.
   | { op: 'reset' };
 
@@ -562,6 +565,9 @@ async function start(
       case 'm-start':
         await stopM();
         await startM(op.env ?? {});
+        return;
+      case 'file-scan':
+        await files.tagObject(op.key, { GuardDutyMalwareScanStatus: op.value });
         return;
       case 'redis-stop':
         redisStopped = true;
