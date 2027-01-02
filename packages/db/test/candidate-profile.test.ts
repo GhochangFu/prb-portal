@@ -603,7 +603,7 @@ describe('R1-12 the central tables of the candidate profile', () => {
         ).toEqual(COLUMNS[table]);
 
         const constraints = await client.query<{ name: string; definition: string }>(
-          'select conname as name, pg_get_constraintdef(oid) as definition from pg_constraint where conrelid = $1::regclass order by conname collate "C"',
+          'select conname as name, pg_get_constraintdef(oid) as definition from pg_constraint where conrelid = $1::regclass and contype <> \'n\' order by conname collate "C"',
           [`public.${table}`],
         );
         expect(

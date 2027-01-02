@@ -341,7 +341,8 @@ describe('the central table drive_config_version', () => {
       const deleted = await refusedIn(client, PRIVILEGED_CONTEXT, undefined, (c) =>
         c.query('delete from drive_database where drive_code = $1', [DRIVE]),
       );
-      expect(deleted.code, '(f)').toBe('23503');
+      // PostgreSQL 16 gives 23503, and PostgreSQL 18 gives 23001 (restrict_violation).
+      expect(['23503', '23001'], '(f)').toContain(deleted.code);
       expect(deleted.constraint, '(f)').toBe('drive_config_version_drive_code_fkey');
     });
 
